@@ -2,7 +2,7 @@
 from .character_attire import INK, HIDE, BRASS, WOOL
 from .character_tailoring import fingers
 from . import trade_rig
-from .work_art import EDGE, EMBER, FOAM, GRAIN, STEEL, TIMBER, WATER, _shaft
+from .work_art import EDGE, EMBER, FOAM, GRAIN, STEEL, TIMBER, WATER, _shaft, _tool_color
 
 TEAL = (52, 123, 126)
 PAPER = (247, 226, 169)
@@ -13,7 +13,7 @@ def _pail(f, p, contents):
     f.poly(TIMBER, p(-8,0), p(8,0), p(6,12), p(-6,12), border=INK)
     for x in (-4,0,4):
         f.line(HIDE, p(x,2), p(x,10))
-    f.line(STEEL, p(-6,9), p(6,9), w=2)
+    f.line(_tool_color(f,'bucket'), p(-6,9), p(6,9), w=2)
     f.line(INK, p(-7,1), p(-2,-6), p(2,-6), p(7,1), w=2)
     f.line(contents, p(-6,1), p(6,1), w=2)
 
@@ -29,7 +29,7 @@ def _livestock(f, rig, main, off):
         for x in range(-5,6,2):
             f.line(WOOL, m(x,1), m(x+2*w,7), w=2)
         f.line(INK, m(-6,1), m(6,1), w=6)
-        f.line(TIMBER, m(-6,1), m(6,1), w=3)
+        f.line(_tool_color(f,'brush',fallback=TIMBER), m(-6,1), m(6,1), w=3)
     elif a == 'feed_livestock':
         f.poly(CORD, o(-6,0), o(5,0), o(8,10), o(5,13), o(-7,13), border=INK)
         f.line(PAPER, o(-5,1), o(5,1), w=2)
@@ -59,7 +59,7 @@ def _livestock(f, rig, main, off):
         f.dot(WOOL, o(-1,3), 6)
         for i in (-1,1):
             f.line(INK, m(1,3*i), m(7,0), m(16,-gap*i), w=3)
-            f.line(EDGE, m(1,3*i), m(7,0), m(16,-gap*i))
+            f.line(_tool_color(f,'shears',fallback=EDGE), m(1,3*i), m(7,0), m(16,-gap*i))
         f.dot(BRASS,m(7,0),2)
 
 
@@ -127,16 +127,17 @@ def _bench(f, rig):
             f.line(STEEL,p(x,4),p(x,8),w=2)
 
     if rig.action == 'saw':
+        metal = _tool_color(f, 'saw')
         x = trade_rig.SAW_GRIP[i]
         end = x + trade_rig.SAW_SPAN
         frame = p(x,-1),p(x,-13),p(end,-13),p(end,-1)
         f.line(INK,*frame,w=4)
-        f.line(STEEL,*frame,w=2)
+        f.line(metal,*frame,w=2)
         f.line(EDGE,p(x,-14),p(end,-14))
         f.line(INK,p(x,-2),p(end,-2),w=3)
         f.line(EDGE,p(x,-2),p(end,-2))
         for t in range(x+1,end,3):
-            f.line(STEEL,p(t,-1),p(t+1,0))
+            f.line(metal,p(t,-1),p(t+1,0))
         contact = end-2 if rig.at_target else 2
         f.line(HIDE,p(contact,0),p(contact,3),w=2)
         if 0<i<=4:
@@ -148,10 +149,11 @@ def _bench(f, rig):
             return p(x+dx,dy-lift)
         for dx in (-6,6):
             _shaft(f,plane(dx,-9),plane(dx,-3))
-        f.poly(STEEL,plane(-5,-11),plane(-2,-11),plane(3,-1),plane(0,-1),border=INK)
+        metal = _tool_color(f, 'plane')
+        f.poly(metal,plane(-5,-11),plane(-2,-11),plane(3,-1),plane(0,-1),border=INK)
         f.line(EDGE,plane(-4,-10),plane(0,-3))
         _shaft(f,plane(-10,-3),plane(10,-3),6)
-        f.line(STEEL,plane(-10,0),plane(10,0))
+        f.line(metal,plane(-10,0),plane(10,0))
         if 0<i<=4:
             f.line(PAPER,plane(1,-2),plane(0,-6-i),plane(4,-8-i),
                    plane(5,-5-i),plane(3,-5-i),w=2)
@@ -168,14 +170,14 @@ def _workshop(f, rig, main, off):
     elif a == 'sew':
         f.poly(TEAL, o(-8,-1), o(3,-3), o(6,9), o(-6,12), border=INK)
         f.line(WOOL, main, m(4,6), o(-3,3))
-        f.line(EDGE, m(-2,-3), m(3,4))
+        f.line(_tool_color(f,'needle','awl',fallback=EDGE), m(-2,-3), m(3,4))
         for y in (3,6,9):
             f.line(WOOL,o(-3,y),o(-2,y+1))
     elif a == 'tan':
         f.poly(HIDE,o(-15,-4),o(1,-6),o(-2,4),o(2,15),o(-19,14),o(-15,4),border=INK)
         f.line(GRAIN,o(-14,-3),o(-13,5),o(-17,13))
         f.line(INK,m(-5,3),m(6,1),w=5)
-        f.line(EDGE,m(-5,3),m(6,1),w=2)
+        f.line(_tool_color(f,'scraper','stripper','knife',fallback=EDGE),m(-5,3),m(6,1),w=2)
     elif a in ('brew','grind'):
         lip = 1 if a == 'grind' else -1
         def bowl(x,y):
@@ -183,7 +185,8 @@ def _workshop(f, rig, main, off):
         f.poly(STEEL if a=='grind' else HIDE,bowl(-2,-2),bowl(19,-2),
                bowl(14,8),bowl(3,8),border=INK)
         f.line(WOOL if a=='grind' else GRAIN,bowl(0,-1),bowl(17,-1),w=2)
-        _shaft(f, m(0,-5), bowl(9+4*w,0), 7 if a=='grind' else 4)
+        handle = _tool_color(f,'pestle',fallback=TIMBER) if a=='grind' else TIMBER
+        _shaft(f, m(0,-5), bowl(9+4*w,0), 7 if a=='grind' else 4, handle)
         if a=='brew':
             for i in (2,6,12):
                 f.dot(WOOL,bowl(i+2*r,-4-(i+rig.phase)%9),2)
@@ -207,7 +210,7 @@ def _workshop(f, rig, main, off):
         f.line(EDGE, o(-3,2), o(3,-3), o(6,-1))
         f.line(INK,m(-3,-3),m(5,7),w=4)
         f.line(GRAIN,m(-3,-3),m(5,7),w=2)
-        f.line(STEEL,m(1,9),m(9,4),w=4)
+        f.line(_tool_color(f,'hammer'),m(1,9),m(9,4),w=4)
 
 
 def finish(f, rig):

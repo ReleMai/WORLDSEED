@@ -145,6 +145,8 @@ class Simulation:
         self.history=HistorySystem(self.state)
         self.lod=LODSystem(self.state)
         self.artifacts=ArtifactSystem(self.state,registry,self.seed)
+        from worldseed.systems import gear_appearance
+        gear_appearance.rebuild(self.state, registry)
         self.metallurgy=MetallurgySystem(self.state,registry,self.seed)
         self.dungeons=DungeonSystem(self.state,registry,self.seed,self.world,self.history)
         self.building=BuildingSystem(self.state,registry)

@@ -14,6 +14,7 @@ def posed_actors(term, space, current, *, sim=None):
         mourners(current, sim.state, sim.clock.minute, indoor=isinstance(space, str))
     if 'player' in current:
         term._visible_hand = dict(current['player'][1].gear).get('hand', '')
+        term._visible_hand_material = current['player'][1].material()
     if getattr(term,'_reduced_motion',False):
         term._actor_gait = None
         result = {uid:look for uid,(_,look) in current.items()}

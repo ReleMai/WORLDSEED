@@ -128,8 +128,9 @@ def shield_hand(f, hand):
 
 
 def wear_shield(f, hand, iid):
+    material = f.look.material('offhand')
     if iid not in SHIELDS:
-        shield=held_art(f.pg,iid,True)
+        shield=held_art(f.pg,iid,True,material=material)
         inside=False
     else:
         # Circular shield seen edge-on when facing east. An angled wrist
@@ -138,7 +139,7 @@ def wear_shield(f, hand, iid):
         inside=incidence<0
         width=_width(f, iid)
         from .field_gear import panel
-        shield=panel(f.pg,iid,width,SHIELDS[iid][2],inside)
+        shield=panel(f.pg,iid,width,SHIELDS[iid][2],inside,material)
         if shield is None:
             shield=face(f.pg,iid,width,inside)
     if shield is None:

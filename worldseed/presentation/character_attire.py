@@ -78,13 +78,11 @@ def _visuals():
 
 
 @lru_cache(maxsize=48)
-def held_art(pg, iid, shield, detail=1):
-    visuals = _visuals()
-    path = visuals.resolve(visuals.ref("items", iid))
-    if not path or not path.is_file():
+def held_art(pg, iid, shield, detail=1, material=''):
+    from .field_gear import artwork
+    image = artwork(pg, iid, material)
+    if image is None:
         return None
-    image = pg.image.load(str(path))
-    image = image.subsurface(image.get_bounding_rect())
     if shield:
         w = 15 if "buckler" in iid else 25
         size = (w, min(35, round(w * image.get_height() / max(1, image.get_width()))))

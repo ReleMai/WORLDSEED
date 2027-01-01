@@ -6,6 +6,7 @@ from worldseed.systems.combat_reactions import steps
 from worldseed.core.rng import PCG32, derive_seed
 from worldseed.entities.components import Inventory, Vitals
 from worldseed.systems import trauma
+from worldseed.systems import gear_appearance
 from worldseed.systems.state import CreatureState, LivingWorldState, GroundPile, CarcassState, pos_key
 
 class CombatSystem:
@@ -219,6 +220,7 @@ class CombatSystem:
                 artifact.condition=max(0,artifact.condition-wear)
                 artifact.history.append(f"Shield impact at turn {turn}; condition {artifact.condition}%.")
                 if artifact.condition<=0:
+                    gear_appearance.forget(self.state, artifact)
                     self.state.player_equipment.pop("offhand",None);self.state.player_equipped_artifacts.pop("offhand",None);artifact.owner="destroyed"
         # Primitive stack items do not yet have per-instance durability; durable
         # shields use the artifact condition path above.
@@ -278,7 +280,9 @@ class CombatSystem:
                     if a:
                         wear=self.artifact_system.condition_loss(a,max(1,raw//8))
                         a.condition=max(0,a.condition-wear);a.history.append(f"Armor impact at turn {turn}; condition {a.condition}%.")
-                        if a.condition<=0:self.state.player_equipment.pop(slot,None);self.state.player_equipped_artifacts.pop(slot,None);a.owner='destroyed'
+                        if a.condition<=0:
+                            gear_appearance.forget(self.state, a)
+                            self.state.player_equipment.pop(slot,None);self.state.player_equipped_artifacts.pop(slot,None);a.owner='destroyed'
         details=[]
         if active_text:details.append(active_text)
         if shield_text:details.append(shield_text)

@@ -1,9 +1,50 @@
 """Transient controls shared by the Recipes and Workshops tabs."""
+from collections import Counter
 from dataclasses import dataclass
 
-from worldseed.systems.crafting import MAX_BATCHES
-from worldseed.systems.crafting_ingredients import max_recipe_batches
-from worldseed.systems.crafting_variants import TIERS, select
+from worldseed.systems.crafting import MAX_BATCHES, batch_recipe
+
+
+PRODUCT_TYPES = {
+    'tool': 'Tools', 'weapon': 'Weapons', 'armor': 'Armor',
+    'material': 'Materials', 'food': 'Food', 'medicine': 'Medicine', 'utility': 'Supplies',
+}
+
+
+def product_type(registry, recipe):
+    """Classify the main product once, without counting byproducts as extra recipes."""
+    category = registry.items[next(iter(recipe.outputs))].category
+    if category == 'ammo':
+        return 'weapon'
+    if category == 'resource':
+        return 'material'
+    return category if category in PRODUCT_TYPES else 'utility'
+
+
+def type_tabs(registry, recipes):
+    """Only learned techniques in the current station or category contribute."""
+    counts = Counter(product_type(registry, recipe) for recipe in recipes)
+    return [('all', 'All', len(recipes))] + [(key, title, counts[key])
+            for key, title in PRODUCT_TYPES.items() if counts[key]]
+
+
+def type_selection(action, tabs):
+    _, marker, key = action.partition('UI_ACTION:type:')
+    return key if marker and any(key == candidate for candidate, _, _ in tabs) else None
+
+
+def affordable_batches(crafting, recipe, inv, stations, preference):
+    """Use the actual command gates, then solve the scaled bills including perk discounts."""
+    if not crafting.can_craft(recipe.id, inv, stations, preference=preference)[0]:
+        return 0
+    low, high = 1, 1 if recipe.process else MAX_BATCHES
+    while low < high:
+        mid = (low + high + 1) // 2
+        if crafting.resolve_inputs(batch_recipe(recipe, mid), inv, preference=preference) is None:
+            high = mid - 1
+        else:
+            low = mid
+    return low
 
 
 def explain_station(sim, recipe, missing, notes):
@@ -32,19 +73,16 @@ def matches_recipe(registry, recipe, query):
     return query.strip().replace('_', ' ').casefold() in ' '.join(names).replace('_', ' ').casefold()
 
 
-def terminal_order_rows(recipe, quote, inventory, registry, verb):
+def terminal_order_rows(recipe, quote, inventory, registry, verb, *, choice=None):
     if quote['missing']:
         return [('view', 'Needs ' + ' · '.join(quote['missing']))]
-    count = max_recipe_batches(recipe, inventory.items, registry, quote['batch_limit'])
-    for choice in quote.get("material_choices", ()):
-        preferred = choice["preferences"][0]
-        if preferred in TIERS:
-            order = select(recipe, registry, preferred)
-            count = max(count, max_recipe_batches(order, inventory.items, registry, quote['batch_limit']))
+    count = choice['max_batches'] if choice else quote['max_batches']
+    outputs = choice['outputs'] if choice else quote['outputs']
     rows = []
     for n in range(1, count+1):
-        result = ', '.join(f"{item['name']} ×{item['qty']*n}" for item in quote['outputs'])
-        rows.append((str(n), f"{verb} ×{n} · {quote['minutes']*n} min · {result}"))
+        result = ', '.join(f"{item['name']} ×{item['qty']*n}" for item in outputs)
+        cap = ' · Max' if n == count else ''
+        rows.append((str(n), f"{verb} ×{n}{cap} · {quote['minutes']*n} min · {result}"))
     return rows
 
 
@@ -56,10 +94,17 @@ class RecipeOrder:
     def quantity(self, rid):
         return self.batches if rid == self.recipe_id else 1
 
-    def adjust(self, recipe, action):
-        delta = 1 if action == 'UI_ACTION:batch:plus' else -1
+    def adjust(self, recipe, action, quote=None):
+        if quote and quote.get('project'):
+            return
         limit = 1 if recipe.process else MAX_BATCHES
-        self.batches = max(1, min(limit, self.quantity(recipe.id) + delta))
+        if action == 'UI_ACTION:batch:max':
+            amount = (quote or {}).get('max_batches', 0)
+            if not amount:
+                return
+        else:
+            amount = self.quantity(recipe.id) + (1 if action == 'UI_ACTION:batch:plus' else -1)
+        self.batches = max(1, min(limit, amount))
         self.recipe_id = recipe.id
 
 

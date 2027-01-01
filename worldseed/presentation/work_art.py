@@ -2,6 +2,7 @@
 from math import cos, sin, tau
 
 from .character_attire import INK
+from .material_finishes import color
 from .trade_motion import CYCLES as TRADE_CYCLES
 
 STEEL = (122,150,158)
@@ -13,9 +14,17 @@ WATER = (83,172,181,193)
 EMBER = (255,178,62)
 
 
-def _shaft(f, base, tip, width=5):
+def _tool_color(f, *names, fallback=STEEL):
+    """Tint only the moving prop in use, never a fixture or an unrelated weapon."""
+    material = f.look.material()
+    if material and (f.pose.implement or dict(f.look.gear).get('hand', '').endswith(names)):
+        return color(material)
+    return fallback
+
+
+def _shaft(f, base, tip, width=5, handle=TIMBER):
     f.line(INK,base,tip,w=width)
-    f.line(TIMBER,base,tip,w=width-2)
+    f.line(handle,base,tip,w=width-2)
     f.line(GRAIN,(base[0]-1,base[1]),(tip[0]-1,tip[1]))
 
 
@@ -52,7 +61,7 @@ def _impact(f, rig):
             f.line(EDGE,p(32,y-5),p(36,y-5))
     if tool and a in ('chop','mine') and tool!='core:tensioned_timber_saw':
         from .field_gear import held
-        if held(f,tool,h(0),blade(2,0),12,24,facing=rig.direction):
+        if held(f,tool,h(0),blade(2,0),12,24,facing=rig.direction,material=f.look.material()):
             _chips(f,rig,blade(0,7),EMBER if a=='mine' else GRAIN)
             return
     _shaft(f,h(-5 if hammer else -13),blade(1,0))
@@ -62,7 +71,7 @@ def _impact(f, rig):
         if tool=='core:tensioned_timber_saw':
             f.line(INK,h(-10,0),h(-10,9),h(20,9),h(20,0),w=5)
             f.line(TIMBER,h(-10,0),h(-10,9),h(20,9),h(20,0),w=3)
-            f.line(STEEL,h(-10,10),h(20,10),w=3)
+            f.line(_tool_color(f,'saw'),h(-10,10),h(20,10),w=3)
             for x in range(-9,20,3):
                 f.line(EDGE,h(x,10),h(x+1,12))
         elif tool=='core:stone_axe':
@@ -85,10 +94,10 @@ def _impact(f, rig):
                blade(-1,9),blade(-7,12),blade(-2,4),blade(-2,-5),border=INK)
         f.line(EDGE,blade(-3,-9),blade(1,-5),blade(1,4),blade(-3,9))
     elif a == 'till':
-        f.poly(STEEL,blade(-3,-3),blade(2,-3),blade(3,9),blade(-6,11),border=INK)
+        f.poly(_tool_color(f,'hoe','spade','fork','mattock'),blade(-3,-3),blade(2,-3),blade(3,9),blade(-6,11),border=INK)
         f.line(EDGE,blade(-5,10),blade(2,8),w=2)
     else:
-        f.poly(STEEL,blade(-5,-6),blade(4,-6),blade(4,7),blade(-5,7),border=INK)
+        f.poly(_tool_color(f,'hammer','sledge','mallet'),blade(-5,-6),blade(4,-6),blade(4,7),blade(-5,7),border=INK)
         f.line(EDGE,blade(-4,-5),blade(3,-5),blade(3,5))
         f.line(INK,blade(-4,4),blade(3,4))
         f.line(EDGE,blade(-4,6),blade(3,6))
@@ -103,7 +112,7 @@ def _salvage(f, rig):
     f.poly((140,72,42),p(9,70),p(30,70),p(29,78),p(8,78),border=INK)
     f.line(GRAIN,p(10,71),p(29,71),w=2)
     f.line(STEEL,p(26,71),p(25,77),w=3)
-    f.poly(STEEL,h(2,-3),h(23,1),h(22,6),h(2,5),border=INK)
+    f.poly(_tool_color(f,'driver','saw'),h(2,-3),h(23,1),h(22,6),h(2,5),border=INK)
     for dx in range(4,22,3):
         f.line(EDGE,h(dx,4),h(dx+1,6))
     f.line(EDGE,h(4,-1),h(21,2))
@@ -153,38 +162,39 @@ def _fishing(f, rig):
         shaft = tuple(rod(x) for x in (9,14,19,23,27))
         _shaft(f,h(-12),h(10),4)
         f.line(INK,*shaft,w=3)
-        f.line(GRAIN,*shaft)
+        f.line(_tool_color(f,'rod',fallback=GRAIN),*shaft)
         if tool=='core:reed_rod':
             for x in (8,14,20):
                 f.line((114,135,73),rod(x,-1),rod(x,2))
         else:
             f.dot(INK,h(-1,5),4)
-            f.dot(STEEL,h(-1,5),3)
+            f.dot(_tool_color(f,'rod'),h(-1,5),3)
             f.dot(EDGE,h(-1,5))
             if tool in ('core:jointed_fishing_rod','core:spring_tension_fishing_rod'):
                 f.dot(INK,rod(15),2)
                 f.dot(GRAIN,rod(15))
             if tool=='core:spring_tension_fishing_rod':
-                f.line(STEEL,h(-9,-1),h(11,-1),w=2)
+                f.line(_tool_color(f,'rod'),h(-9,-1),h(11,-1),w=2)
                 f.dot(GRAIN,h(-1,5),2)
         _casting_line(f,rig,shaft[-1])
     elif rig.action in ('spear','net'):
         _shaft(f,h(-19),h(18),4)
         if rig.action == 'spear':
+            metal = _tool_color(f,'spear','trident')
             if tool=='core:barbed_fishing_trident':
                 f.line(INK,h(17,-5),h(17,5),w=4)
-                f.line(STEEL,h(17,-5),h(17,5),w=2)
+                f.line(metal,h(17,-5),h(17,5),w=2)
                 for tine in (-5,0,5):
                     f.line(INK,h(17,tine),h(28,tine),w=3)
                     f.line(EDGE,h(17,tine),h(28,tine))
                     f.line(EDGE,h(26,tine),h(24,tine-2))
             else:
-                f.poly(STEEL,h(16,-4),h(29,0),h(16,4),border=INK)
+                f.poly(metal,h(16,-4),h(29,0),h(16,4),border=INK)
                 f.line(EDGE,h(17,-2),h(27,0))
         else:
             for i in range(-6,7,3):
                 f.line(GRAIN,h(14,i),h(25,i*.6))
-                f.line(STEEL,h(19+i,-6),h(19+i,6))
+                f.line(_tool_color(f,'net'),h(19+i,-6),h(19+i,6))
             f.line(INK,h(13,-9),h(24,-6),h(27,0),h(24,6),h(13,9),h(13,-9),w=2)
         _ripples(f,rig,p(35,87),11)
     else:
@@ -214,7 +224,7 @@ def _details(f, rig):
     main, off = rig.hands[-1], rig.hands[1]
     h = lambda x,y: rig.offset(main,x,y)
     if a == 'cut':
-        f.poly(STEEL,h(0,1),h(4,-3),h(17,2),h(10,6),h(2,5),border=INK)
+        f.poly(_tool_color(f,'knife','sickle','cleaver','flake'),h(0,1),h(4,-3),h(17,2),h(10,6),h(2,5),border=INK)
         f.line(EDGE,h(4,4),h(11,5),h(15,3))
     elif a in ('read','carry'):
         x,y = ((main[0]+off[0])//2,(main[1]+off[1])//2)
@@ -248,7 +258,7 @@ def _details(f, rig):
             f.line((229,227,211,173),p(x,54),p(x+3*rig.wave,49),p(x,44+2*rig.reach))
     elif a == 'water':
         f.poly(TIMBER,h(-6,2),h(6,2),h(5,12),h(-5,12),border=INK)
-        f.line(STEEL,h(-6,9),h(5,9),w=2)
+        f.line(_tool_color(f,'bucket'),h(-6,9),h(5,9),w=2)
         f.line(FOAM,h(-5,3),h(5,3),w=2)
     elif a == 'plant':
         f.line((138,164,82),p(11,89),p(11,78),p(16,76),w=2)

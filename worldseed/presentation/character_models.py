@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 
 from worldseed.systems.appearance import APPEARANCE_COLORS, default_appearance
+from worldseed.systems.gear_appearance import material_for, worn_piece
 from .portraits import face_source, portrait_catalog, portrait_spec
 from .actor_poses import Pose, posture
 from .uniforms import Uniform, outfit
@@ -31,6 +32,31 @@ class CharacterLook:
     cargo: str = ""
     watch_torch: bool = False
     dune_mail: bool = False
+    finishes: tuple[tuple[str, str], ...] = ()
+
+    def material(self, slot='hand'):
+        if slot == 'hand' and self.pose.implement:
+            # The tool used by a job may differ from the weapon in the snapshot.
+            if self.pose.material or self.pose.implement != dict(self.gear).get('hand'):
+                return self.pose.material
+        return next((m for s, m in self.finishes if s == slot), '')
+
+
+def gear_finishes(state, gear, owner='player'):
+    """Only visible items affect sprite reuse. Never key a cache on mutable gear."""
+    finishes = []
+    for slot, iid in gear:
+        if slot not in ('hand', 'offhand', 'sidearm'):
+            continue
+        if owner == 'player' and slot == 'offhand':
+            # A matching shield still in the pack may have a different finish.
+            piece = worn_piece(state, slot, iid)
+            if piece and piece.condition > 0:
+                finishes.append((slot, piece.material))
+            continue
+        if material := material_for(state, iid, owner):
+            finishes.append((slot, material))
+    return tuple(finishes)
 
 
 def _equipment(equipment, weapon=None):
@@ -66,7 +92,8 @@ def player_look(state, *, activity='', minute=None):
     load = held(state)
     body = getattr(state,"carried_carcass",None)
     cargo = load.kind if load else "body:"+body.species_id if body else ""
-    return replace(base, cargo=cargo, uniform=outfit(state), pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
+    return replace(base, cargo=cargo, uniform=outfit(state), finishes=gear_finishes(state, base.gear),
+                   pose=posture(state, getattr(state, "clock_minute", 0) if minute is None else minute,
                                       player=True, activity=activity))
 
 
@@ -139,6 +166,7 @@ def npc_look(sim, npc, uid, *, activity=''):
     if watch:
         gear = tuple(g for g in gear if g[0] != 'offhand')
     return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose, player=False, cargo=cargo,
+                   finishes=gear_finishes(state, gear, uid),
                    watch_torch=watch, dune_mail=bool(getattr(npc, 'backstory', {}).get('dune_mail')))
 
 

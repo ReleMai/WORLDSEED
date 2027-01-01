@@ -67,11 +67,11 @@ def tab(t, rect, text, selected, token, *, size=16, art=None):
     t._ui_target(rect,token)
 
 
-def badge(t, center, diameter, iid):
+def badge(t, center, diameter, iid, material=''):
     for pad, color in ((0,BRASS),(2,(53,39,23)),(4,(48,66,48))):
         t.pg.draw.circle(t.screen,color,center,diameter//2-pad)
     r=t.pg.Rect(0,0,diameter-12,diameter-12)
     r.center=center
-    t._draw_item_icon(iid,r)
+    t._draw_item_icon(iid,r,material=material)
     for pt in (r.midtop,r.midbottom,r.midleft,r.midright):
         diamond(t.pg,t.screen,*pt,3,GOLD)

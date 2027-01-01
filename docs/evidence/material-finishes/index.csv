@@ -1,0 +1,217 @@
+Page,Code,Item ID,Material,Finished item
+1,R03,core:barbed_hunting_spear,crude_metal,Crude Metal Barbed Spear
+1,R03,core:barbed_hunting_spear,copper,Copper Barbed Spear
+1,R03,core:barbed_hunting_spear,bronze,Bronze Barbed Spear
+1,R03,core:barbed_hunting_spear,iron,Iron Barbed Spear
+1,R03,core:barbed_hunting_spear,steel,Steel Barbed Spear
+1,T07,core:bone_awl,crude_metal,Crude Metal Awl
+1,T07,core:bone_awl,copper,Copper Awl
+1,T07,core:bone_awl,bronze,Bronze Awl
+1,T07,core:bone_awl,iron,Iron Awl
+1,T07,core:bone_awl,steel,Steel Awl
+1,T06,core:bone_hand_shears,crude_metal,Crude Metal Shears
+1,T06,core:bone_hand_shears,copper,Copper Shears
+1,T06,core:bone_hand_shears,bronze,Bronze Shears
+1,T06,core:bone_hand_shears,iron,Iron Shears
+1,T06,core:bone_hand_shears,steel,Steel Shears
+1,L11,core:claw_hammer,crude_metal,Crude Metal Claw Hammer
+1,L11,core:claw_hammer,copper,Copper Claw Hammer
+1,L11,core:claw_hammer,bronze,Bronze Claw Hammer
+1,L11,core:claw_hammer,iron,Iron Claw Hammer
+1,L11,core:claw_hammer,steel,Steel Claw Hammer
+1,K07,core:butcher_cleaver,crude_metal,Crude Metal Cleaver
+1,K07,core:butcher_cleaver,copper,Copper Cleaver
+1,K07,core:butcher_cleaver,bronze,Bronze Cleaver
+1,K07,core:butcher_cleaver,iron,Iron Cleaver
+1,K07,core:butcher_cleaver,steel,Steel Cleaver
+1,K02,core:crude_knife,crude_metal,Crude Metal Knife
+1,K02,core:crude_knife,copper,Copper Knife
+1,K02,core:crude_knife,bronze,Bronze Knife
+1,K02,core:crude_knife,iron,Iron Knife
+1,K02,core:crude_knife,steel,Steel Knife
+1,L02,core:felling_axe,crude_metal,Crude Metal Felling Axe
+1,L02,core:felling_axe,copper,Copper Felling Axe
+1,L02,core:felling_axe,bronze,Bronze Felling Axe
+1,L02,core:felling_axe,iron,Iron Felling Axe
+1,L02,core:felling_axe,steel,Steel Felling Axe
+2,F05,core:fishing_spear,crude_metal,Crude Metal Fishing Spear
+2,F05,core:fishing_spear,copper,Copper Fishing Spear
+2,F05,core:fishing_spear,bronze,Bronze Fishing Spear
+2,F05,core:fishing_spear,iron,Iron Fishing Spear
+2,F05,core:fishing_spear,steel,Steel Fishing Spear
+2,F06,core:barbed_fishing_trident,crude_metal,Crude Metal Fishing Trident
+2,F06,core:barbed_fishing_trident,copper,Copper Fishing Trident
+2,F06,core:barbed_fishing_trident,bronze,Bronze Fishing Trident
+2,F06,core:barbed_fishing_trident,iron,Iron Fishing Trident
+2,F06,core:barbed_fishing_trident,steel,Steel Fishing Trident
+2,A07,core:soil_turning_fork,crude_metal,Crude Metal Garden Fork
+2,A07,core:soil_turning_fork,copper,Copper Garden Fork
+2,A07,core:soil_turning_fork,bronze,Bronze Garden Fork
+2,A07,core:soil_turning_fork,iron,Iron Garden Fork
+2,A07,core:soil_turning_fork,steel,Steel Garden Fork
+2,L07,core:metal_frame_saw,crude_metal,Crude Metal Hacksaw
+2,L07,core:metal_frame_saw,copper,Copper Hacksaw
+2,L07,core:metal_frame_saw,bronze,Bronze Hacksaw
+2,L07,core:metal_frame_saw,iron,Iron Hacksaw
+2,L07,core:metal_frame_saw,steel,Steel Hacksaw
+2,L13,core:carpenter_brace,crude_metal,Crude Metal Hand Drill
+2,L13,core:carpenter_brace,copper,Copper Hand Drill
+2,L13,core:carpenter_brace,bronze,Bronze Hand Drill
+2,L13,core:carpenter_brace,iron,Iron Hand Drill
+2,L13,core:carpenter_brace,steel,Steel Hand Drill
+2,M05,core:heavy_quarry_pick,crude_metal,Crude Metal Heavy Pickaxe
+2,M05,core:heavy_quarry_pick,copper,Copper Heavy Pickaxe
+2,M05,core:heavy_quarry_pick,bronze,Bronze Heavy Pickaxe
+2,M05,core:heavy_quarry_pick,iron,Iron Heavy Pickaxe
+2,M05,core:heavy_quarry_pick,steel,Steel Heavy Pickaxe
+2,L03,core:iron_adze,crude_metal,Crude Metal Adze
+2,L03,core:iron_adze,copper,Copper Adze
+2,L03,core:iron_adze,bronze,Bronze Adze
+2,L03,core:iron_adze,iron,Iron Adze
+2,L03,core:iron_adze,steel,Steel Adze
+3,L12,core:iron_chisel,crude_metal,Crude Metal Chisel
+3,L12,core:iron_chisel,copper,Copper Chisel
+3,L12,core:iron_chisel,bronze,Bronze Chisel
+3,L12,core:iron_chisel,iron,Iron Chisel
+3,L12,core:iron_chisel,steel,Steel Chisel
+3,W12,core:greataxe,crude_metal,Crude Metal Greataxe
+3,W12,core:greataxe,copper,Copper Greataxe
+3,W12,core:greataxe,bronze,Bronze Greataxe
+3,W12,core:greataxe,iron,Iron Greataxe
+3,W12,core:greataxe,steel,Steel Greataxe
+3,A05,core:socketed_iron_hoe,crude_metal,Crude Metal Hoe
+3,A05,core:socketed_iron_hoe,copper,Copper Hoe
+3,A05,core:socketed_iron_hoe,bronze,Bronze Hoe
+3,A05,core:socketed_iron_hoe,iron,Iron Hoe
+3,A05,core:socketed_iron_hoe,steel,Steel Hoe
+3,T11,core:lockpick,crude_metal,Crude Metal Lockpick
+3,T11,core:lockpick,copper,Copper Lockpick
+3,T11,core:lockpick,bronze,Bronze Lockpick
+3,T11,core:lockpick,iron,Iron Lockpick
+3,T11,core:lockpick,steel,Steel Lockpick
+3,M03,core:iron_pick,crude_metal,Crude Metal Pickaxe
+3,M03,core:iron_pick,copper,Copper Pickaxe
+3,M03,core:iron_pick,bronze,Bronze Pickaxe
+3,M03,core:iron_pick,iron,Iron Pickaxe
+3,M03,core:iron_pick,steel,Steel Pickaxe
+3,M10,core:sledgehammer,crude_metal,Crude Metal Sledgehammer
+3,M10,core:sledgehammer,copper,Copper Sledgehammer
+3,M10,core:sledgehammer,bronze,Bronze Sledgehammer
+3,M10,core:sledgehammer,iron,Iron Sledgehammer
+3,M10,core:sledgehammer,steel,Steel Sledgehammer
+3,W02,core:iron_sword,crude_metal,Crude Metal Sword
+3,W02,core:iron_sword,copper,Copper Sword
+3,W02,core:iron_sword,bronze,Bronze Sword
+3,W02,core:iron_sword,iron,Iron Sword
+3,W02,core:iron_sword,steel,Steel Sword
+3,W02,core:iron_sword,wood,Wooden Sword
+4,M12,core:iron_splitting_wedges,crude_metal,Crude Metal Wedges
+4,M12,core:iron_splitting_wedges,copper,Copper Wedges
+4,M12,core:iron_splitting_wedges,bronze,Bronze Wedges
+4,M12,core:iron_splitting_wedges,iron,Iron Wedges
+4,M12,core:iron_splitting_wedges,steel,Steel Wedges
+4,R05,core:wooden_spear,crude_metal,Crude Metal Javelin
+4,R05,core:wooden_spear,copper,Copper Javelin
+4,R05,core:wooden_spear,bronze,Bronze Javelin
+4,R05,core:wooden_spear,iron,Iron Javelin
+4,R05,core:wooden_spear,steel,Steel Javelin
+4,M09,core:mason_hand_hammer,crude_metal,Crude Metal Mason's Hammer
+4,M09,core:mason_hand_hammer,copper,Copper Mason's Hammer
+4,M09,core:mason_hand_hammer,bronze,Bronze Mason's Hammer
+4,M09,core:mason_hand_hammer,iron,Iron Mason's Hammer
+4,M09,core:mason_hand_hammer,steel,Steel Mason's Hammer
+4,L05,core:loggers_mattock,crude_metal,Crude Metal Mattock
+4,L05,core:loggers_mattock,copper,Copper Mattock
+4,L05,core:loggers_mattock,bronze,Bronze Mattock
+4,L05,core:loggers_mattock,iron,Iron Mattock
+4,L05,core:loggers_mattock,steel,Steel Mattock
+4,M06,core:hardened_ore_auger,crude_metal,Crude Metal Rock Drill
+4,M06,core:hardened_ore_auger,copper,Copper Rock Drill
+4,M06,core:hardened_ore_auger,bronze,Bronze Rock Drill
+4,M06,core:hardened_ore_auger,iron,Iron Rock Drill
+4,M06,core:hardened_ore_auger,steel,Steel Rock Drill
+4,M08,core:geologists_hammer,crude_metal,Crude Metal Rock Hammer
+4,M08,core:geologists_hammer,copper,Copper Rock Hammer
+4,M08,core:geologists_hammer,bronze,Bronze Rock Hammer
+4,M08,core:geologists_hammer,iron,Iron Rock Hammer
+4,M08,core:geologists_hammer,steel,Steel Rock Hammer
+4,L15,core:salvage_driver,crude_metal,Crude Metal Screwdriver
+4,L15,core:salvage_driver,copper,Copper Screwdriver
+4,L15,core:salvage_driver,bronze,Bronze Screwdriver
+4,L15,core:salvage_driver,iron,Iron Screwdriver
+4,L15,core:salvage_driver,steel,Steel Screwdriver
+5,A08,core:harvest_sickle,crude_metal,Crude Metal Sickle
+5,A08,core:harvest_sickle,copper,Copper Sickle
+5,A08,core:harvest_sickle,bronze,Bronze Sickle
+5,A08,core:harvest_sickle,iron,Iron Sickle
+5,A08,core:harvest_sickle,steel,Steel Sickle
+5,A03,core:root_lifting_spade,crude_metal,Crude Metal Spade
+5,A03,core:root_lifting_spade,copper,Copper Spade
+5,A03,core:root_lifting_spade,bronze,Bronze Spade
+5,A03,core:root_lifting_spade,iron,Iron Spade
+5,A03,core:root_lifting_spade,steel,Steel Spade
+5,R04,core:folding_pole_spear,crude_metal,Crude Metal Spear
+5,R04,core:folding_pole_spear,copper,Copper Spear
+5,R04,core:folding_pole_spear,bronze,Bronze Spear
+5,R04,core:folding_pole_spear,iron,Iron Spear
+5,R04,core:folding_pole_spear,steel,Steel Spear
+5,L04,core:splitting_maul,crude_metal,Crude Metal Splitting Maul
+5,L04,core:splitting_maul,copper,Copper Splitting Maul
+5,L04,core:splitting_maul,bronze,Bronze Splitting Maul
+5,L04,core:splitting_maul,iron,Iron Splitting Maul
+5,L04,core:splitting_maul,steel,Steel Splitting Maul
+5,W04,core:greatsword,crude_metal,Crude Metal Greatsword
+5,W04,core:greatsword,copper,Copper Greatsword
+5,W04,core:greatsword,bronze,Bronze Greatsword
+5,W04,core:greatsword,iron,Iron Greatsword
+5,W04,core:greatsword,steel,Steel Greatsword
+5,T09,core:leatherworker_awl,crude_metal,Crude Metal Stitching Awl
+5,T09,core:leatherworker_awl,copper,Copper Stitching Awl
+5,T09,core:leatherworker_awl,bronze,Bronze Stitching Awl
+5,T09,core:leatherworker_awl,iron,Iron Stitching Awl
+5,T09,core:leatherworker_awl,steel,Steel Stitching Awl
+5,L01,core:stone_axe,crude_metal,Crude Metal Felling Axe
+5,L01,core:stone_axe,copper,Copper Felling Axe
+5,L01,core:stone_axe,bronze,Bronze Felling Axe
+5,L01,core:stone_axe,iron,Iron Felling Axe
+5,L01,core:stone_axe,steel,Steel Felling Axe
+6,M07,core:stone_hammer,crude_metal,Crude Metal Hammer
+6,M07,core:stone_hammer,copper,Copper Hammer
+6,M07,core:stone_hammer,bronze,Bronze Hammer
+6,M07,core:stone_hammer,iron,Iron Hammer
+6,M07,core:stone_hammer,steel,Steel Hammer
+6,A04,core:crude_hoe,crude_metal,Crude Metal Hoe
+6,A04,core:crude_hoe,copper,Copper Hoe
+6,A04,core:crude_hoe,bronze,Bronze Hoe
+6,A04,core:crude_hoe,iron,Iron Hoe
+6,A04,core:crude_hoe,steel,Steel Hoe
+6,K03,core:stone_knife,crude_metal,Crude Metal Knife
+6,K03,core:stone_knife,copper,Copper Knife
+6,K03,core:stone_knife,bronze,Bronze Knife
+6,K03,core:stone_knife,iron,Iron Knife
+6,K03,core:stone_knife,steel,Steel Knife
+6,W15,core:basalt_head_mace,crude_metal,Crude Metal Mace
+6,W15,core:basalt_head_mace,copper,Copper Mace
+6,W15,core:basalt_head_mace,bronze,Bronze Mace
+6,W15,core:basalt_head_mace,iron,Iron Mace
+6,W15,core:basalt_head_mace,steel,Steel Mace
+6,M01,core:stone_pick,crude_metal,Crude Metal Pickaxe
+6,M01,core:stone_pick,copper,Copper Pickaxe
+6,M01,core:stone_pick,bronze,Bronze Pickaxe
+6,M01,core:stone_pick,iron,Iron Pickaxe
+6,M01,core:stone_pick,steel,Steel Pickaxe
+6,M11,core:quarry_sledge,crude_metal,Crude Metal Sledgehammer
+6,M11,core:quarry_sledge,copper,Copper Sledgehammer
+6,M11,core:quarry_sledge,bronze,Bronze Sledgehammer
+6,M11,core:quarry_sledge,iron,Iron Sledgehammer
+6,M11,core:quarry_sledge,steel,Steel Sledgehammer
+6,L06,core:timber_hook,crude_metal,Crude Metal Timber Hook
+6,L06,core:timber_hook,copper,Copper Timber Hook
+6,L06,core:timber_hook,bronze,Bronze Timber Hook
+6,L06,core:timber_hook,iron,Iron Timber Hook
+6,L06,core:timber_hook,steel,Steel Timber Hook
+6,L14,core:wood_boring_auger,crude_metal,Crude Metal Wood Auger
+6,L14,core:wood_boring_auger,copper,Copper Wood Auger
+6,L14,core:wood_boring_auger,bronze,Bronze Wood Auger
+6,L14,core:wood_boring_auger,iron,Iron Wood Auger
+6,L14,core:wood_boring_auger,steel,Steel Wood Auger

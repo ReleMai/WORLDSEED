@@ -1321,6 +1321,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         """Show only player-facing text. Engine phase names remain in diagnostics."""
         self._actor_gait = None
         self._visible_hand = ''
+        self._visible_hand_material = ''
         self._instant_gesture = None
         if self.screen is None:
             return
@@ -1455,6 +1456,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         home_ui=panel_id in ('homestead_styles','homestead_depot')
         default_w=min(sw-48,760 if home_ui else 1080 if panel_id=='container_inventory' else 1110 if panel_id=='crafting' else 1010)
         default_h=min(sh-48,580 if home_ui else 650)
+        if panel_id=='crafting':
+            default_h=min(sh-48,840)
         if panel_id=='container_inventory':
             default_h=min(sh-48,680)
         if panel_id=='conversation':
@@ -1780,7 +1783,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         lab=self.small_font.render(label.upper(),True,self._theme['muted']);self.screen.blit(lab,(rect.x+10,rect.y+7))
         val=self.font.render(value,True,accent);self.screen.blit(val,(rect.x+10,rect.bottom-val.get_height()-7))
 
-    def _draw_item_icon(self, item_id: str, rect, *, scale: float=0.92) -> None:
+    def _draw_item_icon(self, item_id: str, rect, *, scale: float=0.92, material='') -> None:
+        if material:
+            box = self.pg.Rect(0, 0, int(rect.width*scale)+6, int(rect.height*scale)+6)
+            box.center = rect.center
+            self._panel_item_icon(item_id,box,material)
+            return
         ref=self._visuals.ref('items',item_id)
         path=self._visuals.resolve(ref)
         max_w=max(8,int(rect.width*scale));max_h=max(8,int(rect.height*scale))
@@ -2293,7 +2301,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     from .volume_slots import draw_cover
                     draw_cover(self,icon,meta['name'],meta['read'])
                 else:
-                    self._draw_item_icon(iid,icon,scale=.88)
+                    self._draw_item_icon(iid,icon,scale=.88,material=meta.get('finish',''))
                 mark(self,card,meta)
                 nm=self.small_font.render(self._fit_ui_text(str(meta.get('name',iid)),self.small_font,card.width-12),True,color(meta));screen.blit(nm,(card.x+6,card.y+57))
                 tag=('Read' if meta['read'] else 'Unread') if meta.get('book_uid') else f"x{meta.get('count',0)}"
@@ -2317,7 +2325,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 from .volume_slots import draw_cover
                 draw_cover(self,icon,selected_meta['name'],selected_meta['read'])
             else:
-                self._draw_item_icon(iid,icon,scale=.78)
+                self._draw_item_icon(iid,icon,scale=.78,material=selected_meta.get('finish',''))
             yy=icon.bottom+5
             name=self.font.render(self._fit_ui_text(str(selected_meta.get('name',iid)),self.font,detail.width-28),True,color(selected_meta));screen.blit(name,(detail.x+14,yy));yy+=22
             side=str(selected_meta.get('side','pack'))
@@ -2415,13 +2423,13 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             self._ui_target(rect,f'UI_SELECT:{i}')
             active=i==selected;iid=getattr(row,'key','');meta=items.get(iid,{})
             pg.draw.rect(screen,(39,42,40) if active else self._theme['panel2'],rect,border_radius=6);pg.draw.rect(screen,self._theme['accent'] if active else self._theme['edge'],rect,2 if active else 1,border_radius=6)
-            icon=pg.Rect(rect.x+8,rect.y+8,rect.width-16,60);self._draw_item_icon(iid,icon)
+            icon=pg.Rect(rect.x+8,rect.y+8,rect.width-16,60);self._draw_item_icon(iid,icon,material=meta.get('finish',''))
             name=self.small_font.render(self._fit_ui_text(meta.get('name',iid),self.small_font,rect.width-16),True,self._theme['text']);screen.blit(name,(rect.x+8,rect.y+72))
             qty=self.small_font.render(f"x{meta.get('count',0)}",True,self._theme['accent']);screen.blit(qty,(rect.x+8,rect.bottom-20))
             mass=self.small_font.render(f"{meta.get('mass_kg',0):.1f}kg",True,self._theme['muted']);screen.blit(mass,(rect.right-mass.get_width()-8,rect.bottom-20))
         if rows:
             row=rows[max(0,min(selected,len(rows)-1))];iid=getattr(row,'key','');meta=items.get(iid,{})
-            icon=pg.Rect(detail.x+24,detail.y+18,detail.width-48,150);pg.draw.rect(screen,(17,20,21),icon,border_radius=6);self._draw_item_icon(iid,icon,scale=.82)
+            icon=pg.Rect(detail.x+24,detail.y+18,detail.width-48,150);pg.draw.rect(screen,(17,20,21),icon,border_radius=6);self._draw_item_icon(iid,icon,scale=.82,material=meta.get('finish',''))
             yy=icon.bottom+14
             name=self.title_font.render(self._fit_ui_text(meta.get('name',iid),self.title_font,detail.width-32),True,self._theme['accent']);screen.blit(name,(detail.x+16,yy));yy+=30
             cat=self.small_font.render(str(meta.get('category','misc')).replace('_',' ').upper(),True,self._theme['muted']);screen.blit(cat,(detail.x+16,yy));yy+=24
@@ -2441,7 +2449,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         pg=self.pg;screen=self.screen;x,y,w,h,cx,cy,cw=self._feature_shell('INVENTORY',str(meta.get('name','ITEM')).upper(),subtitle)
         left=pg.Rect(cx,cy,max(280,cw//2-8),h-(cy-y)-48);right=pg.Rect(left.right+16,cy,cw-left.width-16,left.height)
         for r in (left,right):pg.draw.rect(screen,self._theme['panel'],r,border_radius=7);pg.draw.rect(screen,self._theme['edge'],r,1,border_radius=7)
-        icon=pg.Rect(left.x+24,left.y+18,left.width-48,min(220,left.height//2));pg.draw.rect(screen,(17,20,21),icon,border_radius=6);self._draw_item_icon(iid,icon,scale=.8)
+        icon=pg.Rect(left.x+24,left.y+18,left.width-48,min(220,left.height//2));pg.draw.rect(screen,(17,20,21),icon,border_radius=6);self._draw_item_icon(iid,icon,scale=.8,material=meta.get('finish',''))
         yy=icon.bottom+16
         for lab,val in [('Carried',str(meta.get('count',0))),('Total mass',f"{meta.get('mass_kg',0):.2f} kg"),('Total volume',f"{meta.get('volume_l',0):.2f} L")]:
             ls=self.small_font.render(lab,True,self._theme['muted']);vs=self.small_font.render(val,True,self._theme['text']);screen.blit(ls,(left.x+18,yy));screen.blit(vs,(left.right-vs.get_width()-18,yy));yy+=22
@@ -2801,7 +2809,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         pg=self.pg;screen=self.screen;x,y,w,h,cx,cy,cw=self._feature_shell('INVENTORY',meta.get('name',title),meta.get('category','').replace('_',' ').title())
         left=pg.Rect(cx,cy,max(300,int(cw*.38)),h-(cy-y)-48);right=pg.Rect(left.right+16,cy,cw-left.width-16,left.height)
         for r in (left,right):pg.draw.rect(screen,self._theme['panel'],r,border_radius=7);pg.draw.rect(screen,self._theme['edge'],r,1,border_radius=7)
-        icon=pg.Rect(left.x+22,left.y+18,left.width-44,min(250,left.height//2));pg.draw.rect(screen,(17,20,21),icon,border_radius=6);self._draw_item_icon(iid,icon,scale=.78)
+        icon=pg.Rect(left.x+22,left.y+18,left.width-44,min(250,left.height//2));pg.draw.rect(screen,(17,20,21),icon,border_radius=6);self._draw_item_icon(iid,icon,scale=.78,material=meta.get('finish',''))
         yy=icon.bottom+16
         metrics=[('Carried',str(meta.get('count',0))),('Unit mass',f"{meta.get('unit_mass_kg',0):.2f} kg"),('Stack mass',f"{meta.get('mass_kg',0):.2f} kg"),('Volume',f"{meta.get('volume_l',0):.2f} L")]
         for lab,val in metrics:

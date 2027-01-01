@@ -202,6 +202,7 @@ def pack_summary(owner, rect, sim):
     caption = owner.small_font.render(weight, True, CREAM)
     screen.blit(caption,caption.get_rect(topright=(right-2,rect.y)))
     from worldseed.systems.stolen_goods import records
+    from worldseed.systems.gear_appearance import piece_for
     stolen={lot["item_id"] for lot in records(sim.state)}
     inventory_key = dict(HUD_BUTTONS)['Inventory']
     for i,(key,count,book) in enumerate(stacks[offset*columns:(offset+shown)*columns]):
@@ -218,14 +219,15 @@ def pack_summary(owner, rect, sim):
             status = 'Fully Read' if read else 'Unread'
             owner._hud_tooltips.append((box, book_title(sim.state,book), f'{status} · {book.author} · Open in pack'))
             continue
-        owner._panel_item_icon(key,box)
+        item=sim.registry.items.get(key)
+        piece=piece_for(sim.state,key,carried=True) if item and (item.category in ('tool','weapon') or item.equip_slot=='offhand') else None
+        owner._panel_item_icon(key,box,piece.material if piece else '')
         quantity = owner.small_font.render(str(count),True,CREAM,INK)
         screen.blit(quantity,quantity.get_rect(bottomright=box.bottomright))
         if owner._input_mode == 'world':
             owner._ui_target(box,inventory_key)
-        item=sim.registry.items.get(key)
         if item:
-            owner._hud_tooltips.append((box,item.name,f'{count} carried · Open Inventory'))
+            owner._hud_tooltips.append((box,piece.name if piece else item.name,f'{count} carried · Open Inventory'))
     return height+8
 
 
@@ -239,6 +241,7 @@ def equipment_strip(owner, rect, sim):
     items=getattr(sim.registry,'items',{})
     gear=getattr(sim.state,'player_equipment',{})
     from worldseed.systems.gear_slots import in_hand
+    from worldseed.systems.gear_appearance import worn_piece
     weapon=in_hand(sim.state)
     rows=[('Main hand',weapon or gear.get('hand')),('Off hand',gear.get('offhand')),
           ('Body',gear.get('body')),('Head',gear.get('head')),('Legs',gear.get('legs')),
@@ -255,9 +258,12 @@ def equipment_strip(owner, rect, sim):
         slot_box=pg.Rect(row.topleft,(31,31))
         tile(owner,slot_box)
         item=items.get(key)
-        owner._panel_item_icon(key,slot_box.inflate(-3,-3))
+        hand = {'Main hand':'hand','Off hand':'offhand'}.get(slot)
+        piece = worn_piece(sim.state,hand,key) if hand else None
+        owner._panel_item_icon(key,slot_box.inflate(-3,-3),piece.material if piece else '')
         label=owner.small_font.render(slot,True,owner._theme['muted'])
         screen.blit(label,label.get_rect(midleft=(row.x+39,row.centery)))
-        value=owner._fit_ui_text(item.name,owner.small_font,row.w-114)
+        name = piece.components.get('gear',{}).get('base',item.name) if piece else item.name
+        value=owner._fit_ui_text(name,owner.small_font,row.w-114)
         ink=owner.small_font.render(value,True,CREAM)
         screen.blit(ink,ink.get_rect(midright=(row.right,row.centery)))

@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · Material finishes and the workbench
+
+- See the working material on tools and weapons in the pack, on gear and in use. [Compare all 216 craftable variants and the equipped animation](docs/handoffs/MATERIAL_FINISHES.md).
+- Filter learned recipes by product, including Tools, Weapons and Armor. Workshop tabs and counts reflect what that station makes.
+- Pick a material directly above the ingredients. Check skill, difficulty, quality and stock, then choose **Max** to set the largest available batch before committing.
+
 ## In development · Equipment and craftsmanship
 
 - Replaced 111 selected icons with 64×64 PixelLab Pro art and simplified 97 equipment names. [Compare the original and new art](docs/handoffs/GEAR_UPGRADE.md).

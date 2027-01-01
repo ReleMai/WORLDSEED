@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
+from worldseed.systems.crafting_variants import TIERS
 from worldseed.ui.discovery import discovery_data, experiment_message, valid_samples
 from worldseed.ui.material_choices import order_preference, terminal_material_detail, terminal_material_rows
 from worldseed.ui.recipe_orders import explain_station, matches_recipe, terminal_order_rows
@@ -86,15 +87,32 @@ def terminal_order(term, nav, recipe, verb, inv, registry, quote):
             if select_menu(term,recipe.name,[("resume","Resume work")],state=order,subtitle=one["description"]):
                 return one["batches"],one["material_preference"]
         return None
-    rows = terminal_order_rows(recipe, one, inv, registry, verb)
+    options = one.get('material_choices', ())
+    if any(row['key'] in TIERS for row in options):
+        with _route(nav, 'materials', 'Materials') as material:
+            while True:
+                pref = select_menu(term, 'Choose material', terminal_material_rows(one), state=material)
+                if not pref:
+                    return None
+                selected = next(row for row in options if row['key'] == pref)
+                result = _quantity(term, nav, recipe, verb, inv, registry, quote, one, selected)
+                if result:
+                    return result
+    return _quantity(term, nav, recipe, verb, inv, registry, quote, one)
+
+
+def _quantity(term, nav, recipe, verb, inv, registry, quote, one, selected=None):
+    rows = terminal_order_rows(recipe, one, inv, registry, verb, choice=selected)
+    info = f"{one['skill_name']} level {one['skill_level']} · {one['description']}"
     with _route(nav, 'order', recipe.name) as order:
         while True:
-            result = select_menu(term, recipe.name, rows, state=order, subtitle='Choose batches to review')
+            result = select_menu(term, recipe.name, rows, state=order, subtitle=info)
             if not result or not result.isdigit():
                 return None
             count = int(result)
             data = quote(count)
-            choices = terminal_material_rows(data) or [('auto', 'Auto')]
+            choices = ([(selected['key'], selected['label'])] if selected
+                       else terminal_material_rows(data) or [('auto', 'Auto')])
             with _route(nav, 'materials', 'Materials') as material:
                 while True:
                     pref = choices[0][0] if len(choices) == 1 else select_menu(

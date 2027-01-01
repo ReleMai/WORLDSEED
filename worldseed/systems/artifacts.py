@@ -7,6 +7,7 @@ from worldseed.core.rng import PCG32, derive_seed
 from worldseed.systems.state import ArtifactState, LivingWorldState
 
 from .gear_traits import apply_effects, is_gear, roll_gear, tier_effects
+from . import gear_appearance
 
 
 def crafting_effects(item,quality:int,material=None)->dict:
@@ -60,7 +61,9 @@ class ArtifactSystem:
         a=ArtifactState(uid,name,base_item,material or 'unknown',quality,creator,minute,owner,[f'Experimental prototype at minute {minute}.' if experimental else f'Forged at minute {minute}.'],components,[{'minute':minute,'from':'','to':owner,'reason':'created','holder':creator}],100,20,0)
         if not experimental:
             roll_gear(a, item, self.seed, origin, origin_key)
-        self.state.artifacts[uid]=a;return a
+        self.state.artifacts[uid]=a
+        gear_appearance.track(self.state, self.registry, a)
+        return a
 
     def ensure_for_owner(self,base_item:str,owner:str,minute:int,creator:str='unknown maker')->ArtifactState:
         rows=sorted((a for a in self.state.artifacts.values() if a.base_item==base_item and a.owner==owner and a.condition>0),key=lambda a:(-a.condition,-a.quality,a.uid))
@@ -76,7 +79,10 @@ class ArtifactSystem:
     def transfer_uid(self,uid:str,to_owner:str,minute:int,reason:str)->ArtifactState|None:
         a=self.state.artifacts.get(uid)
         if not a:return None
-        old=a.owner;a.owner=to_owner;a.history.append(f'{reason} at minute {minute}.');a.provenance.append({'minute':minute,'from':old,'to':to_owner,'reason':reason});return a
+        gear_appearance.forget(self.state, a)
+        old=a.owner;a.owner=to_owner
+        gear_appearance.track(self.state, self.registry, a)
+        a.history.append(f'{reason} at minute {minute}.');a.provenance.append({'minute':minute,'from':old,'to':to_owner,'reason':reason});return a
 
     @staticmethod
     def material_quality_enabled(artifact:ArtifactState)->bool:
@@ -158,7 +164,8 @@ class ArtifactSystem:
             total+=max(1,unit_price*percent//100)
         return total,tuple(artifact.uid for artifact in candidates)
 
-    def effective_quality(self,a:ArtifactState)->int:
+    @staticmethod
+    def effective_quality(a:ArtifactState)->int:
         component_q=[int(v.get('quality',a.quality)) for k,v in a.components.items() if isinstance(v,dict) and 'material' in v]
         comp=sum(component_q)//len(component_q) if component_q else a.quality
         contamination_penalty=min(35,a.contamination//5)
@@ -169,12 +176,15 @@ class ArtifactSystem:
         return max(rows,key=self.priority,default=None)
 
     def priority(self,a):
-        grade=self.effective_quality(a)
+        stat = gear_appearance.selection_stat(self.registry.items[a.base_item]) if a.components.get('gear') else ''
+        return self.rank(a, stat)
+
+    @staticmethod
+    def rank(a, stat):
+        grade=ArtifactSystem.effective_quality(a)
         gear=a.components.get('gear')
         if gear:
-            item=self.registry.items[a.base_item]
-            stat='tool_percent' if item.category=='tool' else 'damage_percent' if item.weapon_damage else 'armor_percent'
-            grade += gear['bonuses'][stat] // (1 if item.category=='tool' else 2)
+            grade += gear['bonuses'][stat] // (1 if stat=='tool_percent' else 2)
         return grade,a.condition,a.uid
 
     def damage_percent(self,base_item):
@@ -193,7 +203,9 @@ class ArtifactSystem:
         a.condition=max(0,a.condition-loss);a.history.append(f'Condition {a.condition}% after {reason} at minute {minute}.')
         for v in a.components.values():
             if isinstance(v,dict) and 'condition' in v:v['condition']=max(0,int(v['condition'])-max(0,loss//2))
-        if a.condition<=0:a.provenance.append({'minute':minute,'from':owner,'to':'destroyed','reason':'broken'});a.owner='destroyed'
+        if a.condition<=0:
+            gear_appearance.forget(self.state, a)
+            a.provenance.append({'minute':minute,'from':owner,'to':'destroyed','reason':'broken'});a.owner='destroyed'
         return a
 
     def tick_environment(self,owner:str,ambient_c:int,contamination:int=0)->None:

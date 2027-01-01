@@ -1,6 +1,7 @@
 """Small fittings follow the same posed joints as the clothes below them."""
 from .character_attire import INK, BRASS, WOOL, HIDE
 from .field_gear import swatch
+from .material_finishes import color as finish_color
 
 
 def details(f):
@@ -34,9 +35,11 @@ def details(f):
         x,y=f.hip
         side=1 if f.x<=0 else -1
         gold=g['sidearm']=='core:gilt_stiletto'
+        material = f.look.material('sidearm')
+        metal = finish_color(material) if material else BRASS if gold else WOOL
         band((x+5*side,y-10),(x+10*side,y+7),HIDE,3)
-        band((x+5*side,y-6),(x+10*side,y-8),BRASS if gold else WOOL,1)
-        draw.circle(image,BRASS if gold else INK,(x+5*side,y-11),2)
+        band((x+5*side,y-6),(x+10*side,y-8),metal,1)
+        draw.circle(image,metal if gold or material else INK,(x+5*side,y-11),2)
     for side,prefix in ((-1,'right_'),(1,'left_')):
         hand=f.grips[side]
         if g.get(prefix+'arm'):

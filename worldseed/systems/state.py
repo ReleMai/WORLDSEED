@@ -1499,6 +1499,8 @@ class LivingWorldState:
     realized_regions: list[str] = field(default_factory=list)
     legacy: list[LegacyCharacter] = field(default_factory=list)
     artifacts: dict[str, ArtifactState] = field(default_factory=dict)
+    # Derived at load. Frames look up one owner's implement without walking world history.
+    _gear_index: dict = field(default_factory=dict, init=False, repr=False, compare=False)
     books: dict[str, BookState] = field(default_factory=dict)
     player_read_texts: list[str] = field(default_factory=list)
     reading_edition: int = 0

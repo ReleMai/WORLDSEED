@@ -5,7 +5,7 @@ from math import cos, sin
 
 from .actor_poses import Pose
 from .animal_models import animal_look, animal_surface, AnimalLook
-from .character_models import model_surface, player_look, npc_look
+from .character_models import model_surface, player_look, npc_look, gear_finishes
 from .fall_motion import SECONDS
 from .human_actions import attack_motion
 from .player_clips import duel_frame
@@ -35,7 +35,7 @@ def cast(sim,target,weapon_id):
     hero=player_look(sim.state)
     gear=tuple((k,v) for k,v in hero.gear if k!='hand')
     if weapon_id:gear+=(('hand',weapon_id),)
-    hero=replace(hero,gear=gear)
+    hero=replace(hero,gear=gear,finishes=gear_finishes(sim.state,gear))
     animal=isinstance(target,CreatureState)
     foe=(animal_look(target) or AnimalLook('ash_hound',0,Pose())) if animal else npc_look(sim,target,target.uid)
     return hero,foe,animal,not 6<=sim.clock.minute//60%24<19

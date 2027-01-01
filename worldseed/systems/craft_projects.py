@@ -7,7 +7,8 @@ per recipe makes choosing that recipe again unambiguously a resume request.
 from __future__ import annotations
 
 from worldseed.entities.components import Inventory, Vitals
-from .crafting_variants import PREFERENCES, options, PRIORITIES
+from .crafting_variants import PREFERENCES, options, PRIORITIES, TIERS
+from .gear_appearance import forget
 
 LIMIT = 24
 
@@ -58,10 +59,17 @@ def product(registry, name):
     return next(iter(recipe.outputs),None) if recipe else None
 
 
-def label(registry, name, job):
+def unfinished_title(registry, name, job):
+    from .gear_traits import tier_name
     item = registry.items.get(product(registry, name))
     title = item.name if item else name
-    return f"Unfinished {title} · {job['spent']}/{job['total']} min"
+    if item and job.get("preference") in TIERS:
+        title = tier_name(item, "core:" + job["preference"])
+    return "Unfinished " + title
+
+
+def label(registry, name, job):
+    return f"{unfinished_title(registry, name, job)} · {job['spent']}/{job['total']} min"
 
 
 def reserve(crafting, name, inv, costs, duration, minute, *, preference="auto", batches=1,
@@ -82,6 +90,7 @@ def reserve(crafting, name, inv, costs, duration, minute, *, preference="auto", 
     move(crafting.state, costs, "player", reserved)
     for uid in material["artifact_uids"]:
         artifact = crafting.state.artifacts[uid]
+        forget(crafting.state, artifact)
         artifact.owner = reserved
     if crafting.metallurgy:
         for iid, qty in costs.items():
@@ -191,5 +200,6 @@ def abandon_on_death(state):
                 state.metal_batches.pop(batch.uid)
         for artifact in state.artifacts.values():
             if artifact.owner in owners:
+                forget(state, artifact)
                 artifact.owner = "consumed"
         state.player_unfinished_crafts.clear()

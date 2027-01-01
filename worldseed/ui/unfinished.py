@@ -1,5 +1,6 @@
 """Read-only project slots, using the product sprite and a separate job key."""
 from worldseed.systems import craft_projects
+from worldseed.systems.crafting_variants import TIERS
 
 
 def pack(registry, inv):
@@ -12,7 +13,8 @@ def pack(registry, inv):
         mass = sum(item.mass_g * n for item,n in paid)
         volume = sum(item.volume_ml * n for item,n in paid)
         yield craft_projects.owner(rid), dict(
-            iid=product, project=rid, name="Unfinished "+registry.items[product].name,
+            iid=product, project=rid, name=craft_projects.unfinished_title(registry, rid, job),
+            finish="core:" + job["preference"] if job.get("preference") in TIERS else "",
             count=1, category="unfinished", mass_kg=mass/1000, unit_mass_kg=mass/1000,
             volume_l=volume/1000, unit_volume_l=volume/1000, can_use=True,
             use_label="Resume", description=f"{job['spent']} of {job['total']} minutes worked. "
@@ -35,7 +37,7 @@ def recipe(sim, inv, spec, job, missing):
     reg = sim.registry
     inputs = [dict(id=iid, name=reg.items[iid].name + " (paid)", have=n, need=n, paid=True)
               for iid,n in job["inputs"].items() if iid in reg.items]
-    return dict(name="Unfinished "+reg.items[craft_projects.product(reg,spec.id)].name, category=spec.category or "general",
+    return dict(name=craft_projects.unfinished_title(reg, spec.id, job), category=spec.category or "general",
                 description=craft_projects.label(reg, spec.id, job)+". Materials already committed.",
                 minutes=job["total"]-job["spent"], difficulty=spec.difficulty, skill=spec.skill,
                 batches=job["batches"], batch_limit=1, project=True, ready=not missing,

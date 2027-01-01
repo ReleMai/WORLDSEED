@@ -76,7 +76,7 @@
   },
   {
     "id": "core:iron_pick",
-    "name": "Forge Iron Pickaxe",
+    "name": "Forge Pickaxe",
     "inputs": {
       "core:fiber": 1
     },
@@ -87,7 +87,7 @@
     "station": "core:forge",
     "knowledge": "tech:smelting",
     "process": "forge_metal_item",
-    "description": "Forge and haft a mining pick from 25 metal and 25 wood equivalents, bound with fiber. One iron bloom and one timber stock replace many recovered parts; sound material gives a more durable tool.",
+    "description": "Seat a pointed head on a timber shaft and bind it with fiber. A well-fitted head survives more blows against rock.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 3,
@@ -131,7 +131,7 @@
     "station": "core:forge",
     "knowledge": "tech:smelting",
     "process": "forge_metal_item",
-    "description": "Forge a sword from 25 metal and 25 wood equivalents with a hide grip. Sorted scraps and recovered timber share the same process as one iron bloom and one timber stock; refined material gives better damage, durability and value.",
+    "description": "Shape the blade, set it in a wooden hilt and wrap the grip in hide. A wooden blade deals less damage. A good metal edge hits harder and lasts longer.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 3,
@@ -487,7 +487,7 @@
   },
   {
     "id": "core:lockpick",
-    "name": "Forge Iron Lockpicks",
+    "name": "Forge Lockpicks",
     "inputs": {
       "core:iron_bloom": 1
     },
@@ -498,7 +498,7 @@
     "station": "core:forge",
     "knowledge": "tech:smelting",
     "process": "forge_metal_item",
-    "description": "Use available materials and time to produce forge iron lockpicks.",
+    "description": "Draw the metal into narrow picks and bend the tips to lift the pins of a lock.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 3,
@@ -608,7 +608,7 @@
   },
   {
     "id": "core:crude_knife",
-    "name": "Make Crude Knife",
+    "name": "Make Knife",
     "inputs": {
       "core:stone_flake": 1,
       "core:bark": 1
@@ -619,7 +619,7 @@
     "minutes": 12,
     "station": null,
     "knowledge": null,
-    "description": "Wrap a sharp stone flake with bark to make a hand-safe cutting edge for crude skinning and butchery before proper hafted tools.",
+    "description": "Wrap the back of a small blade in bark for a safe grip while skinning and cutting meat.",
     "category": "primitive_tools",
     "skill": "crafting",
     "difficulty": 1,
@@ -627,7 +627,7 @@
   },
   {
     "id": "core:stone_knife",
-    "name": "Make Stone Knife",
+    "name": "Haft Knife",
     "inputs": {},
     "outputs": {
       "core:stone_knife": 1
@@ -635,7 +635,7 @@
     "minutes": 25,
     "station": null,
     "knowledge": null,
-    "description": "Haft a sharp stone edge using two wood-piece equivalents and secure it with cord. One branch or fitted handle replaces several recovered pieces; sound stock gives a stronger knife.",
+    "description": "Fit a sharp blade to a short handle and bind the two together. A sound handle helps the knife stand up to hard use.",
     "category": "primitive_tools",
     "skill": "crafting",
     "difficulty": 1,
@@ -664,7 +664,7 @@
   },
   {
     "id": "core:stone_axe",
-    "name": "Make Stone Axe",
+    "name": "Make Axe",
     "inputs": {
       "core:stone_flake": 1,
       "core:stone": 1
@@ -675,7 +675,7 @@
     "minutes": 35,
     "station": null,
     "knowledge": null,
-    "description": "Shape a stone axe head, fit six recovered wood-piece equivalents or one sound branch, and lash it with cord. Better stock improves the finished tool.",
+    "description": "Shape the cutting edge, fit it to a stout shaft and lash the head in place for chopping timber.",
     "category": "primitive_tools",
     "skill": "crafting",
     "difficulty": 1,
@@ -707,7 +707,7 @@
   },
   {
     "id": "core:stone_pick",
-    "name": "Make Stone Pickaxe",
+    "name": "Make Pickaxe",
     "inputs": {
       "core:stone": 2
     },
@@ -717,7 +717,7 @@
     "minutes": 45,
     "station": null,
     "knowledge": null,
-    "description": "Fit two hard stones to a lashed shaft: six recovered wood-piece equivalents or one sound branch. Prepared hardwood gives a stronger mining pick.",
+    "description": "Fit a pointed head to a stout shaft and lash it tight. A prepared hardwood shaft stands up well to repeated blows.",
     "category": "primitive_tools",
     "skill": "crafting",
     "difficulty": 1,
@@ -746,7 +746,7 @@
   },
   {
     "id": "core:stone_hammer",
-    "name": "Make Stone Hammer",
+    "name": "Make Hammer",
     "inputs": {
       "core:stone": 1
     },
@@ -756,7 +756,7 @@
     "minutes": 30,
     "station": null,
     "knowledge": null,
-    "description": "Secure a hammerstone to a shaft made from six recovered wood-piece equivalents or one sound branch, then bind the head with cord.",
+    "description": "Bind the hammer head to a sturdy shaft. The flat face drives pegs and breaks up stone.",
     "category": "primitive_tools",
     "skill": "crafting",
     "difficulty": 1,
@@ -803,7 +803,7 @@
   },
   {
     "id": "core:crude_hoe",
-    "name": "Make Stone Hoe",
+    "name": "Make Hoe",
     "inputs": {
       "core:stone": 1
     },
@@ -813,7 +813,7 @@
     "minutes": 30,
     "station": null,
     "knowledge": null,
-    "description": "Shape a crude stone edge, fit six recovered wood-piece equivalents or one sound branch, and bind the head. Refined hardwood improves the hoe's durability.",
+    "description": "Fit a broad edge across a long shaft and bind it firmly for breaking up soil.",
     "category": "primitive_tools",
     "skill": "crafting",
     "difficulty": 1,
@@ -854,7 +854,7 @@
     "minutes": 24,
     "station": "core:campfire",
     "knowledge": null,
-    "description": "Straighten, sharpen, balance, and fire-harden a light hunting shaft that can be thrust or thrown.",
+    "description": "Straighten and balance a light throwing shaft. Sharpen the tip or fit a separate point for hunting.",
     "category": "hunting",
     "skill": "crafting",
     "difficulty": 1,
@@ -978,7 +978,7 @@
   },
   {
     "id": "core:bone_awl",
-    "name": "Shape Bone Awl",
+    "name": "Shape Awl",
     "inputs": {
       "core:bone": 1
     },
@@ -988,7 +988,7 @@
     "minutes": 25,
     "station": "core:workbench",
     "knowledge": null,
-    "description": "Polish bone into a strong piercing awl.",
+    "description": "Shape a slender point and polish it smooth so it opens a clean hole without tearing the seam.",
     "category": "bonecraft",
     "skill": "crafting",
     "difficulty": 2,
@@ -2232,7 +2232,7 @@
   },
   {
     "id": "core:craft_iron_chisel",
-    "name": "Iron Chisel",
+    "name": "Chisel",
     "inputs": {
       "core:iron_tool_blank": 1,
       "core:leather_scraps": 1
@@ -2252,12 +2252,12 @@
       "core:leather_scraps"
     ],
     "discovery_mode": "experiment",
-    "description": "Iron Chisel: cut joints, dress stone and scrape hides.",
+    "description": "Grind a straight edge and wrap the grip for cutting joints, dressing stone and scraping hides.",
     "station": "core:forge"
   },
   {
     "id": "core:craft_iron_adze",
-    "name": "Iron Adze",
+    "name": "Adze",
     "inputs": {
       "core:iron_tool_blank": 1,
       "core:tool_handles": 1,
@@ -2279,7 +2279,7 @@
       "core:rivet_set"
     ],
     "discovery_mode": "experiment",
-    "description": "Iron Adze: hew timber and carve plank stock.",
+    "description": "Rivet a broad transverse blade to a short handle for hewing timber and shaping boards.",
     "station": "core:forge"
   },
   {
@@ -2393,7 +2393,7 @@
   },
   {
     "id": "core:craft_socketed_iron_hoe",
-    "name": "Iron Hoe",
+    "name": "Socketed Hoe",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:tool_handles": 2,
@@ -2415,7 +2415,7 @@
       "core:rivet_set"
     ],
     "discovery_mode": "experiment",
-    "description": "Iron Hoe: till farm plots and dig tough soil.",
+    "description": "Fit a broad socketed head to a long handle for turning heavy soil.",
     "station": "core:forge"
   },
   {
@@ -3538,7 +3538,7 @@
   },
   {
     "id": "core:craft_quarry_sledge",
-    "name": "Stone Sledgehammer",
+    "name": "Fit Sledgehammer",
     "inputs": {
       "core:stone": 3,
       "core:fitted_grip": 1,
@@ -3560,12 +3560,12 @@
       "core:wooden_dowels"
     ],
     "discovery_mode": "experiment",
-    "description": "Stone Sledgehammer: break rock, crush ore and perform heavy masonry.",
+    "description": "Seat a heavy head on a fitted grip and pin it with dowels. The broad striking face breaks rock and crushes ore.",
     "station": "core:masonry_bench"
   },
   {
     "id": "core:craft_basalt_head_mace",
-    "name": "Stone Mace",
+    "name": "Mace",
     "inputs": {
       "core:stone": 2,
       "core:tool_handles": 2,
@@ -3587,7 +3587,7 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Stone Mace: deliver heavy blunt attacks with a securely hafted stone head.",
+    "description": "Lace a heavy head to a reinforced handle. The short haft keeps the weight close for a powerful blow.",
     "station": "core:masonry_bench"
   },
   {
@@ -5310,7 +5310,7 @@
   },
   {
     "id": "core:craft_bone_hand_shears",
-    "name": "Bone Shears",
+    "name": "Shears",
     "inputs": {
       "core:horn_laminate": 2,
       "core:hinge_pair": 1,
@@ -5332,7 +5332,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Bone Shears: trim heavy seams and cut cloth with a hinged bone-and-metal tool.",
+    "description": "Join two cutting edges at a hinge to trim heavy seams and cut cloth.",
     "station": "core:butcher_table"
   },
   {
@@ -6628,7 +6628,7 @@
       "core:leather_lace"
     ],
     "discovery_mode": "experiment",
-    "description": "Felling Axe: harvest substantial trees with a long hafted axe."
+    "description": "Fit a broad cutting head to a long hardwood haft and secure it with leather laces. The long handle gives each swing more reach."
   },
   {
     "id": "core:craft_wood_boring_auger",
@@ -6892,7 +6892,7 @@
   },
   {
     "id": "core:craft_iron_splitting_wedges",
-    "name": "Iron Wedges",
+    "name": "Splitting Wedges",
     "inputs": {
       "core:iron_tool_blank": 2,
       "core:nuts_and_bolts": 2
@@ -6910,7 +6910,7 @@
       "core:nuts_and_bolts"
     ],
     "discovery_mode": "experiment",
-    "description": "Iron Wedges: split exposed rock while mining veins."
+    "description": "Shape matching tapered wedges to split exposed rock along a seam."
   },
   {
     "id": "core:craft_padded_mining_cap",
@@ -8900,7 +8900,7 @@
   },
   {
     "id": "core:sledgehammer",
-    "name": "Forge Iron Sledgehammer",
+    "name": "Forge Sledgehammer",
     "inputs": {
       "core:wood": 1,
       "core:plant_cordage": 1,
@@ -8924,7 +8924,7 @@
   },
   {
     "id": "core:greatsword",
-    "name": "Forge Steel Greatsword",
+    "name": "Forge Greatsword",
     "inputs": {
       "core:wood": 1,
       "core:plant_cordage": 1,
@@ -8936,7 +8936,7 @@
     "minutes": 165,
     "station": "core:forge",
     "knowledge": "tech:smelting",
-    "description": "A long steel blade with a broad guard and a two-handed grip.",
+    "description": "Fit a long blade with a broad guard and a two-handed grip for sweeping cuts.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 4,
@@ -8948,7 +8948,7 @@
   },
   {
     "id": "core:greataxe",
-    "name": "Forge Iron Greataxe",
+    "name": "Forge Greataxe",
     "inputs": {
       "core:wood": 1,
       "core:plant_cordage": 1,
@@ -8960,7 +8960,7 @@
     "minutes": 165,
     "station": "core:forge",
     "knowledge": "tech:smelting",
-    "description": "The extended haft gives this two-handed axe reach against timber and foes.",
+    "description": "Bind a wide blade to a long wooden haft. This two-handed axe can fell timber or strike an opponent at reach.",
     "category": "advanced",
     "skill": "crafting",
     "difficulty": 4,

@@ -134,11 +134,13 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/berry_barley_bun.png" width="48" height="48"> | Berry Barley Bun | `core:berry_barley_bun` | `berry_barley_bun.png` |
 | <img src="sprites/items/berry_pemmican.png" width="48" height="48"> | Berry Pemmican | `core:berry_pemmican` | `berry_pemmican.png` |
 | <img src="sprites/items/craft_berry_reduction.png" width="48" height="48"> | Berry Reduction | `core:berry_reduction` | `craft_berry_reduction.png` |
+| <img src="sprites/items/hop_beer.png" width="48" height="48"> | Bitter Hop Beer | `core:hop_beer` | `hop_beer.png` |
 | <img src="sprites/items/blue_mussels.png" width="48" height="48"> | Blue Mussels | `core:blue_mussels` | `blue_mussels.png` |
 | <img src="sprites/items/bluegill.png" width="48" height="48"> | Bluegill | `core:bluegill` | `bluegill.png` |
 | <img src="sprites/items/bolete.png" width="48" height="48"> | Bolete | `core:bolete` | `bolete.png` |
 | <img src="sprites/items/craft_bone_stock.png" width="48" height="48"> | Bone Stock | `core:bone_stock` | `craft_bone_stock.png` |
 | <img src="sprites/items/craft_braised_meat.png" width="48" height="48"> | Braised Meat | `core:braised_meat` | `craft_braised_meat.png` |
+| <img src="sprites/items/red_wine.png" width="48" height="48"> | Bramble Wine | `core:red_wine` | `red_wine.png` |
 | <img src="sprites/items/craft_bread_dough.png" width="48" height="48"> | Bread Dough | `core:bread_dough` | `craft_bread_dough.png` |
 | <img src="sprites/items/craft_brewing_wort.png" width="48" height="48"> | Brewing Wort | `core:brewing_wort` | `craft_brewing_wort.png` |
 | <img src="sprites/items/brook_trout.png" width="48" height="48"> | Brook Trout | `core:brook_trout` | `brook_trout.png` |
@@ -165,6 +167,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_grain_porridge.png" width="48" height="48"> | Grain Porridge | `core:grain_porridge` | `craft_grain_porridge.png` |
 | <img src="sprites/items/craft_grain_table_beer.png" width="48" height="48"> | Grain Table Beer | `core:grain_table_beer` | `craft_grain_table_beer.png` |
 | <img src="sprites/items/craft_grain_vinegar.png" width="48" height="48"> | Grain Vinegar | `core:grain_vinegar` | `craft_grain_vinegar.png` |
+| <img src="sprites/items/brown_ale.png" width="48" height="48"> | Hearth Brown Ale | `core:brown_ale` | `brown_ale.png` |
 | <img src="sprites/items/hearth_root_stew.png" width="48" height="48"> | Hearth Root Stew | `core:hearth_root_stew` | `hearth_root_stew.png` |
 | <img src="sprites/items/roast_haunch.png" width="48" height="48"> | Herb-Roasted Haunch | `core:roast_haunch` | `roast_haunch.png` |
 | <img src="sprites/items/largemouth_bass.png" width="48" height="48"> | Largemouth Bass | `core:largemouth_bass` | `largemouth_bass.png` |
@@ -177,6 +180,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/morel.png" width="48" height="48"> | Morel | `core:morel` | `morel.png` |
 | <img src="sprites/items/craft_mushroom_powder.png" width="48" height="48"> | Mushroom Powder | `core:mushroom_powder` | `craft_mushroom_powder.png` |
 | <img src="sprites/items/northern_pike.png" width="48" height="48"> | Northern Pike | `core:northern_pike` | `northern_pike.png` |
+| <img src="sprites/items/rye_whiskey.png" width="48" height="48"> | Oak Cask Rye Whiskey | `core:rye_whiskey` | `rye_whiskey.png` |
 | <img src="sprites/items/offal.png" width="48" height="48"> | Offal | `core:offal` | `offal.png` |
 | <img src="sprites/items/craft_potted_meat.png" width="48" height="48"> | Potted Meat | `core:potted_meat` | `craft_potted_meat.png` |
 | <img src="sprites/items/poultry.png" width="48" height="48"> | Poultry | `core:raw_poultry` | `poultry.png` |
@@ -360,129 +364,129 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
-| <img src="sprites/items/craft_antler_skinning_knife.png" width="48" height="48"> | Antler Skinning Knife | `core:antler_skinning_knife` | `craft_antler_skinning_knife.png` |
-| <img src="sprites/items/craft_articulated_bone_awl.png" width="48" height="48"> | Articulated Bone Awl | `core:articulated_bone_awl` | `craft_articulated_bone_awl.png` |
-| <img src="sprites/items/craft_barbed_fishing_trident.png" width="48" height="48"> | Barbed Fishing Trident | `core:barbed_fishing_trident` | `craft_barbed_fishing_trident.png` |
+| <img src="sprites/items/craft_bookbinders_needle.png" width="48" height="48"> | Binding Needle | `core:bookbinders_needle` | `craft_bookbinders_needle.png` |
 | <img src="sprites/items/bone_awl.png" width="48" height="48"> | Bone Awl | `core:bone_awl` | `bone_awl.png` |
-| <img src="sprites/items/craft_bone_hand_shears.png" width="48" height="48"> | Bone Hand Shears | `core:bone_hand_shears` | `craft_bone_hand_shears.png` |
-| <img src="sprites/items/craft_bone_hunting_knife.png" width="48" height="48"> | Bone Hunting Knife | `core:bone_hunting_knife` | `craft_bone_hunting_knife.png` |
-| <img src="sprites/items/craft_bone_marrow_scoop.png" width="48" height="48"> | Bone Marrow Scoop | `core:bone_marrow_scoop` | `craft_bone_marrow_scoop.png` |
+| <img src="sprites/items/craft_bone_hunting_knife.png" width="48" height="48"> | Bone Knife | `core:bone_hunting_knife` | `craft_bone_hunting_knife.png` |
 | <img src="sprites/items/bone_needle.png" width="48" height="48"> | Bone Needle | `core:bone_needle` | `bone_needle.png` |
-| <img src="sprites/items/craft_bookbinders_needle.png" width="48" height="48"> | Bookbinders Needle | `core:bookbinders_needle` | `craft_bookbinders_needle.png` |
+| <img src="sprites/items/craft_bone_hand_shears.png" width="48" height="48"> | Bone Shears | `core:bone_hand_shears` | `craft_bone_hand_shears.png` |
+| <img src="sprites/items/craft_bone_marrow_scoop.png" width="48" height="48"> | Bone Spoon | `core:bone_marrow_scoop` | `craft_bone_marrow_scoop.png` |
+| <img src="sprites/items/craft_tensioned_timber_saw.png" width="48" height="48"> | Bow Saw | `core:tensioned_timber_saw` | `craft_tensioned_timber_saw.png` |
 | <img src="sprites/items/braided_line.png" width="48" height="48"> | Braided Fishing Line | `core:braided_line` | `braided_line.png` |
 | <img src="sprites/items/craft_bristle_brush.png" width="48" height="48"> | Bristle Brush | `core:bristle_brush` | `craft_bristle_brush.png` |
-| <img src="sprites/items/craft_butcher_cleaver.png" width="48" height="48"> | Butcher Cleaver | `core:butcher_cleaver` | `craft_butcher_cleaver.png` |
-| <img src="sprites/items/craft_carpenter_brace.png" width="48" height="48"> | Carpenter Brace | `core:carpenter_brace` | `craft_carpenter_brace.png` |
+| <img src="sprites/items/craft_crystal_burnisher.png" width="48" height="48"> | Burnisher | `core:crystal_burnisher` | `craft_crystal_burnisher.png` |
+| <img src="sprites/items/craft_knotted_cast_net.png" width="48" height="48"> | Cast Net | `core:knotted_cast_net` | `craft_knotted_cast_net.png` |
+| <img src="sprites/items/craft_hardened_ceramic_edge.png" width="48" height="48"> | Ceramic Knife | `core:hardened_ceramic_edge` | `craft_hardened_ceramic_edge.png` |
 | <img src="sprites/items/craft_ceramic_pestle.png" width="48" height="48"> | Ceramic Pestle | `core:ceramic_pestle` | `craft_ceramic_pestle.png` |
 | <img src="sprites/items/craft_ceramic_thimble.png" width="48" height="48"> | Ceramic Thimble | `core:ceramic_thimble` | `craft_ceramic_thimble.png` |
 | <img src="sprites/items/craft_claw_hammer.png" width="48" height="48"> | Claw Hammer | `core:claw_hammer` | `craft_claw_hammer.png` |
-| <img src="sprites/items/crafted_pick.png" width="48" height="48"> | Crafted Pick | `core:crafted_pick` | `crafted_pick.png` |
+| <img src="sprites/items/craft_butcher_cleaver.png" width="48" height="48"> | Cleaver | `core:butcher_cleaver` | `craft_butcher_cleaver.png` |
 | <img src="sprites/items/crude_hand_ties.png" width="48" height="48"> | Crude Hand Ties | `core:crude_hand_ties` | `crude_hand_ties.png` |
 | <img src="sprites/items/crude_knife.png" width="48" height="48"> | Crude Knife | `core:crude_knife` | `crude_knife.png` |
 | <img src="sprites/items/crude_lockpick.png" width="48" height="48"> | Crude Lockpick | `core:crude_lockpick` | `crude_lockpick.png` |
-| <img src="sprites/items/craft_crystal_burnisher.png" width="48" height="48"> | Crystal Burnisher | `core:crystal_burnisher` | `craft_crystal_burnisher.png` |
-| <img src="sprites/items/craft_crystal_edge_scalpel.png" width="48" height="48"> | Crystal Edge Scalpel | `core:crystal_edge_scalpel` | `craft_crystal_edge_scalpel.png` |
+| <img src="sprites/items/crafted_pick.png" width="48" height="48"> | Crude Metal Pickaxe | `core:crafted_pick` | `crafted_pick.png` |
 | <img src="sprites/items/digging_stick.png" width="48" height="48"> | Digging Stick | `core:digging_stick` | `digging_stick.png` |
 | <img src="sprites/items/craft_felling_axe.png" width="48" height="48"> | Felling Axe | `core:felling_axe` | `craft_felling_axe.png` |
 | <img src="sprites/items/fiber_line.png" width="48" height="48"> | Fiber Fishing Line | `core:fiber_line` | `fiber_line.png` |
 | <img src="sprites/items/fishing_net.png" width="48" height="48"> | Fishing Net | `core:fishing_net` | `fishing_net.png` |
+| <img src="sprites/items/craft_spring_tension_fishing_rod.png" width="48" height="48"> | Fishing Rod with Reel | `core:spring_tension_fishing_rod` | `craft_spring_tension_fishing_rod.png` |
 | <img src="sprites/items/fishing_spear.png" width="48" height="48"> | Fishing Spear | `core:fishing_spear` | `fishing_spear.png` |
+| <img src="sprites/items/craft_barbed_fishing_trident.png" width="48" height="48"> | Fishing Trident | `core:barbed_fishing_trident` | `craft_barbed_fishing_trident.png` |
 | <img src="sprites/items/craft_flint_hide_scraper.png" width="48" height="48"> | Flint Hide Scraper | `core:flint_hide_scraper` | `craft_flint_hide_scraper.png` |
+| <img src="sprites/items/craft_articulated_bone_awl.png" width="48" height="48"> | Folding Awl | `core:articulated_bone_awl` | `craft_articulated_bone_awl.png` |
+| <img src="sprites/items/craft_jointed_fishing_rod.png" width="48" height="48"> | Folding Fishing Rod | `core:jointed_fishing_rod` | `craft_jointed_fishing_rod.png` |
 | <img src="sprites/items/craft_garden_dibber.png" width="48" height="48"> | Garden Dibber | `core:garden_dibber` | `craft_garden_dibber.png` |
-| <img src="sprites/items/craft_geologists_hammer.png" width="48" height="48"> | Geologists Hammer | `core:geologists_hammer` | `craft_geologists_hammer.png` |
-| <img src="sprites/items/craft_granite_pestle.png" width="48" height="48"> | Granite Pestle | `core:granite_pestle` | `craft_granite_pestle.png` |
+| <img src="sprites/items/craft_soil_turning_fork.png" width="48" height="48"> | Garden Fork | `core:soil_turning_fork` | `craft_soil_turning_fork.png` |
 | <img src="sprites/items/craft_grinding_slab.png" width="48" height="48"> | Grinding Slab | `core:grinding_slab` | `craft_grinding_slab.png` |
-| <img src="sprites/items/craft_grooved_mill_pestle.png" width="48" height="48"> | Grooved Mill Pestle | `core:grooved_mill_pestle` | `craft_grooved_mill_pestle.png` |
-| <img src="sprites/items/craft_hardened_ceramic_edge.png" width="48" height="48"> | Hardened Ceramic Edge | `core:hardened_ceramic_edge` | `craft_hardened_ceramic_edge.png` |
-| <img src="sprites/items/craft_hardened_ore_auger.png" width="48" height="48"> | Hardened Ore Auger | `core:hardened_ore_auger` | `craft_hardened_ore_auger.png` |
-| <img src="sprites/items/craft_harvest_sickle.png" width="48" height="48"> | Harvest Sickle | `core:harvest_sickle` | `craft_harvest_sickle.png` |
-| <img src="sprites/items/craft_heavy_quarry_pick.png" width="48" height="48"> | Heavy Quarry Pick | `core:heavy_quarry_pick` | `craft_heavy_quarry_pick.png` |
-| <img src="sprites/items/craft_hide_fleshing_beam.png" width="48" height="48"> | Hide Fleshing Beam | `core:hide_fleshing_beam` | `craft_hide_fleshing_beam.png` |
-| <img src="sprites/items/craft_horn_seam_needle.png" width="48" height="48"> | Horn Seam Needle | `core:horn_seam_needle` | `craft_horn_seam_needle.png` |
+| <img src="sprites/items/craft_metal_frame_saw.png" width="48" height="48"> | Hacksaw | `core:metal_frame_saw` | `craft_metal_frame_saw.png` |
+| <img src="sprites/items/craft_carpenter_brace.png" width="48" height="48"> | Hand Drill | `core:carpenter_brace` | `craft_carpenter_brace.png` |
+| <img src="sprites/items/craft_wood_plane.png" width="48" height="48"> | Hand Plane | `core:wood_plane` | `craft_wood_plane.png` |
+| <img src="sprites/items/craft_heavy_quarry_pick.png" width="48" height="48"> | Heavy Pickaxe | `core:heavy_quarry_pick` | `craft_heavy_quarry_pick.png` |
+| <img src="sprites/items/craft_horn_seam_needle.png" width="48" height="48"> | Horn Needle | `core:horn_seam_needle` | `craft_horn_seam_needle.png` |
 | <img src="sprites/items/craft_iron_adze.png" width="48" height="48"> | Iron Adze | `core:iron_adze` | `craft_iron_adze.png` |
 | <img src="sprites/items/craft_iron_chisel.png" width="48" height="48"> | Iron Chisel | `core:iron_chisel` | `craft_iron_chisel.png` |
-| <img src="sprites/items/iron_pick.png" width="48" height="48"> | Iron Pick | `core:iron_pick` | `iron_pick.png` |
-| <img src="sprites/items/craft_iron_splitting_wedges.png" width="48" height="48"> | Iron Splitting Wedges | `core:iron_splitting_wedges` | `craft_iron_splitting_wedges.png` |
-| <img src="sprites/items/craft_jointed_fishing_rod.png" width="48" height="48"> | Jointed Fishing Rod | `core:jointed_fishing_rod` | `craft_jointed_fishing_rod.png` |
-| <img src="sprites/items/craft_kiln_piercing_spike.png" width="48" height="48"> | Kiln Piercing Spike | `core:kiln_piercing_spike` | `craft_kiln_piercing_spike.png` |
-| <img src="sprites/items/craft_knotted_cast_net.png" width="48" height="48"> | Knotted Cast Net | `core:knotted_cast_net` | `craft_knotted_cast_net.png` |
-| <img src="sprites/items/craft_leatherworker_awl.png" width="48" height="48"> | Leatherworker Awl | `core:leatherworker_awl` | `craft_leatherworker_awl.png` |
-| <img src="sprites/items/craft_lens_mounted_needle.png" width="48" height="48"> | Lens Mounted Needle | `core:lens_mounted_needle` | `craft_lens_mounted_needle.png` |
-| <img src="sprites/items/craft_levered_nutcracker.png" width="48" height="48"> | Levered Nutcracker | `core:levered_nutcracker` | `craft_levered_nutcracker.png` |
-| <img src="sprites/items/lockpick.png" width="48" height="48"> | Lockpick | `core:lockpick` | `lockpick.png` |
-| <img src="sprites/items/craft_loggers_mattock.png" width="48" height="48"> | Loggers Mattock | `core:loggers_mattock` | `craft_loggers_mattock.png` |
-| <img src="sprites/items/craft_long_handled_field_hoe.png" width="48" height="48"> | Long Handled Field Hoe | `core:long_handled_field_hoe` | `craft_long_handled_field_hoe.png` |
-| <img src="sprites/items/craft_mason_hand_hammer.png" width="48" height="48"> | Mason Hand Hammer | `core:mason_hand_hammer` | `craft_mason_hand_hammer.png` |
-| <img src="sprites/items/craft_metal_frame_saw.png" width="48" height="48"> | Metal Frame Saw | `core:metal_frame_saw` | `craft_metal_frame_saw.png` |
-| <img src="sprites/items/craft_notched_stone_knife.png" width="48" height="48"> | Notched Stone Knife | `core:notched_stone_knife` | `craft_notched_stone_knife.png` |
+| <img src="sprites/items/craft_socketed_iron_hoe.png" width="48" height="48"> | Iron Hoe | `core:socketed_iron_hoe` | `craft_socketed_iron_hoe.png` |
+| <img src="sprites/items/lockpick.png" width="48" height="48"> | Iron Lockpick | `core:lockpick` | `lockpick.png` |
+| <img src="sprites/items/iron_pick.png" width="48" height="48"> | Iron Pickaxe | `core:iron_pick` | `iron_pick.png` |
+| <img src="sprites/items/sledgehammer.png" width="48" height="48"> | Iron Sledgehammer | `core:sledgehammer` | `sledgehammer.png` |
+| <img src="sprites/items/craft_iron_splitting_wedges.png" width="48" height="48"> | Iron Wedges | `core:iron_splitting_wedges` | `craft_iron_splitting_wedges.png` |
+| <img src="sprites/items/craft_long_handled_field_hoe.png" width="48" height="48"> | Long Hoe | `core:long_handled_field_hoe` | `craft_long_handled_field_hoe.png` |
+| <img src="sprites/items/craft_winnowing_sickle.png" width="48" height="48"> | Long Sickle | `core:winnowing_sickle` | `craft_winnowing_sickle.png` |
+| <img src="sprites/items/craft_lens_mounted_needle.png" width="48" height="48"> | Magnifying Needle | `core:lens_mounted_needle` | `craft_lens_mounted_needle.png` |
+| <img src="sprites/items/craft_mason_hand_hammer.png" width="48" height="48"> | Mason's Hammer | `core:mason_hand_hammer` | `craft_mason_hand_hammer.png` |
+| <img src="sprites/items/craft_loggers_mattock.png" width="48" height="48"> | Mattock | `core:loggers_mattock` | `craft_loggers_mattock.png` |
+| <img src="sprites/items/craft_levered_nutcracker.png" width="48" height="48"> | Nutcracker | `core:levered_nutcracker` | `craft_levered_nutcracker.png` |
 | <img src="sprites/items/oak_bucket.png" width="48" height="48"> | Oak Bucket | `core:oak_bucket` | `oak_bucket.png` |
-| <img src="sprites/items/craft_ore_sifting_screen.png" width="48" height="48"> | Ore Sifting Screen | `core:ore_sifting_screen` | `craft_ore_sifting_screen.png` |
-| <img src="sprites/items/craft_quarry_sledge.png" width="48" height="48"> | Quarry Sledge | `core:quarry_sledge` | `craft_quarry_sledge.png` |
-| <img src="sprites/items/sledgehammer.png" width="48" height="48"> | Quarry Sledgehammer | `core:sledgehammer` | `sledgehammer.png` |
+| <img src="sprites/items/craft_ore_sifting_screen.png" width="48" height="48"> | Ore Sieve | `core:ore_sifting_screen` | `craft_ore_sifting_screen.png` |
+| <img src="sprites/items/craft_kiln_piercing_spike.png" width="48" height="48"> | Piercing Spike | `core:kiln_piercing_spike` | `craft_kiln_piercing_spike.png` |
+| <img src="sprites/items/craft_twisted_reed_line.png" width="48" height="48"> | Reed Fishing Line | `core:twisted_reed_line` | `craft_twisted_reed_line.png` |
 | <img src="sprites/items/reed_rod.png" width="48" height="48"> | Reed Fishing Rod | `core:reed_rod` | `reed_rod.png` |
-| <img src="sprites/items/craft_root_lifting_spade.png" width="48" height="48"> | Root Lifting Spade | `core:root_lifting_spade` | `craft_root_lifting_spade.png` |
-| <img src="sprites/items/craft_salvage_driver.png" width="48" height="48"> | Salvage Driver | `core:salvage_driver` | `craft_salvage_driver.png` |
-| <img src="sprites/items/craft_seed_cleaning_screen.png" width="48" height="48"> | Seed Cleaning Screen | `core:seed_cleaning_screen` | `craft_seed_cleaning_screen.png` |
+| <img src="sprites/items/craft_hardened_ore_auger.png" width="48" height="48"> | Rock Drill | `core:hardened_ore_auger` | `craft_hardened_ore_auger.png` |
+| <img src="sprites/items/craft_geologists_hammer.png" width="48" height="48"> | Rock Hammer | `core:geologists_hammer` | `craft_geologists_hammer.png` |
+| <img src="sprites/items/craft_crystal_edge_scalpel.png" width="48" height="48"> | Scalpel | `core:crystal_edge_scalpel` | `craft_crystal_edge_scalpel.png` |
+| <img src="sprites/items/craft_hide_fleshing_beam.png" width="48" height="48"> | Scraping Beam | `core:hide_fleshing_beam` | `craft_hide_fleshing_beam.png` |
+| <img src="sprites/items/craft_salvage_driver.png" width="48" height="48"> | Screwdriver | `core:salvage_driver` | `craft_salvage_driver.png` |
+| <img src="sprites/items/craft_seed_cleaning_screen.png" width="48" height="48"> | Seed Sieve | `core:seed_cleaning_screen` | `craft_seed_cleaning_screen.png` |
+| <img src="sprites/items/craft_harvest_sickle.png" width="48" height="48"> | Sickle | `core:harvest_sickle` | `craft_harvest_sickle.png` |
 | <img src="sprites/items/sinew_line.png" width="48" height="48"> | Sinew Fishing Line | `core:sinew_line` | `sinew_line.png` |
 | <img src="sprites/items/craft_sinew_stripper.png" width="48" height="48"> | Sinew Stripper | `core:sinew_stripper` | `craft_sinew_stripper.png` |
-| <img src="sprites/items/craft_socketed_iron_hoe.png" width="48" height="48"> | Socketed Iron Hoe | `core:socketed_iron_hoe` | `craft_socketed_iron_hoe.png` |
-| <img src="sprites/items/craft_soil_turning_fork.png" width="48" height="48"> | Soil Turning Fork | `core:soil_turning_fork` | `craft_soil_turning_fork.png` |
+| <img src="sprites/items/craft_tracker_skinning_set.png" width="48" height="48"> | Skinning Kit | `core:tracker_skinning_set` | `craft_tracker_skinning_set.png` |
+| <img src="sprites/items/craft_antler_skinning_knife.png" width="48" height="48"> | Skinning Knife | `core:antler_skinning_knife` | `craft_antler_skinning_knife.png` |
+| <img src="sprites/items/craft_root_lifting_spade.png" width="48" height="48"> | Spade | `core:root_lifting_spade` | `craft_root_lifting_spade.png` |
 | <img src="sprites/items/craft_splitting_maul.png" width="48" height="48"> | Splitting Maul | `core:splitting_maul` | `craft_splitting_maul.png` |
-| <img src="sprites/items/craft_spring_tension_fishing_rod.png" width="48" height="48"> | Spring Tension Fishing Rod | `core:spring_tension_fishing_rod` | `craft_spring_tension_fishing_rod.png` |
-| <img src="sprites/items/steel_pick.png" width="48" height="48"> | Steel Pick | `core:steel_pick` | `steel_pick.png` |
+| <img src="sprites/items/tempered_lockpick.png" width="48" height="48"> | Steel Lockpick | `core:tempered_lockpick` | `tempered_lockpick.png` |
+| <img src="sprites/items/steel_pick.png" width="48" height="48"> | Steel Pickaxe | `core:steel_pick` | `steel_pick.png` |
+| <img src="sprites/items/craft_leatherworker_awl.png" width="48" height="48"> | Stitching Awl | `core:leatherworker_awl` | `craft_leatherworker_awl.png` |
 | <img src="sprites/items/stone_axe.png" width="48" height="48"> | Stone Axe | `core:stone_axe` | `stone_axe.png` |
-| <img src="sprites/items/stone_flake.png" width="48" height="48"> | Stone Flake | `core:stone_flake` | `stone_flake.png` |
+| <img src="sprites/items/stone_flake.png" width="48" height="48"> | Stone Blade | `core:stone_flake` | `stone_flake.png` |
 | <img src="sprites/items/stone_hammer.png" width="48" height="48"> | Stone Hammer | `core:stone_hammer` | `stone_hammer.png` |
 | <img src="sprites/items/stone_hoe.png" width="48" height="48"> | Stone Hoe | `core:crude_hoe` | `stone_hoe.png` |
+| <img src="sprites/items/craft_notched_stone_knife.png" width="48" height="48"> | Stone Hunting Knife | `core:notched_stone_knife` | `craft_notched_stone_knife.png` |
 | <img src="sprites/items/stone_knife.png" width="48" height="48"> | Stone Knife | `core:stone_knife` | `stone_knife.png` |
-| <img src="sprites/items/stone_pick.png" width="48" height="48"> | Stone Pick | `core:stone_pick` | `stone_pick.png` |
-| <img src="sprites/items/tempered_lockpick.png" width="48" height="48"> | Tempered Lockpick | `core:tempered_lockpick` | `tempered_lockpick.png` |
-| <img src="sprites/items/craft_tensioned_timber_saw.png" width="48" height="48"> | Tensioned Timber Saw | `core:tensioned_timber_saw` | `craft_tensioned_timber_saw.png` |
+| <img src="sprites/items/craft_granite_pestle.png" width="48" height="48"> | Stone Pestle | `core:granite_pestle` | `craft_granite_pestle.png` |
+| <img src="sprites/items/stone_pick.png" width="48" height="48"> | Stone Pickaxe | `core:stone_pick` | `stone_pick.png` |
+| <img src="sprites/items/craft_quarry_sledge.png" width="48" height="48"> | Stone Sledgehammer | `core:quarry_sledge` | `craft_quarry_sledge.png` |
 | <img src="sprites/items/craft_timber_hook.png" width="48" height="48"> | Timber Hook | `core:timber_hook` | `craft_timber_hook.png` |
-| <img src="sprites/items/craft_tracker_skinning_set.png" width="48" height="48"> | Tracker Skinning Set | `core:tracker_skinning_set` | `craft_tracker_skinning_set.png` |
-| <img src="sprites/items/craft_twisted_reed_line.png" width="48" height="48"> | Twisted Reed Line | `core:twisted_reed_line` | `craft_twisted_reed_line.png` |
 | <img src="sprites/items/water_bucket.png" width="48" height="48"> | Water Bucket | `core:water_bucket` | `water_bucket.png` |
-| <img src="sprites/items/craft_waxed_casting_line.png" width="48" height="48"> | Waxed Casting Line | `core:waxed_casting_line` | `craft_waxed_casting_line.png` |
-| <img src="sprites/items/craft_weighted_river_net.png" width="48" height="48"> | Weighted River Net | `core:weighted_river_net` | `craft_weighted_river_net.png` |
-| <img src="sprites/items/craft_winnowing_sickle.png" width="48" height="48"> | Winnowing Sickle | `core:winnowing_sickle` | `craft_winnowing_sickle.png` |
-| <img src="sprites/items/craft_wood_boring_auger.png" width="48" height="48"> | Wood Boring Auger | `core:wood_boring_auger` | `craft_wood_boring_auger.png` |
-| <img src="sprites/items/wood_rod.png" width="48" height="48"> | Wood Fishing Rod | `core:wood_rod` | `wood_rod.png` |
-| <img src="sprites/items/craft_wood_plane.png" width="48" height="48"> | Wood Plane | `core:wood_plane` | `craft_wood_plane.png` |
-| <img src="sprites/items/craft_woodworking_mallet.png" width="48" height="48"> | Woodworking Mallet | `core:woodworking_mallet` | `craft_woodworking_mallet.png` |
+| <img src="sprites/items/craft_waxed_casting_line.png" width="48" height="48"> | Waxed Fishing Line | `core:waxed_casting_line` | `craft_waxed_casting_line.png` |
+| <img src="sprites/items/craft_weighted_river_net.png" width="48" height="48"> | Weighted Net | `core:weighted_river_net` | `craft_weighted_river_net.png` |
+| <img src="sprites/items/craft_wood_boring_auger.png" width="48" height="48"> | Wood Auger | `core:wood_boring_auger` | `craft_wood_boring_auger.png` |
+| <img src="sprites/items/wood_rod.png" width="48" height="48"> | Wooden Fishing Rod | `core:wood_rod` | `wood_rod.png` |
+| <img src="sprites/items/craft_woodworking_mallet.png" width="48" height="48"> | Wooden Mallet | `core:woodworking_mallet` | `craft_woodworking_mallet.png` |
+| <img src="sprites/items/craft_grooved_mill_pestle.png" width="48" height="48"> | Wooden Pestle | `core:grooved_mill_pestle` | `craft_grooved_mill_pestle.png` |
 
 ## Weapons
 
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
-| <img src="sprites/items/alder_cane.png" width="48" height="48"> | Alder Cane | `core:alder_cane` | `alder_cane.png` |
-| <img src="sprites/items/craft_antler_throwing_dart.png" width="48" height="48"> | Antler Throwing Dart | `core:antler_throwing_dart` | `craft_antler_throwing_dart.png` |
-| <img src="sprites/items/craft_barbed_hunting_spear.png" width="48" height="48"> | Barbed Hunting Spear | `core:barbed_hunting_spear` | `craft_barbed_hunting_spear.png` |
-| <img src="sprites/items/craft_basalt_head_mace.png" width="48" height="48"> | Basalt Head Mace | `core:basalt_head_mace` | `craft_basalt_head_mace.png` |
-| <img src="sprites/items/brigand_bow.png" width="48" height="48"> | Brigand Bow | `core:brigand_bow` | `brigand_bow.png` |
+| <img src="sprites/items/craft_barbed_hunting_spear.png" width="48" height="48"> | Barbed Spear | `core:barbed_hunting_spear` | `craft_barbed_hunting_spear.png` |
+| <img src="sprites/items/stores_axe.png" width="48" height="48"> | Battle Axe | `core:stores_axe` | `stores_axe.png` |
+| <img src="sprites/items/craft_antler_throwing_dart.png" width="48" height="48"> | Bone Dart | `core:antler_throwing_dart` | `craft_antler_throwing_dart.png` |
+| <img src="sprites/items/ruby_sword.png" width="48" height="48"> | Broadsword | `core:ruby_sword` | `ruby_sword.png` |
 | <img src="sprites/items/club.png" width="48" height="48"> | Club | `core:club` | `club.png` |
-| <img src="sprites/items/crafted_sword.png" width="48" height="48"> | Crafted Sword | `core:crafted_sword` | `crafted_sword.png` |
-| <img src="sprites/items/spear.png" width="48" height="48"> | Fire-Hardened Javelin | `core:wooden_spear` | `spear.png` |
-| <img src="sprites/items/craft_folding_pole_spear.png" width="48" height="48"> | Folding Pole Spear | `core:folding_pole_spear` | `craft_folding_pole_spear.png` |
-| <img src="sprites/items/gaoler_mace.png" width="48" height="48"> | Gaoler Mace | `core:gaoler_mace` | `gaoler_mace.png` |
-| <img src="sprites/items/gilt_stiletto.png" width="48" height="48"> | Gilt Stiletto | `core:gilt_stiletto` | `gilt_stiletto.png` |
-| <img src="sprites/items/hollow_crown.png" width="48" height="48"> | Hollow Crown | `core:hollow_crown` | `hollow_crown.png` |
-| <img src="sprites/items/hook_blade.png" width="48" height="48"> | Hook Blade | `core:hook_blade` | `hook_blade.png` |
-| <img src="sprites/items/craft_horn_shod_staff.png" width="48" height="48"> | Horn Shod Staff | `core:horn_shod_staff` | `craft_horn_shod_staff.png` |
-| <img src="sprites/items/craft_hunting_reflex_bow.png" width="48" height="48"> | Hunting Reflex Bow | `core:hunting_reflex_bow` | `craft_hunting_reflex_bow.png` |
+| <img src="sprites/items/craft_hunting_reflex_bow.png" width="48" height="48"> | Composite Bow | `core:hunting_reflex_bow` | `craft_hunting_reflex_bow.png` |
+| <img src="sprites/items/brigand_bow.png" width="48" height="48"> | Crossbow | `core:brigand_bow` | `brigand_bow.png` |
+| <img src="sprites/items/crafted_sword.png" width="48" height="48"> | Crude Metal Sword | `core:crafted_sword` | `crafted_sword.png` |
+| <img src="sprites/items/gilt_stiletto.png" width="48" height="48"> | Dagger | `core:gilt_stiletto` | `gilt_stiletto.png` |
+| <img src="sprites/items/red_hatchet.png" width="48" height="48"> | Hatchet | `core:red_hatchet` | `red_hatchet.png` |
+| <img src="sprites/items/watch_pike.png" width="48" height="48"> | Heavy Pike | `core:watch_pike` | `watch_pike.png` |
+| <img src="sprites/items/hook_blade.png" width="48" height="48"> | Hooked Sword | `core:hook_blade` | `hook_blade.png` |
+| <img src="sprites/items/greataxe.png" width="48" height="48"> | Iron Greataxe | `core:greataxe` | `greataxe.png` |
+| <img src="sprites/items/hollow_crown.png" width="48" height="48"> | Iron Longsword | `core:hollow_crown` | `hollow_crown.png` |
+| <img src="sprites/items/gaoler_mace.png" width="48" height="48"> | Iron Mace | `core:gaoler_mace` | `gaoler_mace.png` |
 | <img src="sprites/items/iron_sword.png" width="48" height="48"> | Iron Sword | `core:iron_sword` | `iron_sword.png` |
-| <img src="sprites/items/short_bow.png" width="48" height="48"> | Primitive Self Bow | `core:short_bow` | `short_bow.png` |
-| <img src="sprites/items/craft_recurve_hunting_bow.png" width="48" height="48"> | Recurve Hunting Bow | `core:recurve_hunting_bow` | `craft_recurve_hunting_bow.png` |
-| <img src="sprites/items/red_hatchet.png" width="48" height="48"> | Red Hatchet | `core:red_hatchet` | `red_hatchet.png` |
-| <img src="sprites/items/ruby_sword.png" width="48" height="48"> | Ruby Sword | `core:ruby_sword` | `ruby_sword.png` |
+| <img src="sprites/items/spear.png" width="48" height="48"> | Javelin | `core:wooden_spear` | `spear.png` |
+| <img src="sprites/items/craft_weighted_hide_sling.png" width="48" height="48"> | Leather Sling | `core:weighted_hide_sling` | `craft_weighted_hide_sling.png` |
+| <img src="sprites/items/trail_bow.png" width="48" height="48"> | Longbow | `core:trail_bow` | `trail_bow.png` |
+| <img src="sprites/items/thorn_pike.png" width="48" height="48"> | Pike | `core:thorn_pike` | `thorn_pike.png` |
+| <img src="sprites/items/craft_recurve_hunting_bow.png" width="48" height="48"> | Recurve Bow | `core:recurve_hunting_bow` | `craft_recurve_hunting_bow.png` |
+| <img src="sprites/items/short_bow.png" width="48" height="48"> | Shortbow | `core:short_bow` | `short_bow.png` |
 | <img src="sprites/items/sling.png" width="48" height="48"> | Sling | `core:sling` | `sling.png` |
+| <img src="sprites/items/craft_folding_pole_spear.png" width="48" height="48"> | Spear | `core:folding_pole_spear` | `craft_folding_pole_spear.png` |
+| <img src="sprites/items/craft_horn_shod_staff.png" width="48" height="48"> | Staff | `core:horn_shod_staff` | `craft_horn_shod_staff.png` |
 | <img src="sprites/items/greatsword.png" width="48" height="48"> | Steel Greatsword | `core:greatsword` | `greatsword.png` |
 | <img src="sprites/items/steel_sword.png" width="48" height="48"> | Steel Sword | `core:steel_sword` | `steel_sword.png` |
-| <img src="sprites/items/stores_axe.png" width="48" height="48"> | Stores Axe | `core:stores_axe` | `stores_axe.png` |
-| <img src="sprites/items/thorn_pike.png" width="48" height="48"> | Thorn Pike | `core:thorn_pike` | `thorn_pike.png` |
-| <img src="sprites/items/greataxe.png" width="48" height="48"> | Timber Greataxe | `core:greataxe` | `greataxe.png` |
-| <img src="sprites/items/trail_bow.png" width="48" height="48"> | Trail Bow | `core:trail_bow` | `trail_bow.png` |
-| <img src="sprites/items/watch_pike.png" width="48" height="48"> | Watch Pike | `core:watch_pike` | `watch_pike.png` |
-| <img src="sprites/items/craft_weighted_hide_sling.png" width="48" height="48"> | Weighted Hide Sling | `core:weighted_hide_sling` | `craft_weighted_hide_sling.png` |
+| <img src="sprites/items/craft_basalt_head_mace.png" width="48" height="48"> | Stone Mace | `core:basalt_head_mace` | `craft_basalt_head_mace.png` |
+| <img src="sprites/items/alder_cane.png" width="48" height="48"> | Sword Cane | `core:alder_cane` | `alder_cane.png` |
 
 ## Ammo
 
@@ -495,56 +499,56 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
-| <img src="sprites/items/alder_robe.png" width="48" height="48"> | Alder Robe | `core:alder_robe` | `alder_robe.png` |
 | <img src="sprites/items/craft_bark_lined_forester_hood.png" width="48" height="48"> | Bark Lined Forester Hood | `core:bark_lined_forester_hood` | `craft_bark_lined_forester_hood.png` |
 | <img src="sprites/items/canvas_trousers.png" width="48" height="48"> | Canvas Trousers | `core:canvas_trousers` | `canvas_trousers.png` |
-| <img src="sprites/items/counting_vest.png" width="48" height="48"> | Counting Vest | `core:counting_vest` | `counting_vest.png` |
-| <img src="sprites/items/crafted_helmet.png" width="48" height="48"> | Crafted Helmet | `core:crafted_helmet` | `crafted_helmet.png` |
+| <img src="sprites/items/watch_mail.png" width="48" height="48"> | Chain Mail | `core:watch_mail` | `watch_mail.png` |
+| <img src="sprites/items/trail_mantle.png" width="48" height="48"> | Cloak | `core:trail_mantle` | `trail_mantle.png` |
+| <img src="sprites/items/crafted_helmet.png" width="48" height="48"> | Crude Metal Helmet | `core:crafted_helmet` | `crafted_helmet.png` |
 | <img src="sprites/items/felt_cap.png" width="48" height="48"> | Felt Cap | `core:felt_cap` | `felt_cap.png` |
 | <img src="sprites/items/forearm_wrap.png" width="48" height="48"> | Forearm Wrap | `core:forearm_wrap` | `forearm_wrap.png` |
 | <img src="sprites/items/craft_fur_lined_hood.png" width="48" height="48"> | Fur Lined Hood | `core:fur_lined_hood` | `craft_fur_lined_hood.png` |
-| <img src="sprites/items/gaoler_coat.png" width="48" height="48"> | Gaoler Coat | `core:gaoler_coat` | `gaoler_coat.png` |
 | <img src="sprites/items/craft_hardened_leather_cuirass.png" width="48" height="48"> | Hardened Leather Cuirass | `core:hardened_leather_cuirass` | `craft_hardened_leather_cuirass.png` |
+| <img src="sprites/items/rook_mail.png" width="48" height="48"> | Heavy Mail | `core:rook_mail` | `rook_mail.png` |
 | <img src="sprites/items/hide_kite_shield.png" width="48" height="48"> | Hide Kite Shield | `core:hide_kite_shield` | `hide_kite_shield.png` |
 | <img src="sprites/items/hide_shoe.png" width="48" height="48"> | Hide Shoe | `core:hide_shoe` | `hide_shoe.png` |
-| <img src="sprites/items/craft_horn_faced_buckler.png" width="48" height="48"> | Horn Faced Buckler | `core:horn_faced_buckler` | `craft_horn_faced_buckler.png` |
+| <img src="sprites/items/craft_horn_faced_buckler.png" width="48" height="48"> | Horn Buckler | `core:horn_faced_buckler` | `craft_horn_faced_buckler.png` |
 | <img src="sprites/items/iron_heater_shield.png" width="48" height="48"> | Iron Heater Shield | `core:iron_heater_shield` | `iron_heater_shield.png` |
 | <img src="sprites/items/iron_helmet.png" width="48" height="48"> | Iron Helmet | `core:iron_helmet` | `iron_helmet.png` |
 | <img src="sprites/items/craft_iron_lamellar_vest.png" width="48" height="48"> | Iron Lamellar Vest | `core:iron_lamellar_vest` | `craft_iron_lamellar_vest.png` |
-| <img src="sprites/items/craft_laminated_paper_shield.png" width="48" height="48"> | Laminated Paper Shield | `core:laminated_paper_shield` | `craft_laminated_paper_shield.png` |
 | <img src="sprites/items/craft_layered_hunter_bracers.png" width="48" height="48"> | Layered Hunter Bracers | `core:layered_hunter_bracers` | `craft_layered_hunter_bracers.png` |
 | <img src="sprites/items/craft_layered_paper_cap.png" width="48" height="48"> | Layered Paper Cap | `core:layered_paper_cap` | `craft_layered_paper_cap.png` |
 | <img src="sprites/items/craft_layered_paper_coat.png" width="48" height="48"> | Layered Paper Coat | `core:layered_paper_coat` | `craft_layered_paper_coat.png` |
 | <img src="sprites/items/craft_layered_winter_trousers.png" width="48" height="48"> | Layered Winter Trousers | `core:layered_winter_trousers` | `craft_layered_winter_trousers.png` |
+| <img src="sprites/items/stores_apron.png" width="48" height="48"> | Leather Apron | `core:stores_apron` | `stores_apron.png` |
 | <img src="sprites/items/leather_bracers.png" width="48" height="48"> | Leather Bracers | `core:leather_bracers` | `leather_bracers.png` |
+| <img src="sprites/items/gaoler_coat.png" width="48" height="48"> | Leather Coat | `core:gaoler_coat` | `gaoler_coat.png` |
 | <img src="sprites/items/leather_glove.png" width="48" height="48"> | Leather Glove | `core:leather_glove` | `leather_glove.png` |
 | <img src="sprites/items/leather_hood.png" width="48" height="48"> | Leather Hood | `core:leather_hood` | `leather_hood.png` |
 | <img src="sprites/items/leather_leggings.png" width="48" height="48"> | Leather Leggings | `core:leather_leggings` | `leather_leggings.png` |
+| <img src="sprites/items/alder_robe.png" width="48" height="48"> | Leather Robe | `core:alder_robe` | `alder_robe.png` |
 | <img src="sprites/items/leather_sash.png" width="48" height="48"> | Leather Sash | `core:leather_sash` | `leather_sash.png` |
 | <img src="sprites/items/leather_vest.png" width="48" height="48"> | Leather Vest | `core:leather_vest` | `leather_vest.png` |
 | <img src="sprites/items/linen_shirt.png" width="48" height="48"> | Linen Shirt | `core:linen_shirt` | `linen_shirt.png` |
-| <img src="sprites/items/marshal_plate.png" width="48" height="48"> | Marshal Plate | `core:marshal_plate` | `marshal_plate.png` |
 | <img src="sprites/items/craft_padded_coif.png" width="48" height="48"> | Padded Coif | `core:padded_coif` | `craft_padded_coif.png` |
 | <img src="sprites/items/craft_padded_mining_cap.png" width="48" height="48"> | Padded Mining Cap | `core:padded_mining_cap` | `craft_padded_mining_cap.png` |
+| <img src="sprites/items/craft_laminated_paper_shield.png" width="48" height="48"> | Paper Shield | `core:laminated_paper_shield` | `craft_laminated_paper_shield.png` |
 | <img src="sprites/items/craft_pasture_winter_coat.png" width="48" height="48"> | Pasture Winter Coat | `core:pasture_winter_coat` | `craft_pasture_winter_coat.png` |
 | <img src="sprites/items/patched_jerkin.png" width="48" height="48"> | Patched Jerkin | `core:patched_jerkin` | `patched_jerkin.png` |
-| <img src="sprites/items/craft_pitch_laminated_shield.png" width="48" height="48"> | Pitch Laminated Shield | `core:pitch_laminated_shield` | `craft_pitch_laminated_shield.png` |
+| <img src="sprites/items/marshal_plate.png" width="48" height="48"> | Plate Armor | `core:marshal_plate` | `marshal_plate.png` |
 | <img src="sprites/items/craft_plated_mining_gauntlets.png" width="48" height="48"> | Plated Mining Gauntlets | `core:plated_mining_gauntlets` | `craft_plated_mining_gauntlets.png` |
 | <img src="sprites/items/craft_quilted_jerkin.png" width="48" height="48"> | Quilted Jerkin | `core:quilted_jerkin` | `craft_quilted_jerkin.png` |
 | <img src="sprites/items/buckler.png" width="48" height="48"> | Rawhide Buckler | `core:rawhide_buckler` | `buckler.png` |
 | <img src="sprites/items/craft_reinforced_gaiters.png" width="48" height="48"> | Reinforced Gaiters | `core:reinforced_gaiters` | `craft_reinforced_gaiters.png` |
-| <img src="sprites/items/craft_ribbed_wood_shield.png" width="48" height="48"> | Ribbed Wood Shield | `core:ribbed_wood_shield` | `craft_ribbed_wood_shield.png` |
+| <img src="sprites/items/craft_ribbed_wood_shield.png" width="48" height="48"> | Reinforced Wooden Shield | `core:ribbed_wood_shield` | `craft_ribbed_wood_shield.png` |
 | <img src="sprites/items/craft_riveted_work_gloves.png" width="48" height="48"> | Riveted Work Gloves | `core:riveted_work_gloves` | `craft_riveted_work_gloves.png` |
-| <img src="sprites/items/rook_mail.png" width="48" height="48"> | Rook Mail | `core:rook_mail` | `rook_mail.png` |
 | <img src="sprites/items/craft_sailcloth_travel_coat.png" width="48" height="48"> | Sailcloth Travel Coat | `core:sailcloth_travel_coat` | `craft_sailcloth_travel_coat.png` |
 | <img src="sprites/items/shin_guard.png" width="48" height="48"> | Shin Guard | `core:shin_guard` | `shin_guard.png` |
 | <img src="sprites/items/steel_helmet.png" width="48" height="48"> | Steel Helmet | `core:steel_helmet` | `steel_helmet.png` |
 | <img src="sprites/items/steel_tower_shield.png" width="48" height="48"> | Steel Tower Shield | `core:steel_tower_shield` | `steel_tower_shield.png` |
-| <img src="sprites/items/stores_apron.png" width="48" height="48"> | Stores Apron | `core:stores_apron` | `stores_apron.png` |
-| <img src="sprites/items/trail_mantle.png" width="48" height="48"> | Trail Mantle | `core:trail_mantle` | `trail_mantle.png` |
+| <img src="sprites/items/counting_vest.png" width="48" height="48"> | Waistcoat | `core:counting_vest` | `counting_vest.png` |
 | <img src="sprites/items/walking_boot.png" width="48" height="48"> | Walking Boot | `core:walking_boot` | `walking_boot.png` |
-| <img src="sprites/items/watch_mail.png" width="48" height="48"> | Watch Mail | `core:watch_mail` | `watch_mail.png` |
 | <img src="sprites/items/wicker_shield.png" width="48" height="48"> | Wicker Shield | `core:wicker_shield` | `wicker_shield.png` |
+| <img src="sprites/items/craft_pitch_laminated_shield.png" width="48" height="48"> | Wooden Heater Shield | `core:pitch_laminated_shield` | `craft_pitch_laminated_shield.png` |
 | <img src="sprites/items/wood_round_shield.png" width="48" height="48"> | Wooden Round Shield | `core:wood_round_shield` | `wood_round_shield.png` |
 | <img src="sprites/items/craft_wool_lined_mitts.png" width="48" height="48"> | Wool Lined Mitts | `core:wool_lined_mitts` | `craft_wool_lined_mitts.png` |
 | <img src="sprites/items/woven_scarf.png" width="48" height="48"> | Woven Scarf | `core:woven_scarf` | `woven_scarf.png` |
@@ -553,11 +557,10 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
-| <img src="sprites/items/craft_articulated_spinner_lure.png" width="48" height="48"> | Articulated Spinner Lure | `core:articulated_spinner_lure` | `craft_articulated_spinner_lure.png` |
 | <img src="sprites/items/basket.png" width="48" height="48"> | Basket | `core:wicker_basket` | `basket.png` |
+| <img src="sprites/items/craft_carved_bone_hook.png" width="48" height="48"> | Bone Hook | `core:carved_bone_hook` | `craft_carved_bone_hook.png` |
 | <img src="sprites/items/bowl.png" width="48" height="48"> | Bowl | `core:wooden_bowl` | `bowl.png` |
 | <img src="sprites/items/brass_glass.png" width="48" height="48"> | Brass Glass | `core:brass_glass` | `brass_glass.png` |
-| <img src="sprites/items/craft_carved_bone_hook.png" width="48" height="48"> | Carved Bone Hook | `core:carved_bone_hook` | `craft_carved_bone_hook.png` |
 | <img src="sprites/items/cell_key.png" width="48" height="48"> | Cell Key | `core:cell_key` | `cell_key.png` |
 | <img src="sprites/items/craft_ceramic_distillation_coil.png" width="48" height="48"> | Ceramic Distillation Coil | `core:ceramic_distillation_coil` | `craft_ceramic_distillation_coil.png` |
 | <img src="sprites/items/craft_ceramic_mould.png" width="48" height="48"> | Ceramic Mould | `core:ceramic_mould` | `craft_ceramic_mould.png` |
@@ -569,6 +572,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_float_rig.png" width="48" height="48"> | Float Rig | `core:float_rig` | `craft_float_rig.png` |
 | <img src="sprites/items/mint_book.png" width="48" height="48"> | Mint Book | `core:mint_book` | `mint_book.png` |
 | <img src="sprites/items/craft_porous_filter_candle.png" width="48" height="48"> | Porous Filter Candle | `core:porous_filter_candle` | `craft_porous_filter_candle.png` |
+| <img src="sprites/items/craft_articulated_spinner_lure.png" width="48" height="48"> | Spinner Lure | `core:articulated_spinner_lure` | `craft_articulated_spinner_lure.png` |
 | <img src="sprites/items/craft_stoneware_crucible.png" width="48" height="48"> | Stoneware Crucible | `core:stoneware_crucible` | `craft_stoneware_crucible.png` |
 | <img src="sprites/items/storage_box.png" width="48" height="48"> | Storage Box | `core:wood_storage_box` | `storage_box.png` |
 | <img src="sprites/items/stores_ring.png" width="48" height="48"> | Stores Ring | `core:stores_ring` | `stores_ring.png` |

@@ -7325,7 +7325,7 @@
       "tool",
       "awl"
     ],
-    "description": "A polished bone point for piercing leather, bark, and woven material.",
+    "description": "A narrow point for opening stitch holes in leather, bark and woven cloth.",
     "flavor": "\"A little point opens the way for thread.\"",
     "utility_roles": [
       "leatherwork",
@@ -7393,7 +7393,7 @@
     "tags": [
       "tool"
     ],
-    "description": "trim heavy seams and cut cloth with a hinged bone-and-metal tool",
+    "description": "trim heavy seams and cut cloth with a pair of hinged blades",
     "flavor": "\"Good butchery gives bone shears a job to do.\"",
     "tool_qualities": {
       "cut": 4,
@@ -7656,7 +7656,7 @@
       "weapon",
       "primitive"
     ],
-    "description": "A sharp stone flake wrapped with bark for a safer grip. Crude, fragile, but sufficient for early carcass work.",
+    "description": "A short cutting edge with a bark grip for opening hides and dressing small game.",
     "flavor": "\"A wrapped edge is enough to turn a kill into usable food and hide.\"",
     "utility_roles": [
       "hunting",
@@ -8189,8 +8189,8 @@
       "lockpick"
     ],
     "base_value": 9,
-    "description": "Iron Lockpick has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Iron Lockpick: ordinary in isolation, important when the right need appears.\"",
+    "description": "A narrow pick with a fine tip for working the moving parts of a lock.",
+    "flavor": "\"Let the tip do the feeling.\"",
     "utility_roles": [
       "tool",
       "lockpick"
@@ -8213,8 +8213,8 @@
       "pick",
       "weapon"
     ],
-    "description": "Iron Pickaxe has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Iron Pickaxe: ordinary in isolation, important when the right need appears.\"",
+    "description": "A long-handled pick for opening rock faces and following seams of ore.",
+    "flavor": "\"One good strike at a crack saves a dozen on the face.\"",
     "utility_roles": [
       "tool",
       "pick",
@@ -8852,8 +8852,8 @@
       "axe",
       "weapon"
     ],
-    "description": "Stone Axe has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Stone Axe: ordinary in isolation, important when the right need appears.\"",
+    "description": "A compact axe with a bound head for cutting limbs and felling small trees.",
+    "flavor": "\"Check the binding before the first swing.\"",
     "utility_roles": [
       "tool",
       "axe",
@@ -8911,7 +8911,7 @@
       "weapon",
       "primitive"
     ],
-    "description": "A rounded stone hammer for construction, crushing bone, and rough craft.",
+    "description": "A rounded hammer for construction, crushing bone and rough shaping.",
     "flavor": "\"Simple weight, carefully directed.\"",
     "utility_roles": [
       "construction",
@@ -8938,7 +8938,7 @@
       "hoe",
       "primitive"
     ],
-    "description": "A broad stone edge lashed to a handle for turning soil more efficiently than a digging stick.",
+    "description": "A broad edge lashed to a handle for breaking clods and turning soil.",
     "flavor": "\"A field begins one broken clod at a time.\"",
     "utility_roles": [
       "farming"
@@ -8983,7 +8983,7 @@
       "weapon",
       "primitive"
     ],
-    "description": "A flaked stone blade lashed to a short handle. Essential for carcass work and hide preparation.",
+    "description": "A small blade lashed to a short handle for dressing game and preparing hides.",
     "flavor": "\"Ugly edges still cut cleanly.\"",
     "utility_roles": [
       "hunting",
@@ -9037,7 +9037,7 @@
       "weapon",
       "primitive"
     ],
-    "description": "A heavy stone head bound to a stout branch for breaking softer rock and opening shallow workings.",
+    "description": "A heavy head bound to a stout branch for breaking softer rock and opening shallow workings.",
     "flavor": "\"The mountain yields first to persistence, then to metal.\"",
     "utility_roles": [
       "mining"
@@ -9656,8 +9656,8 @@
     "tags": [
       "weapon"
     ],
-    "description": "Iron Sword has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Iron Sword: ordinary in isolation, important when the right need appears.\"",
+    "description": "A straight, one-handed sword with a wrapped grip. The other hand stays free for a shield.",
+    "flavor": "\"Keep your shield high and your point in sight.\"",
     "utility_roles": [
       "weapon"
     ],
@@ -9934,7 +9934,7 @@
       "cut": 4
     },
     "base_value": 60,
-    "description": "A long steel blade with a broad guard and a two-handed grip.",
+    "description": "A long blade with a broad guard and a two-handed grip.",
     "flavor": "A good grip makes the difference between a job done and a trip to the healer.",
     "utility_roles": [
       "weapon"
@@ -9990,7 +9990,7 @@
     "tags": [
       "weapon"
     ],
-    "description": "deliver heavy blunt attacks with a securely hafted stone head",
+    "description": "deliver heavy blunt attacks with a securely hafted head",
     "flavor": "\"Good masonry gives stone mace a job to do.\"",
     "weapon_damage": 13,
     "damage_type": "blunt",

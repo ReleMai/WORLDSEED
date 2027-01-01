@@ -20,12 +20,15 @@ STRIKING_FACE_LEFT = {'core:geologists_hammer'}
 
 
 @lru_cache(maxsize=192)
-def artwork(pg, iid):
+def artwork(pg, iid, material=''):
     visuals = _visuals()
     path = visuals.resolve(visuals.ref('items',iid))
     if path is None or not path.is_file():
         return None
     source = pg.image.load(str(path))
+    if material:
+        from .material_finishes import finish
+        source = finish(pg, source, iid, material)
     box = source.get_bounding_rect()
     if not box.w:
         return None
@@ -33,11 +36,11 @@ def artwork(pg, iid):
 
 
 @lru_cache(maxsize=256)
-def swatch(pg, iid, fallback):
+def swatch(pg, iid, fallback, material=''):
     """Carry the sprite's material through highlights on moving limbs."""
     if not iid:
         return fallback
-    image = artwork(pg,iid)
+    image = artwork(pg,iid,material)
     if image is None:
         return fallback
     r,g,b,_ = pg.transform.average_color(image,consider_alpha=True)
@@ -45,8 +48,8 @@ def swatch(pg, iid, fallback):
 
 
 @lru_cache(maxsize=256)
-def panel(pg, iid, width, height, back=False):
-    image = artwork(pg,iid)
+def panel(pg, iid, width, height, back=False, material=''):
+    image = artwork(pg,iid,material)
     if image is None:
         return None
     if back:
@@ -84,8 +87,8 @@ def chest(f, walk=False):
 
 
 @lru_cache(maxsize=256)
-def _upright(pg,iid,length,breadth):
-    original = artwork(pg,iid)
+def _upright(pg,iid,length,breadth,material=''):
+    original = artwork(pg,iid,material)
     if original is None:
         return None
     upright = pg.transform.rotate(original, HANDLE_ANGLES.get(iid, 45))
@@ -97,8 +100,8 @@ def _upright(pg,iid,length,breadth):
 
 
 @lru_cache(maxsize=512)
-def _rotated(pg,iid,length,breadth,tail,angle,mirror=False):
-    upright = _upright(pg,iid,length,breadth)
+def _rotated(pg,iid,length,breadth,tail,angle,mirror=False,material=''):
+    upright = _upright(pg,iid,length,breadth,material)
     if upright is None:
         return None
     if mirror:
@@ -113,7 +116,7 @@ def _rotated(pg,iid,length,breadth,tail,angle,mirror=False):
     return image, (round(dx*cos(a)+dy*sin(a)), round(dy*cos(a)-dx*sin(a)))
 
 
-def held(f, iid, hand, tip, tail, breadth, *, facing):
+def held(f, iid, hand, tip, tail, breadth, *, facing, material=''):
     """Orient the item about the actual grasp, including a moving work handle."""
     x,y = hand
     dx,dy = tip[0]-x,tip[1]-y
@@ -121,7 +124,7 @@ def held(f, iid, hand, tip, tail, breadth, *, facing):
     length = max(7,round(hypot(dx,dy))) + tail
     # Use the stance, never the current tip position. An overhead backswing
     # crosses the vertical twice without turning the blade in the hand.
-    result = _rotated(f.pg,iid,length,breadth,tail,angle,facing < 0)
+    result = _rotated(f.pg,iid,length,breadth,tail,angle,facing < 0,material)
     if result is None:
         return False
     image,(ox,oy) = result

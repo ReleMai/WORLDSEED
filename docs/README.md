@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[Material finishes and workbench controls](handoffs/MATERIAL_FINISHES.md) shows all 216 craftable variants, both characters in action and the new material picker at the forge.
+
 [Equipment redraws and crafting](handoffs/GEAR_UPGRADE.md) compares 111 new PixelLab Pro icons with the originals and shows material choices, gear titles and bonuses in the game.
 
 [Original weapon and tool sprite review](handoffs/GEAR_REVIEW.md) preserves the nine earlier sheets and [fillable redraw checklist](evidence/gear-review/checklist.pdf).

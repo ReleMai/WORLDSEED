@@ -29,6 +29,9 @@ def catalog():
 def _layers(art):
     """Return only worn starter layers. None means the entire kit needs the rig."""
     look, gear, pose = art.look, art.gear, art.look.pose
+    if look.material():
+        # An item painted into the plate cannot carry an individual finish.
+        return None
     if pose.at_target:
         # The standalone sawing, planing and weaving takes include furniture.
         return None

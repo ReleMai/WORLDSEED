@@ -1,5 +1,6 @@
 """Read-only ingredient provenance and deterministic output grades."""
 from worldseed.systems.artifacts import crafting_effects
+from .gear_appearance import forget
 
 
 def ingredient_quality(state, registry, costs, *, owner='player', preference='auto', metallurgy=None):
@@ -96,6 +97,7 @@ def retire_consumed_artifacts(state, registry, costs, *, owner='player', minute=
             continue
         remaining[iid] -= 1
         retired.append(artifact.uid)
+        forget(state, artifact)
         item = registry.items.get(iid)
         durable = item is not None and (item.weapon_damage or item.equip_slot
                                        or any(tag in item.tags for tag in ('weapon', 'armor', 'tool')))

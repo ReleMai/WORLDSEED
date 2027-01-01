@@ -2,6 +2,7 @@
 from math import cos, hypot, sin
 
 from .character_attire import BRASS, HIDE, INK, WOOL, METAL, ramp, held_art
+from .material_finishes import color as finish_color
 
 FLINT = (148,134,122)
 STEEL = (172,196,208)
@@ -268,7 +269,7 @@ def _bow(f,hand,other,name):
     from .field_gear import swatch
     x,y=hand
     h,stain=BOWS[name]
-    stain = swatch(f.pg,'core:'+name,stain)
+    stain = swatch(f.pg,'core:'+name,stain,f.look.material())
     h=min(h,93-y,y-2)
     direction=(1 if f.x>0 else -1) if f.x else (-1 if f.y>0 else 1)
     reach=10 if f.x else 7
@@ -310,7 +311,8 @@ def _sling(f,hand,other,weighted):
         f.line(WOOL if weighted else BRONZE,pt,pouch)
     f.dot(INK,pouch,6 if weighted else 5)
     f.dot(HIDE,pouch,5 if weighted else 4)
-    f.dot(METAL if weighted else BRONZE,(pouch[0]-1,pouch[1]-1),3)
+    material = f.look.material()
+    f.dot(finish_color(material) if material else METAL if weighted else BRONZE,(pouch[0]-1,pouch[1]-1),3)
     f.dot(WOOL,(pouch[0]-2,pouch[1]-2))
 
 
@@ -377,9 +379,10 @@ def _implement(g,name):
 def wield(f,hand,other,iid):
     """Modded gear and other carried tools keep their inventory cutout."""
     name=_core(iid)
+    material=f.look.material()
     from .field_gear import held, panel
     if name in ("oak_bucket", "water_bucket"):
-        bucket = panel(f.pg,iid,21,19)
+        bucket = panel(f.pg,iid,21,19,material=material)
         if bucket is not None:
             f.image.blit(bucket,bucket.get_rect(midtop=(hand[0],hand[1]-1)))
             return
@@ -395,7 +398,7 @@ def wield(f,hand,other,iid):
             second = grip.at(0,5 if kind == "sword" else 10)
             f.grips[1] = second
             f.bone(f.elbows[1],second,3,3,f.skin)
-        if held(f,iid,hand,grip.at(0,h),tail,22 if wide else 14,facing=_toward(f)):
+        if held(f,iid,hand,grip.at(0,h),tail,22 if wide else 14,facing=_toward(f),material=material):
             if two:
                 from .character_tailoring import fingers
                 fingers(f,second)
@@ -404,11 +407,11 @@ def wield(f,hand,other,iid):
         _bow(f,hand,other,name)
     elif name in SLINGS:
         _sling(f,hand,other,name=='weighted_hide_sling')
-    elif name in IMPLEMENTS:
+    elif name in IMPLEMENTS and not material:
         _implement(Grip(f,hand,IMPLEMENTS[name],11,12),name)
     elif name in PROFILES:
         kind,h,metal=PROFILES[name]
-        p=ramp(metal)
+        p=ramp(finish_color(material) if material else metal)
         if kind in ('barb','spear','jointed','staff','trident'):
             _pole(Grip(f,hand,h,9 if kind=='trident' else 5,20),kind,h,p)
         elif kind in ('sword','dart','knife','flake'):
@@ -416,8 +419,9 @@ def wield(f,hand,other,iid):
         else:
             _tool(Grip(f,hand,h,12,7),kind,h,p)
     else:
-        if name and held(f,iid,hand,Grip(f,hand,22,10,5).at(0,22),5,18,facing=_toward(f)):
+        h = IMPLEMENTS.get(name, 22)
+        if name and held(f,iid,hand,Grip(f,hand,h,10,5).at(0,h),5,18,facing=_toward(f),material=material):
             return
-        image = held_art(f.pg,iid,False)
+        image = held_art(f.pg,iid,False,material=material)
         if image is not None:
             f.image.blit(image,image.get_rect(midbottom=(hand[0], hand[1]+4)))

@@ -74,7 +74,7 @@ def _limb(b, gear, side):
         b.oval(INK,18,36,1.3,2.2)
 
 
-def dress(pg, canvas, equipment, weapon, uniform=None):
+def dress(pg, canvas, equipment, weapon, uniform=None, finishes=()):
     if not equipment and not weapon:
         return
     b = Brush(pg, canvas)
@@ -121,7 +121,8 @@ def dress(pg, canvas, equipment, weapon, uniform=None):
             # This plate has room for the detailed crest. The in-world
             # silhouette is much smaller and its grip has a different pivot.
             shield=side>0
-            image=held_art(pg,iid,shield,detail=8)
+            material=dict(finishes).get('offhand' if shield else 'hand','')
+            image=held_art(pg,iid,shield,detail=8,material=material)
             if not image:continue
             rect=image.get_rect()
             if shield:

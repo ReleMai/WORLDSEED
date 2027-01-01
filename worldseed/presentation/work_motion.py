@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from worldseed.systems.gear_appearance import material_for
 
 from .actor_poses import Pose, heading
 from .human_actions import CYCLES as HUMAN_CYCLES, npc_action, player_action, reaction
@@ -74,6 +75,7 @@ class Gesture:
     facing: tuple[int, int] | None = None
     implement: str = ''
     sleep: bool = False
+    material: str = ''
 
     def pose(self, original, phase):
         if original.action in ('dead','downed'):
@@ -82,7 +84,7 @@ class Gesture:
             return replace(original, phase=phase)
         dx, dy = self.facing or (original.dx, original.dy)
         return Pose(dx, dy, self.action, phase, self.implement,
-                    at_target=self.action in ('saw', 'plane', 'weave'))
+                    at_target=self.action in ('saw', 'plane', 'weave'), material=self.material)
 
 
 @dataclass(slots=True)
@@ -134,7 +136,8 @@ def visible_gesture(term, command, sim, origin=None, feature=None, registry=None
         # The command already cleared the hand. Only reuse a visible item.
         previous = getattr(getattr(term, '_snapshot', None), 'viewer_look', None)
         held = dict(previous.gear).get('hand', '') if previous else getattr(term, '_visible_hand', '')
-        gesture = replace(gesture, implement=held)
+        material = previous.material() if previous else getattr(term, '_visible_hand_material', '')
+        gesture = replace(gesture, implement=held, material=material)
     return gesture
 
 
@@ -165,7 +168,8 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
     if kind == 'Cargo':
         if command.op == 'chip' and sim:
             from worldseed.systems.gear_slots import in_hand
-            return Gesture('mine', None, in_hand(sim.state))
+            tool = in_hand(sim.state)
+            return Gesture('mine', None, tool, material=material_for(sim.state, tool))
         action = {'build':'build', 'salvage':'salvage', 'thresh':'gather', 'fill':'water',
                   'pour':'water', 'crush':'grind', 'feed_ox':'feed_livestock', 'water_ox':'water_livestock',
                   'team':'lead_livestock', 'release_ox':'lead_livestock'}.get(command.op, 'carry')
@@ -205,8 +209,11 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
         elif not implement:
             action='gather' if action=='chop' else 'work'
     if sim and action in trade_motion.WORK_SURFACES:
-        return Gesture(action, trade_motion.station_heading(sim, origin, action), implement)
-    return Gesture(action, heading(dx,dy) if dx or dy else None, implement)
+        facing = trade_motion.station_heading(sim, origin, action)
+    else:
+        facing = heading(dx,dy) if dx or dy else None
+    material = material_for(sim.state, implement) if implement else ''
+    return Gesture(action, facing, implement, material=material)
 
 
 def progress_pose(gesture, original, fraction, seconds, *, reduced=False):

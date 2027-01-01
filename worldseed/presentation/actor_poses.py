@@ -1,7 +1,7 @@
 """Pose describes the picture, never an input or simulation instruction."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import hypot
 
 from worldseed.systems.trauma import blackout, impairment
@@ -16,6 +16,7 @@ class Pose:
     phase: int = -1  # planted stance or one of eight stride phases
     implement: str = ''
     at_target: bool = False  # Work directly on a world fixture or tree, without a second stand.
+    material: str = ''
 
 
 def heading(dx, dy):
@@ -151,7 +152,7 @@ class Gait:
             return Pose(*step.heading, step.action, int(step.distance*8) % 8)
         if keep_heading and step.action != 'idle' and not original.at_target and original.action not in (
                 'mayor_write', 'mayor_count', 'training_swing'):
-            original = Pose(*step.heading, original.action)
+            original = replace(original, dx=step.heading[0], dy=step.heading[1])
         if original.action == 'crawl':
             return Pose(original.dx, original.dy, 'crawl', 4)
         return active_pose(uid,original,now)

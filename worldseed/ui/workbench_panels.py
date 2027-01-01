@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 from worldseed.ui.discovery_panel import DiscoveryPanelMixin
+from worldseed.ui.recipe_picker import type_bar, finish_id
 
 
 class WorkbenchPanelsMixin(DiscoveryPanelMixin):
@@ -11,10 +12,10 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         state = self._floating_panel_state('crafting')
         x, y, w, h = (state[key] for key in ('x', 'y', 'w', 'h'))
         body = pg.Rect(x + 16, y + 178, w - 32, max(1, h - 220))
-        detail_width = min(390, max(284, int(body.width * .43)))
+        detail_width = min(644, max(300, int(body.width * .53)))
         listing = pg.Rect(body.x, body.y, max(1, body.width - detail_width - 12), body.height)
         detail = pg.Rect(listing.right + 12, body.y, detail_width, body.height)
-        capacity = max(1, (listing.height - 52) // 76)
+        capacity = max(1, (listing.height - 86) // 76)
         return {'body': body, 'list': listing, 'detail': detail, 'capacity': capacity}
 
     def _workbench_shell(self, title, active):
@@ -96,6 +97,7 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
         self._panel_text(f"{data.get('known_total',known)} KNOWN · {locked} UNDISCOVERED",
                          (listing.x + 12, listing.y + 10, listing.width - 41 - supply_width, 20),
                          color=accent, max_lines=1)
+        type_bar(self, pg.Rect(listing.x+8,listing.y+32,listing.w-16,27),data)
         if supply_width:
             self._panel_text('HELD / NEEDED', (listing.right-32-supply_width, listing.y+10, supply_width, 20),
                              color=accent, max_lines=1)
@@ -104,7 +106,7 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
             recipe = recipes.get(rid)
             if not recipe:
                 continue
-            rect = pg.Rect(listing.x + 10, listing.y + 34 + index * 76, listing.width - 42, 70)
+            rect = pg.Rect(listing.x + 10, listing.y + 65 + index * 76, listing.width - 42, 70)
             chosen = rid == selected_key
             hover = rect.collidepoint(self._last_mouse)
             if chosen or hover:
@@ -114,7 +116,7 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
                 pg.draw.rect(self.screen, accent, (rect.x + 1, rect.y + 8, 3, rect.height - 16))
             outputs = recipe.get('outputs') or []
             if outputs:
-                self._panel_item_icon(str(outputs[0].get('id', '')), pg.Rect(rect.x + 8, rect.y + 8, 50, 50))
+                self._panel_item_icon(str(outputs[0].get('id', '')), pg.Rect(rect.x + 8, rect.y + 8, 50, 50),finish_id(outputs[0]))
             if supply_width:
                 materials(self, pg.Rect(rect.right-supply_width, rect.y, supply_width, rect.h), recipe)
             text_width = rect.width - 78 - supply_width
@@ -133,8 +135,8 @@ class WorkbenchPanelsMixin(DiscoveryPanelMixin):
                        if data.get('station_id') else 'No usable workshop nearby. Approach a physical station to see its processes.')
             if data.get('known_total'):
                 message = 'No matches. Clear your search or show all recipes.'
-            self._panel_text(message, (listing.x + 14, listing.y + 46, listing.width - 42, listing.height - 84), color=th['muted'])
-        self._panel_scrollbar((listing.right - 24, listing.y + 34, 18, max(50, listing.height - 62)),
+            self._panel_text(message, (listing.x + 14, listing.y + 68, listing.width - 42, listing.height - 98), color=th['muted'])
+        self._panel_scrollbar((listing.right - 24, listing.y + 65, 18, max(50, listing.height - 91)),
                               page_start, geometry['capacity'], known)
         counter = f'{page_start + 1}–{min(known, page_start + len(rows))} / {known}' if known else '0 learned processes'
         self._panel_text(counter, (listing.x + 12, listing.bottom - 23, listing.width - 38, 20), color=th['muted'], max_lines=1)

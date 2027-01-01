@@ -3,13 +3,30 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 
+from worldseed.systems.crafting import batch_recipe
 from worldseed.systems.crafting_ingredients import allocate_tag_inputs
 from worldseed.systems import crafting_variants as variants
+from worldseed.ui.recipe_orders import affordable_batches
 
 
 PREFERENCES = {'auto': 'Auto', 'refined': 'Refined first', 'recovered': 'Recovered first'}
 PREFERENCES.update({key:key.replace('_', ' ').title() for key in variants.TIERS})
 PREFERENCES['wood'] = 'Wooden'
+DISPLAY_ORDER = (*variants.PRIORITIES, 'wood', 'crude_metal', 'copper', 'bronze', 'iron', 'steel')
+
+
+def describe_output(output, registry, preference):
+    """Keep the chosen tier visible while short of supplies or resuming a paid order."""
+    item = registry.items[output['id']]
+    output['show_finish'] = item.category in ('tool', 'weapon') or item.equip_slot == 'offhand'
+    if not output.get('material'):
+        from worldseed.systems.gear_traits import tier_name
+        output['material'] = item.material
+        if preference in variants.TIERS:
+            output['material'] = 'core:' + preference
+            output['name'] = tier_name(item, output['material'])
+    material = registry.materials.get(output['material'])
+    output['material_name'] = material.name if material else ''
 
 
 def order_preference(crafting, recipe, inv, requested):
@@ -44,21 +61,31 @@ def next_preference(quote):
     return values[(values.index(current) + 1) % len(values)] if current in values else values[0]
 
 
-def compare_materials(crafting, recipe, inv, preview, skill_level, work_bonus):
-    """Compare one already scaled order. The command owns costs and output grades."""
-    tiers = variants.tiers_in_pack(recipe, crafting.registry, inv)
-    if not tiers and (not recipe.input_tags or preview['consumed'] is None):
-        return []
-    choices = []
+def compare_materials(crafting, recipe, inv, preview, skill_level, work_bonus, *, batches, stations):
+    """Compare the order with each affordable alternative, retaining smaller tiers."""
     registry = crafting.registry
+    base = registry.recipes[recipe.id]
+    current = preview['preference']
+    maximum = affordable_batches(crafting, base, inv, stations, current)
+    tiers = variants.tiers_in_pack(base, registry, inv)
+    if not tiers and (not recipe.input_tags or preview['consumed'] is None):
+        return [], maximum
+    choices = []
     priorities = variants.PRIORITIES if recipe.input_tags else ('auto',)
     for preference in priorities + tiers:
-        result = preview if preference == preview['preference'] else crafting.preview(
-            recipe, inv, preference=preference, skill_level=skill_level, work_bonus=work_bonus)
+        limit = maximum if preference == current else affordable_batches(crafting, base, inv, stations, preference)
+        # A large order can exceed only one material's stock. Leave smaller
+        # alternatives visible so Max can be used without resetting the order.
+        size = min(batches, limit) if limit else batches
+        candidate = recipe if size == batches else batch_recipe(base, size)
+        result = preview if preference == current and size == batches else crafting.preview(
+            candidate, inv, preference=preference, skill_level=skill_level, work_bonus=work_bonus)
         costs = result['consumed']
         if costs is None:
             continue
-        order = crafting.player_order(recipe, inv, preference=preference)
+        for output in result['outputs']:
+            describe_output(output, registry, preference)
+        order = crafting.player_order(candidate, inv, preference=preference)
         # Count units across all roles once. A physical piece can satisfy two roles.
         used = Counter()
         for allocation in allocate_tag_inputs(order, inv, registry, preference=preference).values():
@@ -76,10 +103,11 @@ def compare_materials(crafting, recipe, inv, preview, skill_level, work_bonus):
                            'lots': lots[iid]})
         # Equal item counts can still spend different tracked artifacts.
         instances = sorted(result.get('artifact_uids', ()))
-        choice = next((row for row in choices if row['pieces'] == pieces
+        choice = next((row for row in choices if row['pieces'] == pieces and row['max_batches'] == limit
                        and row['instances'] == instances and row['outputs'] == result['outputs']), None)
         if choice is None:
             choice = {'preferences': [], 'pieces': pieces, 'instances': instances,
+                      'max_batches': limit, 'batches': size,
                       'outputs': result['outputs'], 'fallback': {}}
             choices.append(choice)
         # A named choice pins that tier even if auto happens to agree now.
@@ -93,10 +121,13 @@ def compare_materials(crafting, recipe, inv, preview, skill_level, work_bonus):
     # Highlight just the parts that change, while retaining every cost for inspection.
     others = {p['id']: p['name'] for alt in choices for p in alt['pieces']}
     for choice in choices:
+        key = choice['preferences'][0]
+        choice.update(key=key, label=PREFERENCES[key], active=current in choice['preferences'])
         choice['changed'] = [p for p in choice['pieces'] if any(p not in alt['pieces'] for alt in choices)]
         choice['kept'] = [(name, inv.count(iid)) for iid, name in sorted(others.items())
                           if not any(p['id'] == iid for p in choice['pieces'])]
-    return choices
+    choices.sort(key=lambda choice: DISPLAY_ORDER.index(choice['key']))
+    return choices, maximum
 
 
 def choice_label(choice):
@@ -134,9 +165,11 @@ def terminal_material_rows(quote):
     """Short menu entries. Use terminal_material_detail for the full pageable cost."""
     rows = []
     for choice in quote.get('material_choices', ()):
+        if choice['max_batches'] < quote['batches']:
+            continue
         details = ', '.join(piece_label(p) for p in choice['changed'])
-        label = choice_label(choice) + (' · ' + details if details else '')
-        rows.append((choice['preferences'][0], label))
+        label = choice_label(choice) + f" · Max ×{choice['max_batches']}" + (' · ' + details if details else '')
+        rows.append((choice['key'], label))
     return rows
 
 

@@ -1733,7 +1733,7 @@
   },
   {
     "id": "core:npc_expansion_craft_bone_hand_shears",
-    "name": "Bone Shears",
+    "name": "Shears",
     "occupation": "butcher",
     "workers": 1,
     "inputs": {
@@ -4090,7 +4090,7 @@
   },
   {
     "id": "core:npc_expansion_craft_basalt_head_mace",
-    "name": "Stone Mace",
+    "name": "Mace",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -4155,7 +4155,7 @@
   },
   {
     "id": "core:npc_expansion_craft_quarry_sledge",
-    "name": "Stone Sledgehammer",
+    "name": "Fit Sledgehammer",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -4548,7 +4548,7 @@
   },
   {
     "id": "core:npc_expansion_craft_iron_splitting_wedges",
-    "name": "Iron Wedges",
+    "name": "Splitting Wedges",
     "occupation": "miner",
     "workers": 1,
     "inputs": {
@@ -5399,7 +5399,7 @@
   },
   {
     "id": "core:npc_expansion_craft_iron_adze",
-    "name": "Iron Adze",
+    "name": "Adze",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -5421,7 +5421,7 @@
   },
   {
     "id": "core:npc_expansion_craft_iron_chisel",
-    "name": "Iron Chisel",
+    "name": "Chisel",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -5572,7 +5572,7 @@
   },
   {
     "id": "core:npc_expansion_craft_socketed_iron_hoe",
-    "name": "Iron Hoe",
+    "name": "Socketed Hoe",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -6167,7 +6167,7 @@
   },
   {
     "id": "core:npc_tagged_crude_hoe",
-    "name": "Make Stone Hoe",
+    "name": "Make Hoe",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -6208,7 +6208,7 @@
   },
   {
     "id": "core:npc_tagged_iron_pick",
-    "name": "Forge Iron Pickaxe",
+    "name": "Forge Pickaxe",
     "occupation": "smith",
     "workers": 1,
     "inputs": {
@@ -6584,7 +6584,7 @@
   },
   {
     "id": "core:npc_tagged_stone_axe",
-    "name": "Make Stone Axe",
+    "name": "Make Axe",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -6605,7 +6605,7 @@
   },
   {
     "id": "core:npc_tagged_stone_hammer",
-    "name": "Make Stone Hammer",
+    "name": "Make Hammer",
     "occupation": "mason",
     "workers": 1,
     "inputs": {
@@ -6625,7 +6625,7 @@
   },
   {
     "id": "core:npc_tagged_stone_knife",
-    "name": "Make Stone Knife",
+    "name": "Haft Knife",
     "occupation": "mason",
     "workers": 1,
     "inputs": {},
@@ -6643,7 +6643,7 @@
   },
   {
     "id": "core:npc_tagged_stone_pick",
-    "name": "Make Stone Pickaxe",
+    "name": "Make Pickaxe",
     "occupation": "mason",
     "workers": 1,
     "inputs": {

@@ -1,4 +1,25 @@
 """Read the persistent maker or recovery mark without generating one."""
+from collections import Counter
+
+
+def stack_finishes(item, pieces, count, selected):
+    """Keep the physical stack intact. Show each distinct working material once."""
+    from worldseed.systems.gear_traits import tier_name
+    if not selected or (item.category not in ('tool', 'weapon') and item.equip_slot != 'offhand'):
+        return {}
+    totals = Counter(piece.material for piece in pieces)
+    if len(pieces) < count:
+        totals[item.material or ''] += count - len(pieces)
+    info = {'finish': selected.material}
+    if len(totals) > 1:
+        # An iron pattern can now hold several metals or a wooden blade.
+        name = tier_name(item, 'core:iron').removeprefix('Iron ')
+        info['name'] = name
+        info['variants'] = [(key, totals[key]) for key in
+                            sorted(totals, key=lambda key: (key != selected.material, key))]
+    elif count > 1:
+        info['name'] = tier_name(item, selected.material)
+    return info
 
 
 def traits_line(artifact):

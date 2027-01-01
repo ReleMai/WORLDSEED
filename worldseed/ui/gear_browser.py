@@ -64,6 +64,7 @@ def wearing(sim,slot):
 
 
 def draw_slots(t,r,sim,slot,portrait):
+    from worldseed.systems.gear_appearance import worn_piece
     pg=t.pg
     width=r.w//3
     center=pg.Rect(r.x+width+10,r.y,r.w-2*width-20,r.h-4)
@@ -77,8 +78,12 @@ def draw_slots(t,r,sim,slot,portrait):
             pocket(t,box,active,hover=box.collidepoint(t._last_mouse),raised=bool(item))
             size=max(4,min(49,box.h-6))
             icon=pg.Rect(box.x+6,box.centery-size//2,size,size)
+            piece = worn_piece(sim.state,storage,item.id) if item and key in ('hand','offhand') else None
+            item_name = item.name if item else 'Empty'
+            if piece:
+                item_name = piece.components.get('gear',{}).get('base',item_name)
             if item:
-                t._panel_item_icon(item.id,icon.inflate(8,8) if size<32 else icon)
+                t._panel_item_icon(item.id,icon.inflate(8,8) if size<32 else icon,piece.material if piece else '')
             else:
                 _emboss(t,key,icon)
             name=caption(key)
@@ -86,11 +91,11 @@ def draw_slots(t,r,sim,slot,portrait):
             space=box.right-icon.right-16
             if box.h<38:
                 if item:
-                    name=caption(key)+'  ·  '+item.name
+                    name=caption(key)+'  ·  '+item_name
                 label(t,name,pg.Rect(icon.right+8,box.y,space,box.h),GOLD if active else CREAM,size=13,bold=bool(item))
             else:
                 label(t,name.upper(),pg.Rect(icon.right+8,box.y+1,space,box.h//2),GOLD,size=13,bold=True)
-                label(t,item.name if item else 'Empty',pg.Rect(icon.right+8,box.centery,space,box.h//2-1),
+                label(t,item_name,pg.Rect(icon.right+8,box.centery,space,box.h//2-1),
                       CREAM if item else MUTED,size=15,bold=bool(item))
             t._ui_target(box,'UI_ACTION:slot:'+key)
 

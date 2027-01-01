@@ -22,11 +22,19 @@ def mark(t,r,m):
         t.pg.draw.polygon(t.screen,RED,[(r.x+5,r.y+4),(r.x+17,r.y+4),(r.x+5,r.y+16)])
 
 
+def stack_colors(t, r, variants):
+    from worldseed.presentation.material_finishes import color
+    for index,(material,_) in enumerate(variants[:6]):
+        y = r.y + 10 + index * 9
+        t.pg.draw.circle(t.screen, (12,20,21), (r.x+10,y), 5)
+        t.pg.draw.circle(t.screen, color(material), (r.x+10,y), 4)
+
+
 def description(m,iid):
     label,ink=grade(m)
     book=m.get("book_uid")
     name=m.get("name",iid).split(" · Stolen")[0]
-    result=[("book",m,name,ink) if book else ("item",m.get("iid",iid),name,ink)]
+    result=[("book",m,name,ink) if book else ("item",m.get("iid",iid),name,ink,m.get("finish",""))]
     def line(text,tint=CREAM):
         if text:
             result.append(("text",text,tint))
@@ -36,10 +44,16 @@ def description(m,iid):
             line(entry,RED)
     if label:
         condition = m.get("condition")
-        if m.get('rarity'):
+        if m.get('rarity') or m.get('variants'):
             label='Quality'
         line(f"{label}  ·  {m['quality']}/100" + (f"   ·   {condition}% intact" if condition is not None else ""),ink)
     line(m.get('gear_line'),GOLD)
+    if m.get('variants'):
+        line('Materials in this stack',GOLD)
+        for index,(material,qty) in enumerate(m['variants']):
+            title=material.removeprefix('core:').replace('_',' ').title() or 'Standard'
+            held = '  ·  In hand' if index==0 and m.get('in_hand') else ''
+            result.append(('item',iid,f'{title} ×{qty}{held}',GOLD if index==0 else CREAM,material))
     line(m.get("description",""))
     muted=(211,191,161)
     line(f"{m.get('count',0)} carried   ·   {m.get('unit_mass_kg',0):g} kg   ·   {m.get('unit_volume_l',0):g} L each",muted)

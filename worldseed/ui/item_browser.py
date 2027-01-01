@@ -51,17 +51,22 @@ class ItemPanelMixin:
         self.screen.set_clip(old)
         return len(shown)*font.get_linesize()
 
-    def _panel_item_icon(self, iid, rect):
+    def _panel_item_icon(self, iid, rect, material=''):
         """Normalize transparent export margins without stretching item art."""
         rect=self.pg.Rect(rect)
         path=self._visuals.resolve(self._visuals.ref('items',iid))
         cache=getattr(self,'_panel_icon_cache',None)
         if cache is None:cache=self._panel_icon_cache={}
         key=(str(path),rect.w,rect.h)
+        if material:
+            key += (iid,material)
         if key not in cache:
             if len(cache)>=192:cache.pop(next(iter(cache)))
             try:
                 source=self.pg.image.load(str(path)).convert_alpha()
+                if material:
+                    from worldseed.presentation.material_finishes import finish
+                    source=finish(self.pg,source,iid,material)
                 bounds=source.get_bounding_rect(min_alpha=8)
                 if bounds.w and bounds.h:
                     source=source.subsurface(bounds)
@@ -97,9 +102,15 @@ class ItemPanelMixin:
         for entry in lines:
             kind=entry[0]
             if kind in ('item','book'):
-                _,iid,text,color=entry
-                wrapped=self._panel_wrap(str(text),self.small_font,max(1,content_w-46))
-                flow.append((kind,iid,wrapped,color,max(42,len(wrapped)*18)+6,None))
+                _,iid,text,color=entry[:4]
+                amount = entry[5] if len(entry)>5 else ''
+                reserve = self.small_font.size(amount)[0] if amount else 0
+                wrapped=self._panel_wrap(str(text),self.small_font,max(1,content_w-46-reserve))
+                icon = (iid,entry[4] if len(entry)>4 else '') if kind=='item' else iid
+                flow.append(('cost' if amount else kind,icon,wrapped,color,
+                             max(30 if amount else 42,len(wrapped)*18)+6,amount))
+            elif kind=='heading':
+                flow.append((kind,'',[entry[1]],entry[2],29,entry[3]))
             else:
                 _,text,color=entry[:3]
                 for line in self._panel_wrap(str(text),self.small_font,content_w):
@@ -111,6 +122,19 @@ class ItemPanelMixin:
         for kind,iid,wrapped,color,rh,token in flow:
             if yy+rh>rect.y and yy+self.small_font.get_height()<=rect.bottom:
                 xx=rect.x
+                if kind in ('heading','cost'):
+                    if kind=='heading':
+                        pg.draw.line(self.screen,RULE,(xx,yy+3),(xx+content_w,yy+3))
+                    else:
+                        self._panel_item_icon(iid[0],pg.Rect(xx,yy,34,34),iid[1])
+                        xx+=40
+                    ink = self.small_font.render(token,True,color if kind=='cost' else self._theme['muted'])
+                    self.screen.blit(ink,ink.get_rect(midright=(rect.x+content_w,yy+rh//2+2)))
+                    for i,line in enumerate(wrapped):
+                        ink=self.small_font.render(line,True,color)
+                        self.screen.blit(ink,(xx,yy+rh//2-len(wrapped)*9+i*18+2))
+                    yy+=rh
+                    continue
                 if token:
                     hit=pg.Rect(xx,yy,content_w,rh).clip(rect)
                     if hit.height >= self.small_font.get_height():
@@ -122,7 +146,7 @@ class ItemPanelMixin:
                     draw_cover(self,pg.Rect(xx,yy,40,40),iid['name'],iid['read'])
                     xx+=46
                 elif kind=='item':
-                    self._panel_item_icon(iid,pg.Rect(xx,yy,40,40))
+                    self._panel_item_icon(iid[0],pg.Rect(xx,yy,40,40),iid[1])
                     xx+=46
                 for i,line in enumerate(wrapped):self.screen.blit(self.small_font.render(line,True,color),(xx,yy+i*18))
             yy+=rh
@@ -232,7 +256,10 @@ class ItemPanelMixin:
             if m.get('book_uid'):
                 draw_cover(self,icon,m['name'],m['read'])
             else:
-                self._panel_item_icon(m.get('iid',iid),icon)
+                self._panel_item_icon(m.get('iid',iid),icon,m.get('finish',''))
+                if m.get('variants'):
+                    from .item_inspection import stack_colors
+                    stack_colors(self,r,m['variants'])
             name=str(m.get('name',getattr(row,'label',iid)))
             mark(self,r,m)
             from .item_inspection import color
@@ -256,7 +283,7 @@ class ItemPanelMixin:
             top=detail.y+12
             if not m.get('book_uid') and action_top-top > 171:
                 size=min(110,(action_top-top)//2)
-                medallion(self,(detail.centerx,top+size//2),size,m.get('iid',iid))
+                medallion(self,(detail.centerx,top+size//2),size,m.get('iid',iid),m.get('finish',''))
                 top+=size+6
                 title_text=m.get('name',iid)
                 title_height=self._panel_text(title_text,(detail.x+8,top,detail.w-16,3*self.font.get_linesize()),
@@ -278,7 +305,8 @@ class ItemPanelMixin:
                 def action(rect,label,token,enabled):
                     if enabled:button(self,rect,label,token,prominent=token=='UI_ACTION:use',destructive=token=='UI_ACTION:drop')
                     else:self._panel_text(label,pg.Rect(rect).inflate(-8,-8),color=(213,184,147),max_lines=1)
-                action((detail.x+12,action_top+60,aw,30),str(m.get('use_label','Use'))+' [U]','UI_ACTION:use',m.get('can_use',False))
+                use_label = str(m.get('use_label','Use')).removeprefix('Use · ')
+                action((detail.x+12,action_top+60,aw,30),use_label+' [U]','UI_ACTION:use',m.get('can_use',False))
                 action((detail.x+17+aw,action_top+60,aw,30),'Drop [X]','UI_ACTION:drop',True)
                 action((detail.x+12,action_top+97,detail.w-24,30),'Store [E]' if data.get('near_storage') else 'No storage nearby','UI_ACTION:store',bool(data.get('near_storage')))
         else:self._panel_text('Select an item to see its details.',detail.inflate(-24,-36),color=(213,184,147))

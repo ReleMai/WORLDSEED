@@ -2,6 +2,7 @@
 from .guild_art import icon
 from .forester_hud import label
 from .field_style import CREAM
+from .recipe_picker import finish_id
 
 # Each sign pairs the trade's own stock and product names with the recipe ledger.
 SIGNS = {
@@ -25,7 +26,7 @@ def _part(term, area, title, part, count, tint):
     name = str(part.get('name') or title)
     iid = None if part.get('tag') else part.get('id')
     if iid:
-        term._panel_item_icon(iid, term.pg.Rect(area.x, area.y+3, 34, 34))
+        term._panel_item_icon(iid, term.pg.Rect(area.x, area.y+3, 34, 34),finish_id(part))
         area.x += 38
         area.w -= 38
     label(term, term.pg.Rect(area.x, area.y, area.w, 18), title + '   ' + count, 13, tint, left=True)
