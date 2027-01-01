@@ -92,3 +92,31 @@ def gable_windows(pg,target,style,eave,cols,doors,slot):
     else:
         for fraction in (.43,.48,.54,.59):
             _pane(pg,target,w*fraction,eave*.63,w*.033,eave*.20)
+
+
+def window_ports(materials,row,panes,scale):
+    """Locate the actual glass in each exposed bay, ignoring the diffuse halo."""
+    if not row.outlets:
+        return ()
+    left,top,right,bottom = row.shell.bounds
+    cols,rows = right-left+1,bottom-top+1
+    w,h = panes.image_w,panes.image_h
+    doors = {door.cell for door in row.doors}
+    def centers():
+        result = {}
+        glass = materials.pg.image.frombytes(panes.rgba,(w,h),'RGBA')
+        for rect in materials.pg.mask.from_surface(glass,128).get_bounding_rects():
+            x = rect.centerx*cols/w
+            y = rect.centery*rows/h
+            result.setdefault(int(x),[]).append((y,x))
+        return None,None,result
+    data = materials._read(('glass-centers',panes.texture_id,panes.revision,cols,rows),centers)[2]
+    beams = []
+    for cell,mask in row.outlets:
+        x,y,z = cell
+        candidates = [(v,u) for v,u in data.get(x-left,()) if 0<y+1-top-v<2.5]
+        if candidates and cell not in doors:
+            bottom_y = max(candidates)[0]
+            group = [u for v,u in candidates if bottom_y-v<.35]
+            beams.append((scale*sum(group)/len(group),scale*(y+1-top),scale,mask))
+    return tuple(beams)

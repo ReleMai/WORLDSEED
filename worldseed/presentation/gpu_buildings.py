@@ -44,6 +44,7 @@ class PreparedBuildingShell:
     door: PreparedBuildingDoor | None = None
     other_doors: tuple[PreparedBuildingDoor,...] = ()
     windows_lit: bool = False
+    outlets: tuple = ()
 
     @property
     def doors(self):
@@ -322,13 +323,15 @@ def building_commands(buildings, camera, materials, *, viewer=None):
         from .gpu_cover_fade import cover_fade
         local_fade=cover_fade(camera,viewer,(x0,y0,x1,y1),tuple(clips))
         panes = None
+        ports = ()
         if row.windows_lit:
-            from .window_light import pane_material
+            from .window_light import pane_material, window_ports
             panes = SpriteCommand('panes:'+row.shell.uid, *pane_material(materials,row,art.body),
                                   (x0,y0,x1,y1),tuple(clips))
+            ports = window_ports(materials,row,panes,camera.scale)
         result.append(SpriteCommand('building:'+row.shell.uid, *art.body,
                                     (x0, y0, x1, y1), union_rects(clips),
-                                    precipitation_cover=True,panes=panes,**local_fade))
+                                    precipitation_cover=True,panes=panes,outlets=ports,**local_fade))
         for door in row.doors:
             part=art if door is row.door else _art(materials,replace(row,door=door,other_doors=()))
             if not part.door:
@@ -342,8 +345,15 @@ def building_commands(buildings, camera, materials, *, viewer=None):
             # itself was copied only when the exact physical threshold was seen.
             door_clips = tuple(rect for rect in clips if rect[0] < bounds[2]
                 and rect[2] > bounds[0] and rect[1] < bounds[3] and rect[3] > bounds[1])
+            from .portal_art import OUTWARD
+            beams = []
+            for cell,mask in row.outlets:
+                if cell==door.cell:
+                    dx,dy = OUTWARD[mask>>25]
+                    beams.append(((bounds[2]-bounds[0])*(.5+.5*dx),
+                                  (bounds[3]-bounds[1])*(.5+.5*dy),camera.scale,mask))
             result.append(SpriteCommand('building-door:'+door.uid, *part.door,
-                bounds, door_clips))
+                bounds, door_clips, outlets=tuple(beams)))
     return tuple(result)
 
 

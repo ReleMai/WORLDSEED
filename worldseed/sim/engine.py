@@ -203,6 +203,7 @@ class Simulation:
         self.projectiles=ProjectileSystem(self.state,registry,self.seed,self.world,self.resources,self.building)
         self.arena=TestArenaSystem(self.state,registry,self.world,self.resources,self.building)
         self.visual_effects:list[dict]=[];self._visual_effect_counter=0
+        self.environment.ember_effect = self._emit_visual_effect
         if self.state.player_stealth_mode and self.state.player_hunting_stance=="normal":
             self.state.player_hunting_stance="stalk"
         # Active defense stances are one-exchange runtime intent. Old saves may
@@ -856,6 +857,12 @@ class Simulation:
             self._message(msg+(f" Construction time: {minutes} game minutes." if ok else ""))
         elif isinstance(command,CancelBlueprintCommand):
             ok,msg=self.homestead.cancel(command.uid,self.entities.get(command.actor,Inventory));self._message(msg)
+        elif isinstance(command,TendFireCommand):
+            from worldseed.systems.hearth import tend
+            ok,msg=tend(self,command)
+            self._message(msg)
+            if not ok:return result
+            minutes=1
         elif isinstance(command,BuildCommand):minutes=self._build(command)
         elif isinstance(command,DismantleCommand):self._dismantle(command)
         elif isinstance(command,PickupCommand):self._pickup(command,result);minutes=0
@@ -2606,6 +2613,10 @@ class Simulation:
     def station_weather_warning(self, station_id):
         """Explain an unavailable fire station without revealing exterior objects from indoors."""
         if self.interiors.player_presence() is None and self.building.damped_nearby(self.player_pos, station_id):
+            for s in self.building._nearby_structures(self.player_pos,2):
+                if (s.structure_id==station_id and s.fuel_until is not None
+                        and s.fuel_until<=self.clock.minute):
+                    return "Fire out. Add wood beside the station."
             return "Fire out in wet weather. Build a roof or wait."
         return ""
 
@@ -2751,6 +2762,10 @@ class Simulation:
         ok,msg=self.building.place(cmd.structure_id,pos,self.entities.get(cmd.actor,Inventory))
         if not ok:self._message(msg);return MINUTES_PER_ACTION
         duration=self.construction_minutes(spec)
+        if "fire" in spec.tags:
+            station = self.state.structures.get(pos_key(pos.x,pos.y,pos.z))
+            if station and station.fuel_until is not None:
+                station.fuel_until += duration
         player_training.practice(self,"construction",5)
         self._message(f'{msg} Construction time: {duration} game minutes (crafting skill {self.player_skill("crafting")}).')
         return duration

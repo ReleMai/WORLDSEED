@@ -31,6 +31,7 @@ PLATES = {
     'harbor_seal': ('seal', '8f9190', 58), 'cave_grazer': ('caprine', '768787', 56),
     'cave_stalker': ('hound', '545165', 55), 'cave_crawler': ('crawler', '776079', 73),
     'briar_wight': ('hart', '5d6848', 43),
+    'rime_tusk': ('swine','416688',51), 'lantern_widow': ('crawler','572940',63),
 }
 
 
@@ -77,16 +78,45 @@ def _plates(pg, species):
     return pg.image.load(str(ATLAS / (species+".png")))
 
 
-@lru_cache(maxsize=256)
-def animal_surface(pg, look):
-    """Fixed-size, prelit articulated plates. Left bearings mirror their paired gait."""
-    pose = look.pose
+EYES = {'ash_hound': (1.,.18,.03), 'briar_wight': (.80,1.,.16),
+        'lantern_widow': (.18,1.,.54), 'rime_tusk': (.19,.72,1.)}
+
+
+def frame_index(pose):
     direction = (abs(pose.dx),pose.dy) if pose.dx or pose.dy else (0,1)
     column = {'graze':1, 'sleep':2, 'dead':3}.get(pose.action,0)
     if pose.action=='pounce':
         column = 12 + max(0,min(11,pose.phase))
     elif pose.phase>=0 and pose.action not in ('dead','sleep','graze'):
         column = 4 + pose.phase%8
+    return direction,column
+
+
+@lru_cache(maxsize=4)
+def _landmarks(species):
+    import json
+    return json.loads((ATLAS/(species+'.json')).read_text(encoding='utf8'))
+
+
+def eye_marks(look):
+    if look.species not in EYES:
+        return None
+    direction,column = frame_index(look.pose)
+    points = _landmarks(look.species)[24*BEARINGS.index(direction)+column]
+    if not points:
+        return None
+    first, last = points[0],points[-1]
+    def uv(point):
+        x,y = point
+        return ((127-x if look.pose.dx<0 else x)+.5)/128,(y+.5)/96
+    return EYES[look.species],(*uv(first),*uv(last))
+
+
+@lru_cache(maxsize=256)
+def animal_surface(pg, look):
+    """Fixed-size, prelit articulated plates. Left bearings mirror their paired gait."""
+    pose = look.pose
+    direction,column = frame_index(pose)
     image = _plates(pg,look.species).subsurface((column*128,BEARINGS.index(direction)*96,128,96)).copy()
     if look.coat:
         dye = ((255,255,255),(228,211,194),(209,224,238),(194,178,168))[look.coat%4]

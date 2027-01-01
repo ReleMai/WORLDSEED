@@ -1845,6 +1845,11 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
             continue
         if route.route_id.startswith('action-group:'):
             group=route.payload['group'];options=submenus[group]
+            fire_actions = {}
+            if group=='survival':
+                from worldseed.ui.fire_controls import nearby
+                fire_actions = nearby(ctx.sim)
+                options = list(options)+[(key,row[0]) for key,row in fire_actions.items()]
             if group in ('survival','work') and hasattr(ctx.sim,'water_access'):
                 access=ctx.sim.water_access()
                 water_labels={'drink':'Drink · '+access.drink_note, 'collect_water':'Collect water · '+access.collection_note}
@@ -1873,6 +1878,9 @@ def _action_palette(ctx:GameContext,term:Terminal,*,group=None)->str:
             action=_stack_menu(term,nav,options)
             if action is None:return ''
             if action=='__BACK__':continue
+            if action in fire_actions:
+                ctx.sim.execute(fire_actions[action][1])
+                return ctx.sim.log[-1].message if ctx.sim.log else ''
             if action.startswith("vessel:"):
                 from worldseed.ui.ship_deck import visit
                 result = visit(ctx, term, nav, action.split(":",1)[1])
@@ -2734,6 +2742,12 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     distance=abs(target.x-p.x)+abs(target.y-p.y)
     rows=[]
     shell=sim.settlement_physicalization.shell_at(target)
+    fuel_action=None
+    if not shell and not building_part and distance<=1 and key in getattr(sim.state,'structures',{}):
+        from worldseed.ui.fire_controls import nearby
+        fuel_action=nearby(sim).get('fuel:'+key)
+        if fuel_action:
+            rows.append(('tend_fire',fuel_action[0]))
     container=None if shell or building_part else sim.building.container_at(target)
     # The ground tile also admits actions. A small crate on it needs a real
     # painted hit for a mouse menu. Keyboard and nearby-storage access remain.
@@ -3106,6 +3120,9 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             result=_caravan_action(ctx,term,current.uid,nav)
             if result!=UI_BACK or not current.near:return result
             continue
+        if choice=='tend_fire' and fuel_action:
+            sim.execute(fuel_action[1])
+            return sim.log[-1].message if sim.log else ''
         if choice=="warrants" and bounty:
             from worldseed.ui.warrants import browse
             if distance>2:

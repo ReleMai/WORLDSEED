@@ -33,6 +33,7 @@ class LocalMotion:
         self.attack_until = -1
         self.last_combat = None
         self.indices = ()
+        self.stations = {}
         self.dummies = {}
         self._animated = {}
 
@@ -131,9 +132,11 @@ class LocalMotion:
                     a,b,c = foot.cell
                     if z == c and abs(x-a)+abs(y-b) == 1:
                         self.dummies.setdefault('object:'+prop.uid, []).append((uid, x-a, y-b))
+        from .station_motion import capture_stations
+        self.stations = capture_stations(snapshot,current,self.viewer_id,state,commands)
         self.indices = tuple(i for i,c in enumerate(commands) if not c.remembered and
                              (c.visual_id.removeprefix('sun-shadow:cast:') in current
-                              or c.visual_id in self.dummies
+                              or i in self.stations or c.visual_id in self.dummies
                               or c.visual_id.startswith(("fire:","building-door:"))))
 
     def _pose(self, uid, original, now, timed_pose, *, reduced=False, wall=None):
@@ -161,7 +164,7 @@ class LocalMotion:
         return self.gait.pose(uid,original,now,keep_heading=uid.startswith('interior-actor:'))
 
     def animate(self, commands, now, timed_pose: Pose | None = None, *, reduced=False,
-                instant=None, wall=None):
+                instant=None, wall=None, station=''):
         if not self.indices:
             return commands
         rows = list(commands)
@@ -179,7 +182,13 @@ class LocalMotion:
                 continue
             if reduced and c.visual_id.removeprefix('sun-shadow:cast:') != self.viewer_id:
                 continue
-            if c.visual_id in self.dummies:
+            if i in self.stations and self.materials:
+                from .station_motion import animated
+                rows[i] = animated(self.materials,c,self.stations[i],now,station)
+                # Streets already repaint on the weather cadence. Only an active
+                # interior station needs to keep the indoor idle loop alive.
+                self.settle |= rows[i] is not c and c.visual_id.startswith('interior:')
+            elif c.visual_id in self.dummies:
                 for uid,dx,dy in self.dummies[c.visual_id]:
                     if (look := self.looks.get(uid)) and self.materials:
                         pose = poses.get(uid)

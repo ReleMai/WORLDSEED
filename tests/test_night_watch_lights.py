@@ -120,3 +120,16 @@ class NightWatchTests(TestCase):
         self.assertGreater(lit-occluded,100)
         self.assertEqual(occluded,red((),(),62,48))
         self.assertEqual(shade,red((left,),(body,)))
+        # Door at (64,40). Test the pool beyond a walker, not the door leaf.
+        door = replace(body,visual_id='building-door:gate',texture_id='gpu:building-door:oak:8',
+                       outlets=((10.,20.,32.,(1<<25)-1),),light_foot=None)
+        baseline = red((),(),64,80)
+        open_light = red((),(door,),64,80)
+        self.assertGreater(open_light,baseline+30)
+        self.assertLess(red((),(door,body),64,80),open_light-25)
+        self.assertEqual(red((),(replace(door,texture_id='gpu:building-door:oak:0'),),64,80),baseline)
+        self.assertEqual(red((),(replace(door,remembered=True),),64,80),baseline)
+        for i,(dx,dy) in enumerate(((0,1),(-1,0),(0,-1),(1,0))):
+            gate = replace(door,outlets=((10.,44.,32.,(1<<25)-1|(i<<25)),))
+            self.assertGreater(red((),(gate,),64+dx*36,64+dy*36),baseline+30)
+            self.assertEqual(red((),(gate,),64-dx*48,64-dy*48),baseline)

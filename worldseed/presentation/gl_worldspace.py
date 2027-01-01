@@ -143,6 +143,7 @@ class SpriteCommand:
     panes: SpriteCommand | None = None
     # Relative to the bottom so panning and interpolated movement stay aligned.
     light_foot: float | None = None
+    outlets: tuple = ()
 
     def __post_init__(self):
         if self.light_foot is not None and not _finite(self.light_foot):

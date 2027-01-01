@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · Hearthlight and night hunters
+
+- [Watch the nighttime playtest](docs/handoffs/HEARTHLIGHT.md). Window and door beams cast moving shadows. Running makes a torch flicker harder. Fire beds change with fuel and working stations animate.
+- Enter → Survival lets you light a torch or add wood beside a fire. Spent fires lose their heat and fade to cold ash over 12 game minutes.
+- Rime Tusk and Lantern Widow join the night encounters. All four hunters have glowing eyes. The encounter checks prepared village boundaries before spawning.
+
 ## In development · Daylight and the watch
 
 - [See the field recordings and item comparisons](docs/handoffs/DAYLIGHT_AND_TOWN_WATCH.md). Storage, inventory and bodies show rarity and bonuses against equipped gear. The log has framed tabs, and fresh pickups replace stale notices and play the reach animation.

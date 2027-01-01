@@ -15,8 +15,8 @@ class AnimalSpriteTests(unittest.TestCase):
         visuals = VisualRegistry.load_default()
         monsters = {"core:cave_crawler", "core:cave_stalker"}
         animals = set(content.species) - monsters
-        self.assertEqual(34, len(animals))
-        self.assertTrue({"core:ash_hound", "core:briar_wight"} <= animals)
+        self.assertEqual(36, len(animals))
+        self.assertTrue({"core:ash_hound", "core:briar_wight", "core:rime_tusk", "core:lantern_widow"} <= animals)
 
         for species_id in sorted(animals):
             with self.subTest(species=species_id):

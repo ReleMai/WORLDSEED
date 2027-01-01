@@ -4640,5 +4640,151 @@
       "forage": 76,
       "rest": 48
     }
+  },
+  {
+    "id": "core:rime_tusk",
+    "name": "Rime Tusk",
+    "glyph": "T",
+    "diet": "carnivore",
+    "mass_kg": 88,
+    "max_hp": 43,
+    "damage": 8,
+    "aggression": 96,
+    "speed": 1,
+    "reproduction": 0,
+    "mortality": 0,
+    "carrying_capacity": 1,
+    "habitats": [
+      "night"
+    ],
+    "drops": {
+      "core:stone": 3,
+      "core:coal": 1
+    },
+    "body": {
+      "torso": 52,
+      "head": 14,
+      "neck": 6,
+      "forelegs": 14,
+      "hindlegs": 14
+    },
+    "description": "An ice-backed boar with a crown of blue spines. Its straight charge can break bones before sunrise melts its hide.",
+    "flavor": "\"The hoarfrost splits under each hoof.\"",
+    "min_temp": 0,
+    "max_temp": 52000,
+    "min_moisture": 0,
+    "max_moisture": 65535,
+    "group_min": 1,
+    "group_max": 1,
+    "attacks": [
+      {
+        "name": "tusk sweep",
+        "type": "cut",
+        "damage": 7,
+        "bleeding": 2,
+        "fracture": 0
+      },
+      {
+        "name": "rime charge",
+        "type": "blunt",
+        "damage": 8,
+        "bleeding": 0,
+        "fracture": 11
+      }
+    ],
+    "carcass": {},
+    "vision": 16,
+    "hearing": 14,
+    "scent": 13,
+    "flee_threshold": 99,
+    "defensive_aggression": 95,
+    "stamina": 105,
+    "trackability": 83,
+    "herd_response": 92,
+    "combat_style": "charger",
+    "pack_coordination": 0,
+    "herd_cohesion": 0,
+    "charge_range": 4,
+    "charge_power": 21,
+    "display_range": 0,
+    "organs": {},
+    "harvest_parts": [],
+    "home_kind": "",
+    "home_radius": 0,
+    "home_storage": false,
+    "activity_bias": {}
+  },
+  {
+    "id": "core:lantern_widow",
+    "name": "Lantern Widow",
+    "glyph": "L",
+    "diet": "carnivore",
+    "mass_kg": 18,
+    "max_hp": 21,
+    "damage": 5,
+    "aggression": 96,
+    "speed": 3,
+    "reproduction": 0,
+    "mortality": 0,
+    "carrying_capacity": 1,
+    "habitats": [
+      "night"
+    ],
+    "drops": {
+      "core:fiber": 3,
+      "core:resin_lumps": 1
+    },
+    "body": {
+      "torso": 52,
+      "head": 14,
+      "neck": 6,
+      "forelegs": 14,
+      "hindlegs": 14
+    },
+    "description": "A long-legged hunter with a green lantern under its shell. It closes quickly and cuts deep, but its shell is brittle.",
+    "flavor": "\"Something carried the marsh light uphill.\"",
+    "min_temp": 0,
+    "max_temp": 52000,
+    "min_moisture": 0,
+    "max_moisture": 65535,
+    "group_min": 1,
+    "group_max": 1,
+    "attacks": [
+      {
+        "name": "hooked fang",
+        "type": "bite",
+        "damage": 5,
+        "bleeding": 3,
+        "fracture": 0
+      },
+      {
+        "name": "sickle leg",
+        "type": "cut",
+        "damage": 4,
+        "bleeding": 2,
+        "fracture": 0
+      }
+    ],
+    "carcass": {},
+    "vision": 16,
+    "hearing": 20,
+    "scent": 7,
+    "flee_threshold": 99,
+    "defensive_aggression": 95,
+    "stamina": 145,
+    "trackability": 44,
+    "herd_response": 92,
+    "combat_style": "solitary_predator",
+    "pack_coordination": 0,
+    "herd_cohesion": 0,
+    "charge_range": 0,
+    "charge_power": 0,
+    "display_range": 0,
+    "organs": {},
+    "harvest_parts": [],
+    "home_kind": "",
+    "home_radius": 0,
+    "home_storage": false,
+    "activity_bias": {}
   }
 ]

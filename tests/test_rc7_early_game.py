@@ -109,7 +109,7 @@ class RC7EarlyGameTests(unittest.TestCase):
     def test_authored_animals_have_attacks_carcass_and_description(self):
         for sp in self.reg.species.values():
             self.assertTrue(sp.description.strip(),sp.id);self.assertTrue(sp.attacks,sp.id)
-            if sp.id in ('core:ash_hound','core:briar_wight'):
+            if sp.id in ('core:ash_hound','core:briar_wight','core:rime_tusk','core:lantern_widow'):
                 self.assertFalse(sp.carcass,sp.id)
                 self.assertEqual(('night',),sp.habitats)
             else:

@@ -48,3 +48,26 @@ test "noon and twilight" {
     assert rays([-900,500,200,0,0], [0,1024,480], mut hit) == 0
     assert hit[2] < 0 && hit[4] == 0
 }
+
+// Signed time remaining in minutes. An expired flame never supplies usable
+// heat. Negative values produce fading light only during the ember interval.
+@export("ws_fuel_v1")
+pub fn fuel(rows: [i32], mut out: [i32]) -> i32 {
+    if rows.len() != out.len()*3 || out.len() > 4096 { return 1 }
+    for i in 0..out.len() {
+        let left = rows[3*i]
+        let cap = rows[3*i+1]
+        let tail = rows[3*i+2]
+        if cap < 1 || cap > 100000 || tail < 1 || tail > 1440 { return 2 }
+        out[i] = if left >= cap { 1000 }
+                 else if left > 0 { 240 + left*760/cap }
+                 else if left > -tail { 160*(tail+left)/tail } else { 0 }
+    }
+    0
+}
+
+test "last coal" {
+    let out: [i32; 4] = [0; 4]
+    assert fuel([360,360,12,180,360,12,0,360,12,-12,360,12], mut out) == 0
+    assert out[0] == 1000 && out[1] == 620 && out[2] == 160 && out[3] == 0
+}

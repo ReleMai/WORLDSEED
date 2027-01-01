@@ -2,6 +2,8 @@
 uniform sampler2D u_image;
 uniform int u_mode;
 uniform float u_gain;
+uniform vec4 u_eyes;
+uniform vec3 u_tint;
 in vec2 uv;
 out vec4 color;
 
@@ -18,6 +20,16 @@ void main() {
     } else {
         // Compose in painter order. Foreground bodies occlude the glass.
         float a = texture(u_image,uv).a*u_gain;
-        color = vec4(u_mode == 1 ? a : 0., 0., 0., a);
+        vec3 emission = vec3(0.);
+        if (u_mode==1) emission = vec3(1.,.567,.133);
+        if (u_mode==3) {
+            vec2 size=vec2(textureSize(u_image,0));
+            vec2 p=(uv-u_eyes.xy)*size;
+            vec2 q=(uv-u_eyes.zw)*size;
+            float d2=min(dot(p,p),dot(q,q));
+            float core=exp(-d2*.27);
+            emission = u_tint*(core+.68*exp(-d2*.032)) + vec3(.61)*core;
+        }
+        color = vec4(emission*a,a);
     }
 }

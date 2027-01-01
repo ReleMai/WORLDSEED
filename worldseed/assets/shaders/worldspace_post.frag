@@ -18,6 +18,10 @@ uniform sampler2D u_local_map;
 uniform sampler2D u_glass;
 uniform bool u_has_glass;
 uniform int u_projected;
+uniform int u_runners;
+uniform int u_port_count;
+uniform vec4 u_ports[16];
+uniform int u_port_mask[16];
 uniform vec4 u_flame[8];
 uniform bool u_outdoors;
 uniform float u_interior_fade;
@@ -176,11 +180,43 @@ void main() {
     // Each emissive light is evaluated in PIXELS and can brighten only an
     // existing scene pixel; shadows, NPC admission and roofs stay external.
     if (u_has_glass) {
-        float pane = texture(u_glass,vec2(v_uv.x,1.-v_uv.y)).r;
-        float warmth = .98+.02*sin(2.1*u_clock+.018*world.x);
-        scene += pane*warmth*vec3(1.20,.68,.16)*(.45+.65*night);
+        vec3 pane = texture(u_glass,vec2(v_uv.x,1.-v_uv.y)).rgb;
+        float warmth = .97+.045*sin(2.1*u_clock+.018*world.x);
+        scene += pane*warmth*1.20*(.45+.65*night);
     }
     vec3 rainLight=vec3(0.0);
+    for (int i=0;i<u_port_count;i++) {
+        vec4 port=u_ports[i];
+        vec2 delta=(topScreen-port.xy)/port.z;
+        int axis=u_port_mask[i]>>25;
+        vec2 forward=axis==0?vec2(0.,1.):axis==1?vec2(-1.,0.):axis==2?vec2(0.,-1.):vec2(1.,0.);
+        vec2 q=vec2(dot(delta,vec2(forward.y,-forward.x)),dot(delta,forward));
+        bool door=port.w>0.;
+        if (abs(q.x)>1.2 || q.y>2.98 || q.y< (door ? -1.32 : -.12)) continue;
+        float pulse=.96+.05*sin(3.7*u_clock+float(i)*2.3)+.025*sin(9.1*u_clock+float(i));
+        if (door && q.y<0.) {
+            float inset=1.-smoothstep(.12,.35,abs(q.x));
+            if (axis!=0) inset*=smoothstep(-.79,-.42,q.y);
+            scene+=live*pulse*port.w*inset*smoothstep(-1.32,-.35,q.y)*vec3(.64,.29,.06);
+            continue;
+        }
+        ivec2 cell=ivec2(floor(delta+vec2(2.5)-forward*.5));
+        if ((u_port_mask[i] & (1<<(cell.y*5+cell.x)))==0) continue;
+        float span=(door?.285:.17)+.18*q.y;
+        float beam=1.-smoothstep(span*.48,span+.14+.15*q.y,abs(q.x));
+        if (!door) {
+            float sash=smoothstep(.025,.18,abs(q.x)/span);
+            beam*=mix(.52,1.,sash)*(.64+.36*smoothstep(.02,.14,abs(q.y-.85)));
+        }
+        float edge=smoothstep(-.12,.09,q.y)*(1.-smoothstep(.10,door?2.95:2.56,q.y));
+        vec2 uv=.5+delta*.16;
+        vec2 tile=vec2(i%4,2+i/4);
+        float shade=texture(u_local_map,(tile+clamp(uv,.003,.997))/vec2(4.,6.)).r;
+        float flux=live*pulse*(door?port.w*.88:.72)*beam*edge*(1.-.98*shade);
+        vec3 bounce=flux*(original.rgb*vec3(1.42,.82,.24)+vec3(.22,.098,.018));
+        scene+=bounce*clamp(1.18-scene.r*.66,.38,1.);
+        rainLight+=bounce*.42;
+    }
     for (int i=0;i<8;i++) {
         if(i>=u_light_count)break;
         vec4 l=u_light_posrad[i];
@@ -192,8 +228,9 @@ void main() {
         if (projected || lantern) {
             // Lantern glass sits 2.01 radii above the nominal cell center.
             vec4 wick = projected ? u_flame[i] : vec4(0.,-2.01,0.,.76);
-            float phase = u_clock*4.3+float(i)*1.93;
-            float pulse = 1.+(lantern?.022:.068)*(sin(phase)+.52*sin(phase*2.31));
+            bool running = (u_runners & (1<<i))!=0;
+            float phase = u_clock*(running?8.7:4.3)+float(i)*1.93;
+            float pulse = 1.+(running?.19:lantern?.04:.078)*(sin(phase)+.52*sin(phase*2.31));
             float flame = length(delta-wick.xy);
             float hot = 1.-smoothstep(.034,lantern?.26:.21,flame);
             vec3 glow = hot*vec3(1.,.81,.37)+exp(-2.75*flame*flame)*vec3(.64,.29,.052);
@@ -205,7 +242,7 @@ void main() {
                 if (bit==12 || (u_light_spill[i] & (1<<bit))!=0) {
                     vec2 tile = vec2(i%4,i/4);
                     float shade = projected ?
-                        texture(u_local_map,(tile+clamp(uv,.003,.997))/vec2(4.,2.)).r : 0.;
+                        texture(u_local_map,(tile+clamp(uv,.003,.997))/vec2(4.,6.)).r : 0.;
                     float dist = length(delta-mix(wick.zw,wick.xy,.27));
                     pool = exp(-.118*dist*dist)*(1.-smoothstep(3.65,5.2,d))*(1.-.96*shade);
                 }
@@ -214,7 +251,7 @@ void main() {
             // outside of the admitted light footprint.
             if (pool==0. && flame>1.) glow = vec3(0.);
             vec3 bounce = pool*(original.rgb*vec3(1.64,.91,.32)+vec3(.15,.066,.014));
-            scene += live*l.w*pulse*(glow+bounce*(.25+.80*night));
+            scene += live*l.w*pulse*(glow+bounce*(.25+.80*night)*clamp(1.15-scene.r*.65,.4,1.));
             rainLight += live*(glow+bounce)*.42;
             continue;
         }

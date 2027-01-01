@@ -1330,6 +1330,18 @@
       "assets/sprites/species/illustrated/briar_wight_1.png",
       "assets/sprites/species/illustrated/briar_wight_2.png",
       "assets/sprites/species/illustrated/briar_wight_3.png"
+    ],
+    "core:rime_tusk": [
+      "assets/sprites/species/illustrated/rime_tusk_0.png",
+      "assets/sprites/species/illustrated/rime_tusk_1.png",
+      "assets/sprites/species/illustrated/rime_tusk_2.png",
+      "assets/sprites/species/illustrated/rime_tusk_3.png"
+    ],
+    "core:lantern_widow": [
+      "assets/sprites/species/illustrated/lantern_widow_0.png",
+      "assets/sprites/species/illustrated/lantern_widow_1.png",
+      "assets/sprites/species/illustrated/lantern_widow_2.png",
+      "assets/sprites/species/illustrated/lantern_widow_3.png"
     ]
   },
   "crops": {

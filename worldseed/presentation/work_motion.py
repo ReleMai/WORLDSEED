@@ -76,6 +76,7 @@ class Gesture:
     implement: str = ''
     sleep: bool = False
     material: str = ''
+    station: str = ''
 
     def pose(self, original, phase):
         if original.action in ('dead','downed'):
@@ -144,6 +145,7 @@ def visible_gesture(term, command, sim, origin=None, feature=None, registry=None
 def command_gesture(command, origin=None, feature=None, registry=None, sim=None):
     """Use the pre-action visible feature. It may be gone by the next redraw."""
     kind = type(command).__name__.removesuffix('Command')
+    station = ''
     action = _PLAYER.get(kind, 'work')
     if kind == 'Rest' and command.minutes >= 30:
         return Gesture('rest', sleep=True)
@@ -190,6 +192,7 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
         else:
             recipe = getattr(registry, 'designs', {}).get(command.design_id)
         if recipe:
+            station = recipe.station or ''
             action = trade_motion.recipe_motion(recipe) or ('craft' if recipe.station else 'handcraft')
     elif kind == 'Fishing':
         action = {'rod':'fish', 'net':'net', 'hand':'handfish', 'spear':'spear'}.get(command.method,'fish')
@@ -213,7 +216,7 @@ def command_gesture(command, origin=None, feature=None, registry=None, sim=None)
     else:
         facing = heading(dx,dy) if dx or dy else None
     material = material_for(sim.state, implement) if implement else ''
-    return Gesture(action, facing, implement, material=material)
+    return Gesture(action, facing, implement, material=material, station=station)
 
 
 def progress_pose(gesture, original, fraction, seconds, *, reduced=False):

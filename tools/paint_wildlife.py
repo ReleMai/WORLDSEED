@@ -17,6 +17,7 @@ STUDIES = ROOT / 'tools' / 'art' / 'wildlife'
 
 # Anatomy, tactics and timing vary within each family.
 STRIKES={
+    'rime_tusk':'skewer','lantern_widow':'snare',
     'horse':'buck','mule':'heel','donkey':'lash',
     'chicken':'spur','turkey':'fan','grouse':'flush','mallard':'wing','great_blue_heron':'spear',
     'herring_gull':'dive','rabbit':'kick','snowshoe_hare':'leap','cow':'hook','sheep':'butt',
@@ -31,6 +32,8 @@ STRIKES={
 # Reach in source pixels, angle of attack, foreleg lift, spring, sweep, impact.
 # The shorter neck on a tusker drives from the shoulder. Cats rake from above.
 MOTIONS = {
+    'skewer': (11, -14, 15, 4, 3, 6),
+    'snare': (13, 8, 28, 9, 5, 5),
     **{STRIKES[species]: params for species, params in KICKS.items()},
     'spur':   (14, -8, 44, 12,  3, 5),
     'fan':    (12, 12, 19,  3, 13, 6),
@@ -290,6 +293,9 @@ def bake_equid(species):
 
 
 def bake(species):
+    if species in ('lantern_widow','rime_tusk'):
+        from tools.night_art import bake_hunter
+        return bake_hunter(species, STUDIES, ATLAS, MOTIONS[STRIKES[species]])
     if species in KICKS:
         return bake_equid(species)
     studies = pg.image.load(str(STUDIES / (species+'.png')))

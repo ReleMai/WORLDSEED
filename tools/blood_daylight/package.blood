@@ -1,4 +1,4 @@
 Package {
     name: "ws_daylight"
-    ffi: Ffi { symbols: ["ws_rays_v1", "ws_watch_v1"] }
+    ffi: Ffi { symbols: ["ws_rays_v1", "ws_watch_v1", "ws_fuel_v1"] }
 }

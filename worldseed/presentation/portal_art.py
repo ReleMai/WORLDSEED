@@ -9,6 +9,7 @@ INK = (34,22,25)
 BRONZE = ((112,61,29),(185,118,49),(250,206,119))
 PALETTES = {'oak':(144,71,32),'iron':(85,93,94),'pine':(55,92,78),'lacquer':(123,44,34)}
 FRAMES = 8
+OUTWARD = ((0,1),(-1,0),(0,-1),(1,0))
 SWING_SECONDS = .34
 
 # Paint service buildings with the same physical door size as existing

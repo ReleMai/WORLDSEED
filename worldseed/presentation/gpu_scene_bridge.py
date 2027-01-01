@@ -114,6 +114,7 @@ class GpuMaterialSource:
         self.footings = {}
         self.object_layers = {}
         self.flame_pins = OrderedDict()
+        self.eye_pins = OrderedDict()
 
     def ground_detail(self, name):
         def load():
@@ -192,6 +193,12 @@ class GpuMaterialSource:
                 surface, wick = model_with_flame(self.pg, look)
             rgba = self.pg.image.tobytes(surface, 'RGBA')
             key = blake2b(rgba, digest_size=16).hexdigest()
+            if isinstance(look,AnimalLook):
+                from .animal_models import eye_marks
+                if eyes := eye_marks(look):
+                    self.eye_pins['character:'+key] = eyes
+                    if len(self.eye_pins)>self.limit:
+                        self.eye_pins.popitem(last=False)
             if wick:
                 self.flame_pins['character:'+key] = wick
                 if len(self.flame_pins) > self.limit:

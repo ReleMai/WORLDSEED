@@ -64,6 +64,7 @@ class LiveFire:
     dawn_burn: bool = False
     lantern: bool = False
     torch_id: str = ""
+    fuel: int | None = None
 
 
 def fire_spill(source, open_cells):
@@ -97,6 +98,51 @@ def resident_home(sim, uid, plan):
     return False
 
 
+def light_ground(sim,nearby,terrain,resources,current):
+    clear = {cell for cell,tid in terrain if cell in nearby and cell in current
+             and not sim.registry.terrains[tid].blocks_sight
+             and not sim.building.blocks_sight(WorldPos(*cell))}
+    for cell,view in resources:
+        if cell in clear and view.stage=='mature' and sim.registry.resources[view.feature_id].blocks_sight:
+            clear.discard(cell)
+    return clear
+
+
+def facade_ports(sim,buildings,terrain,resources,current):
+    """Only expose rays from admitted ground-floor fronts onto visible, open ground."""
+    from worldseed.systems.illumination import lamps_lit
+    if not buildings or not lamps_lit(sim.clock.minute):
+        return buildings
+    from .portal_art import threshold_style, OUTWARD
+    edges = []
+    nearby = set()
+    for row in buildings:
+        doors = {d.cell for d in row.doors}
+        edge = []
+        for cell in sorted(row.visible_cells):
+            x,y,z = cell
+            if cell in doors:
+                axis = ('south','west','north','east').index(threshold_style(row.shell,(x,y)))
+            elif row.windows_lit and (x,y+1) not in row.shell.footprint:
+                axis = 0
+            else:
+                continue
+            dx,dy = OUTWARD[axis]
+            origin = x+dx,y+dy,z
+            if origin in current:
+                edge.append((cell,origin,axis))
+                nearby.update((x+i*dy+j*dx,y-i*dx+j*dy,z)
+                              for i in (-1,0,1) for j in (1,2,3))
+        edges.append(edge)
+    if not nearby:
+        return buildings
+    clear = light_ground(sim,nearby,terrain,resources,current)
+    # Low 25 bits are the same world-space visibility stencil as fires.
+    # Two high bits encode which side of the building the opening faces.
+    return [replace(row,outlets=tuple((cell,fire_spill(origin,clear) | (1<<12) | (axis<<25))
+            for cell,origin,axis in edge if origin in clear)) for row,edge in zip(buildings,edges)]
+
+
 def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=None):
     """Only live, exposed sources contribute. Keep the hot center separate."""
     fires=list(fires)
@@ -108,12 +154,21 @@ def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=Non
             if lamps_lit(sim.clock.minute):
                 fires.append(LiveFire(obj.foot.cell,86,structure=True,lantern=True))
                 lit.add(obj.foot.cell)
+        if obj.kind=='settlement_piece' and obj.content_id=='core:camp_bonfire':
+            fires.append(LiveFire(obj.foot.cell,88,structure=True))
+            lit.add(obj.foot.cell)
         if obj.kind!='structure':continue
         definition=sim.registry.structures.get(obj.content_id)
-        if (definition and 'fire' in definition.tags and definition.warmth>0
-                and not getattr(obj, 'damped', False)):
-            fires.append(LiveFire(obj.foot.cell,min(100,definition.warmth*6),structure=True))
-            lit.add(obj.foot.cell)
+        if definition and 'fire' in definition.tags and not getattr(obj,'wet',False):
+            from worldseed.systems.hearth import brightness,CAPACITY
+            left = getattr(obj,'fuel',None)
+            if left is None and getattr(obj,'damped',False):
+                continue
+            power = brightness(CAPACITY if left is None else left)
+            if power:
+                peak = min(96,max(72,definition.warmth*6))
+                fires.append(LiveFire(obj.foot.cell,max(1,peak*power//1000),structure=True,fuel=left))
+                lit.add(obj.foot.cell)
     if not fires:return ()
     if viewer is not None and len(fires)>MAX_LIGHTS:
         # Allocate the bounded pools by proximity. Keep render order stable
@@ -124,12 +179,7 @@ def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=Non
     sources=sorted(fires[:MAX_LIGHTS],key=lambda f:(not f.dawn_burn, f.cell))+fires[MAX_LIGHTS:]
     nearby={(x+i,y+j,z) for fire in sources[:MAX_LIGHTS] for x,y,z in (fire.cell,)
             for i in range(-2,3) for j in range(-2,3)}
-    clear = {cell for cell,tid in terrain if cell in nearby and cell in current
-             and not sim.registry.terrains[tid].blocks_sight
-             and not sim.building.blocks_sight(WorldPos(*cell))}
-    for cell,view in resources:
-        if cell in clear and view.stage=='mature' and sim.registry.resources[view.feature_id].blocks_sight:
-            clear.discard(cell)
+    clear = light_ground(sim,nearby,terrain,resources,current)
     return tuple(replace(f,spill=fire_spill(f.cell,clear)) if i<MAX_LIGHTS else f
                  for i,f in enumerate(sources))
 
@@ -158,6 +208,7 @@ class LiveGpuSnapshot:
     viewer_look: CharacterLook | None = None
     floor_camera: object | None = None
     construction: tuple = ()
+    meters: tuple = ()
 
     def gpu_frame(self, *, materials, registry, resource_style,
                   show_explored_memory=True, viewport_offset=(0,0)):
@@ -396,6 +447,14 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
         # Never fall back to world-size dictionaries or repair stale indexes.
         if viewer.cell in current:
             viewer_look = water_look(sim, sim.player_pos, viewer_look)
+            if (getattr(sim.state,'player_torch_until',0)>minute and not viewer_look.cargo
+                    and viewer_look.pose.action not in ('downed','sleep','swim','dead')):
+                from worldseed.systems.hearth import free_hand, brightness, TORCH
+                if free_hand(sim.state,sim.registry):
+                    viewer_look = replace(viewer_look,watch_torch=True)
+                    left = sim.state.player_torch_until-minute
+                    fires.append(LiveFire(viewer.cell, max(1,86*brightness(left,TORCH)//1000),
+                                          structure=True,torch_id='actor:gpu-viewer',fuel=left))
         from worldseed.systems.remains import bodies
         for npc, grave in bodies(sim,left,top,right-1,bottom-1,z):
             if (grave.x,grave.y,z) not in current:
@@ -431,12 +490,20 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
         for fire in sim.state.fires.near_rect(left, top, right-1, bottom-1, z):
             cell = (fire.x, fire.y, fire.z)
             if cell in current and fire.fuel > 0 and fire.intensity > 0:
-                fires.append(LiveFire(cell, int(fire.intensity)))
+                from worldseed.systems.hearth import brightness
+                power = brightness(min(fire.fuel,80),80)
+                fires.append(LiveFire(cell,max(1,fire.intensity*power//1000),fuel=min(80,fire.fuel)))
                 if len(fires) > 32:
                     raise ValueError('live GPU fire budget exceeded')
         # A fading flash uses the fire shader without igniting terrain or
         # granting a usable heat source. Recheck sight after the turn boundary.
         for event in getattr(sim,'visual_effects',()):
+            if event.get('kind')=='embers' and len(fires)<32:
+                from worldseed.systems.hearth import brightness, EMBERS
+                cell, age = event['target'], minute-event['minute']
+                if (0<=age<EMBERS and cell in current and not any(f.cell==cell for f in fires)):
+                    fires.append(LiveFire(cell,max(1,brightness(-age)//12),fuel=-age))
+                continue
             if event.get('kind') != 'dawn_burn' or len(fires) >= 32:
                 continue
             age = minute - event['minute']
@@ -482,10 +549,16 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
             prepared_buildings.append(PreparedBuildingShell.observed(
                 part,observed,variant_id,[d for d in doors if d.cell in observed],
                 windows_lit=lit))
+    prepared_buildings = facade_ports(sim,prepared_buildings,terrain,resources,current)
     objects = () if interior else (*capture_objects(sim, current, camera),
                *capture_roofs(sim, camera, roof_sight))
     if len(objects) > MAX_PREPARED_OBJECTS:
         raise ValueError('live GPU object budget exceeded')
+    from worldseed.systems.hearth import CAPACITY, TORCH
+    wild = {f.cell for f in fires if not f.structure and not f.dawn_burn}
+    meters = [(obj.foot.cell,obj.fuel,CAPACITY,obj.wet) for obj in objects
+              if obj.fuel is not None and obj.foot.cell not in wild]
+    meters.extend((f.cell,f.fuel,TORCH,False) for f in fires if f.torch_id=='actor:gpu-viewer')
     return LiveGpuSnapshot(camera, viewer, tuple(terrain), tuple(resources),
         tuple(sorted(actors, key=lambda actor: actor.uid)), frozenset(current),
         frozenset(remembered), exterior_lights(sim,fires,objects,terrain,resources,current,viewer),
@@ -493,5 +566,5 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
         ambient_light, scene, tuple(objects), tuple(remembered_resources),
         tuple(PreparedBuildingShell.observed(row.shell,cells,row.variant_id,doors)
             for key,(row,cells,doors) in sorted(remembered_buildings.items())),
-        tuple(remembered_objects), viewer_look=viewer_look, floor_camera=floor_camera,
+        tuple(remembered_objects), viewer_look=viewer_look, floor_camera=floor_camera, meters=tuple(meters),
         construction=capture_sites(sim,current) if not interior and z==0 else ())

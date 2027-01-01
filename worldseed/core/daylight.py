@@ -19,6 +19,9 @@ def native():
         for fn, count in ((lib.ws_rays_v1, 3), (lib.ws_watch_v1, 2)):
             fn.argtypes = [ct.c_void_p, ct.c_size_t] * count
             fn.restype = ct.c_int32
+        if hasattr(lib, 'ws_fuel_v1'):
+            lib.ws_fuel_v1.argtypes = [ct.c_void_p, ct.c_size_t]*2
+            lib.ws_fuel_v1.restype = ct.c_int32
         return lib
     except (OSError, AttributeError):
         return None
@@ -59,3 +62,21 @@ def responses(rows, reference_decisions):
     if not lib or not rows or len(rows) > 16:
         return reference_decisions(rows)
     return _batch(lib.ws_watch_v1, len(rows), array('i', (v for row in rows for v in row)))
+
+
+def fuel_reference(rows):
+    out = array('i')
+    for j in range(0,len(rows),3):
+        left,capacity,tail = rows[j:j+3]
+        out.append(1000 if left>=capacity else 240+760*left//capacity if left>0
+                   else 160*max(0,tail+left)//tail)
+    return out
+
+
+def fuel_levels(rows):
+    if not isinstance(rows,array) or rows.typecode!='i' or len(rows)%3 or len(rows)>12288:
+        raise ValueError('Expected bounded fuel triples')
+    if any(not 1<=v<=100000 for v in rows[1::3]) or any(not 1<=v<=1440 for v in rows[2::3]):
+        raise ValueError('Invalid fuel capacity or ember duration')
+    fn = getattr(native(),'ws_fuel_v1',None)
+    return _batch(fn,len(rows)//3,rows) if fn and rows else fuel_reference(rows)

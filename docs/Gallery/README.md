@@ -26,6 +26,7 @@ Open an update to browse its clips and stills. Each preview uses the original fi
 | [Gear upgrade](gear-upgrade.md) | 0 | 0 | 13 |
 | [Windows GPU playtest](gpu-playtest-recovery.md) | 0 | 0 | 2 |
 | [Guild](guild.md) | 0 | 0 | 9 |
+| [Hearthlight and night hunters](hearthlight.md) | 1 | 5 | 4 |
 | [Human animations](human-animations.md) | 0 | 16 | 0 |
 | [Interiors and visibility](indoor-darkzone.md) | 0 | 0 | 2 |
 | [Interior shadows](indoor-shadow-pass2.md) | 0 | 0 | 2 |

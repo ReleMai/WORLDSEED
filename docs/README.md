@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[Hearthlight and night hunters](handoffs/HEARTHLIGHT.md) · [Watch the gameplay](evidence/hearthlight/nightfall.mp4) · [Browse the clips](Gallery/hearthlight.md)
+
 [Home after dark](handoffs/NIGHT_WATCH_LIGHTS.md) · [Watch the resident come home](evidence/night-watch/watch.mp4) · [Street lighting and roof shadows](Gallery/night-watch.md)
 
 [Browse the gallery](Gallery/README.md) · [Conversations and lantern light](handoffs/LANTERN_LIGHT.md) · [Watch the street change from dawn to night](evidence/afterglow/market-street.mp4)

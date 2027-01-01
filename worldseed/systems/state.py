@@ -32,6 +32,7 @@ class StructureInstance:
     z: int
     owner: str = "player"
     condition: int = 100
+    fuel_until: int | None = None
 
 @dataclass(slots=True)
 class GroundPile:
@@ -1294,6 +1295,7 @@ class LegacyCharacter:
 @dataclass(slots=True)
 class LivingWorldState:
     clock_minute: int = 480
+    player_torch_until: int = field(default=0, kw_only=True)
     player_fx: float = 0.5
     player_fy: float = 0.5
     # WorldPos remains the exterior portal anchor; these records own local space.
@@ -1534,6 +1536,7 @@ class LivingWorldState:
         discovery = self.discovered_tiles if isinstance(self.discovered_tiles, DiscoveryTiles) else DiscoveryTiles(self.discovered_tiles)
         return {
             "clock_minute": self.clock_minute,
+            "player_torch_until": self.player_torch_until,
             "meal_grades": deepcopy(self.meal_grades),
             "carried_carcass": asdict(self.carried_carcass) if self.carried_carcass else None,
             "player_processing_xp": dict(self.player_processing_xp),
@@ -1680,7 +1683,7 @@ class LivingWorldState:
         s.tavern_guests = deepcopy(raw.get("tavern_guests", {}))
         s.interiors = {k: InteriorPlan.from_dict(v) for k, v in raw.get("interiors", {}).items()}
         s.interior_actors = {k: InteriorActor.from_dict(v) for k, v in raw.get("interior_actors", {}).items()}
-        scalar = ["player_swimming_xp","player_fishing_xp","fishing_attempts","fishing_pressure","player_fishing_log","clock_minute","player_fx","player_fy","player_name","player_origin","player_sex","player_sprite_index","player_attributes","player_skills","player_talents","player_knowledge","player_crafting_discovery_enabled","player_discovered_items","player_discovered_recipes","player_unseen_recipes","player_crafting_experiments","player_literacy","player_languages","player_equipment","player_equipped_artifacts","player_readied_weapon","player_held_tool","player_aim_target","player_aim_zone","player_aim_quality","player_facing_dx","player_facing_dy","player_guarding","player_defense_mode","player_defense_quality","player_disengage_turn","player_hunting_stance","player_hunting_xp","player_body_parts","player_wounds","player_combat_log","player_infections","player_immunities","player_nutrition","player_diet_history","player_food_effects","player_bounties","player_crime_heat","player_stealth_mode","player_casing_property_id","player_trespass_property_id","player_toll_passes","discovered_tiles","discovered_settlements","visited_settlements","discovered_npcs","discovered_factions","discovered_sites","discovered_species","discovered_events","discovered_routes","learned_regions","population_reports","player_rumors","resource_depletion","realized_regions","next_uid","last_daily_minute","last_hourly_minute","last_monthly_minute","last_offline_wall_time","offline_policy","last_offline_minutes","last_offline_summary","ui_color","ui_unicode","ui_density","history_archive"]
+        scalar = ["player_torch_until","player_swimming_xp","player_fishing_xp","fishing_attempts","fishing_pressure","player_fishing_log","clock_minute","player_fx","player_fy","player_name","player_origin","player_sex","player_sprite_index","player_attributes","player_skills","player_talents","player_knowledge","player_crafting_discovery_enabled","player_discovered_items","player_discovered_recipes","player_unseen_recipes","player_crafting_experiments","player_literacy","player_languages","player_equipment","player_equipped_artifacts","player_readied_weapon","player_held_tool","player_aim_target","player_aim_zone","player_aim_quality","player_facing_dx","player_facing_dy","player_guarding","player_defense_mode","player_defense_quality","player_disengage_turn","player_hunting_stance","player_hunting_xp","player_body_parts","player_wounds","player_combat_log","player_infections","player_immunities","player_nutrition","player_diet_history","player_food_effects","player_bounties","player_crime_heat","player_stealth_mode","player_casing_property_id","player_trespass_property_id","player_toll_passes","discovered_tiles","discovered_settlements","visited_settlements","discovered_npcs","discovered_factions","discovered_sites","discovered_species","discovered_events","discovered_routes","learned_regions","population_reports","player_rumors","resource_depletion","realized_regions","next_uid","last_daily_minute","last_hourly_minute","last_monthly_minute","last_offline_wall_time","offline_policy","last_offline_minutes","last_offline_summary","ui_color","ui_unicode","ui_density","history_archive"]
         from .stolen_goods import valid as valid_goods
         if not valid_goods(raw.get("player_stolen_goods", {})):
             raise ValueError("Invalid stolen goods")
@@ -1780,6 +1783,11 @@ class LivingWorldState:
                 # caller's raw save. Explicit v1/v2 pins survive later saves.
                 values = {uid: {"portrait_version": 1, **row} for uid, row in values.items()}
             setattr(s, key, {k:typ(**v) for k,v in values.items()})
+        # Legacy fire stations get one full load at the saved minute, once.
+        from .hearth import CAPACITY, STATIONS
+        for station in s.structures.values():
+            if station.structure_id in STATIONS and station.fuel_until is None:
+                station.fuel_until = s.clock_minute + CAPACITY
         if s.carts:
             from .draft_teams import migrate as migrate_teams
             migrate_teams(s)

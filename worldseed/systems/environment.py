@@ -270,8 +270,12 @@ class EnvironmentSystem:
                 f.intensity=max(0,f.intensity-rain*3)
                 f.fuel=max(0,f.fuel-rain)
             f.fuel-=max(1,f.intensity//10);f.intensity=max(0,f.intensity-2)
-            # Doused embers cannot inflict one last point of damage.
+            # Embers have no collision, propagation or damage authority.
             if f.fuel<=0 or f.intensity<=0:
+                effect = getattr(self,'ember_effect',None)
+                if effect and f.fuel<=0 and f.intensity>0 and not rain:
+                    pos=WorldPos(f.x,f.y,f.z)
+                    effect('embers',pos,pos,minute=minute)
                 removals.append(key)
                 continue
             struct=self.state.structures.get(key)

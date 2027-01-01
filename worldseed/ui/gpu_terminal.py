@@ -287,9 +287,13 @@ class GpuTerminal(PygameTerminal):
         if self._snapshot is not None:
             fx=self._snapshot.atmosphere(elapsed)
             rect=self._gpu_viewport
+            tracks = getattr(getattr(getattr(self,'_local_motion',None),'gait',None),'rows',{})
+            running = {uid for uid,step in tracks.items()
+                       if step.action=='sprint' and 0 <= elapsed-step.at < .17}
             fx=replace(fx,camera_pixel_x=fx.camera_pixel_x-rect.x,
                 camera_pixel_y=fx.camera_pixel_y-rect.y,
-                lights=tuple(replace(light,x=light.x+rect.x,y=light.y+rect.y) for light in fx.lights))
+                lights=tuple(replace(light,x=light.x+rect.x,y=light.y+rect.y,
+                                     sprinting=light.torch_id in running) for light in fx.lights))
             from worldseed.presentation.interior_memory_fade import fade_commands
             profiler=getattr(self._last_world[3],'profiler',None) if self._last_world is not None else None
             cover=dict(self._snapshot.weather).get('snow_depth',0)/60 if fx.outdoors else 0.
@@ -334,7 +338,8 @@ class GpuTerminal(PygameTerminal):
             if motion and (working or instant or (not self._reduced_motion and (animate or motion.settle))):
                 pose = self._gesture_pose(self._snapshot.viewer_look.pose) if working else arrival.pose if arrival else None
                 commands = motion.animate(commands,elapsed,pose,reduced=self._reduced_motion,
-                                          instant=instant,wall=wall)
+                                          instant=instant,wall=wall,
+                                          station=getattr(self._gesture,'station','') if working else '')
             if arrival:
                 commands=arrival.transform(commands)
             if self._snapshot.interior:
@@ -404,9 +409,11 @@ class GpuTerminal(PygameTerminal):
                     frame_time_seconds=elapsed,clear=clear)
             with measure_if_enabled(profiler,'gpu.atmosphere'):
                 extra = {}
+                eyes = getattr(getattr(self,'_materials',None),'eye_pins',{})
                 if (isinstance(self._post, GLAtmospherePass) and fx.outdoors and
-                        (fx.lights or any(r.windows_lit for r in self._snapshot.buildings))):
-                    extra['local_scene'] = (commands,self._world_renderer.bank,self._materials.flame_pins)
+                        (fx.lights or any(r.windows_lit or r.outlets for r in self._snapshot.buildings)
+                         or (eyes and any(getattr(a.look,'species',None) for a in self._snapshot.actors)))):
+                    extra['local_scene'] = (commands,self._world_renderer.bank,self._materials.flame_pins,eyes)
                 self._post.present(fx,cover_enabled=cover_enabled,weather_window=window,**extra)
             self._gpu_world_frames+=1
         else:self._gl.screen.clear(0.,0.,0.,1.)
@@ -659,6 +666,9 @@ class GpuTerminal(PygameTerminal):
         vit = entities.try_get(player_id, Vitals) or Vitals()
         forester_hud.draw(self, sim, vit, message, place, dict(snapshot.weather))
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
+        if snapshot.meters or snapshot.fires:
+            from .fire_controls import gauge
+            gauge(self,snapshot,viewport)
         self._speech_ink=[]
         self._speech_until=0
         if not same_world or not getattr(sim,"heard_speech",None):

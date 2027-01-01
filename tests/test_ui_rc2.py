@@ -31,6 +31,30 @@ def setUpModule():
         import pygame
 
 
+class FireGaugeTests(unittest.TestCase):
+    def test_visible_fuel_gauge_is_observational_and_stays_in_view(self):
+        from types import SimpleNamespace
+        try:
+            import pygame as pg
+        except ImportError:
+            self.skipTest('requires pygame')
+        from worldseed.presentation.worldspace import WorldCamera,WorldFoot
+        from worldseed.ui.fire_controls import gauge
+        pg.font.init()
+        viewer = WorldFoot(.5,.5,0)
+        for w,h in ((320,180),(1920,1080)):
+            target = pg.Surface((w,h),pg.SRCALPHA)
+            term = SimpleNamespace(pg=pg,screen=target,small_font=pg.font.Font(None,15))
+            view = target.get_rect().inflate(-12,-12)
+            meters = (((1,0,0),180,360,False),((0,1,0),-4,360,False))
+            snap = SimpleNamespace(camera=WorldCamera(viewer,view.width,view.height,24),
+                viewer=viewer,interior=False,meters=meters,fires=())
+            gauge(term,snap,view)
+            self.assertTrue(view.contains(target.get_bounding_rect()))
+            self.assertGreater(target.get_bounding_rect().width,60)
+            self.assertEqual(snap.meters,meters)
+
+
 class AtlasTravelNavigationTests(unittest.TestCase):
     def test_escape_returns_to_same_map_selection_without_walking(self):
         from types import SimpleNamespace

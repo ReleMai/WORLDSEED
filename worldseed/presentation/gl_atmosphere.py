@@ -49,6 +49,7 @@ class WorldLight:
     dawn_burn: bool = False
     lantern: bool = False
     torch_id: str = ""
+    sprinting: bool = False
 
     def __post_init__(self):
         if any(not _finite(v) for v in (self.x,self.y,self.radius,self.strength,*self.color)):
@@ -248,21 +249,28 @@ class GLAtmospherePass:
         if type(cover_enabled) is not bool:raise ValueError('cover enabled must be boolean')
         try:
             import moderngl
-            projected,glass,offsets = 0,False,[]
+            projected,glass,offsets,ports = 0,False,[],[]
             if local_scene is not None and fx.outdoors:
-                commands,bank,pins = local_scene
+                commands,bank,pins,*emission = local_scene
+                eyes = emission[0] if emission else {}
                 rows = [c for c in commands if (c.light_foot is not None or c.panes or
                         c.visual_id.startswith(('building:', 'building-door:'))) and not c.remembered]
-                if fx.lights or any(c.panes for c in rows):
+                if fx.lights or any(c.panes or c.outlets or c.texture_id in eyes for c in rows):
                     if self.local_maps is None:
                         from .local_light import LocalLightMaps
                         self.local_maps = LocalLightMaps(self.ctx, SHADER_DIR)
-                    projected,glass,offsets = self.local_maps.render(
-                        fx,rows,bank,pins,(self.width,self.height))
+                    projected,glass,offsets,ports = self.local_maps.render(
+                        fx,rows,bank,pins,(self.width,self.height),eyes)
             self.program['u_local_map'].value = 3
             self.program['u_glass'].value = 4
             self.program['u_has_glass'].value = glass
             self.program['u_projected'].value = projected
+            self.program['u_runners'].value = sum(1<<i for i,f in enumerate(fx.lights) if f.sprinting)
+            self.program['u_port_count'].value = len(ports)
+            if ports:
+                padded_ports = ports + [(0.,0.,1.,0.,0)]*(16-len(ports))
+                self.program['u_ports'].write(pack('<64f',*(v for row in padded_ports for v in row[:4])))
+                self.program['u_port_mask'].write(pack('<16i',*(row[4] for row in padded_ports)))
             self.program['u_flame'].write(pack('<32f',*offsets,*([0.]*(32-len(offsets)))))
             self.ctx.screen.use()
             # Only the opening shot reframes the world. The HUD and captions

@@ -219,6 +219,8 @@ class ProcessingSystem:
             name=self.registry.structures[spec.station].name.lower()
             return False,f"You need an idle {name} within two tiles.",0
         if self.building and self.building.damped_station(station):return False,"The fire has gone out.",0
+        if station.fuel_until is not None and station.fuel_until < minute+spec.minutes:
+            return False,f"Add wood first. This batch needs {spec.minutes} minutes of fire.",0
         if not inv.has(spec.inputs):return False,"You lack the materials for that process.",0
         inv.consume(spec.inputs)
         from .meal_quality import move

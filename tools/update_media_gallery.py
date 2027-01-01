@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 DOCS = Path(__file__).resolve().parents[1] / 'docs'
 TITLES = {
+    'hearthlight': 'Hearthlight and night hunters',
     'night-watch': 'Home after dark',
     'afterglow': 'Street conversations and lantern light',
     'daylight': 'Gathering and the town watch',
@@ -27,6 +28,13 @@ TITLES = {
 }
 # The first capture run read the preceding frame after the display swap.
 CAPTIONS = {
+    'hearthlight/nightfall.mp4': 'The returning resident, torch run, campfire, loom and night hunters',
+    'hearthlight/windows.gif': 'Window light, moving shadows and a door closing',
+    'hearthlight/sprint.gif': 'Sprinting through the village with a hand torch',
+    'hearthlight/monsters.gif': 'Ash Hound, Briar Wight, Rime Tusk and Lantern Widow',
+    'hearthlight/fire.gif': 'Fuel, fading embers and relighting with wood',
+    'hearthlight/weave.gif': 'Weaving cloth at a working loom',
+    'hearthlight/hunters.png': 'Frost-blue and green eyes in the clearing',
     'night-watch/watch.mp4': 'A resident comes home and the watch passes',
     'night-watch/arrival.gif': 'A light in the windows',
     'night-watch/torch.gif': 'The passing torch and the campfire',

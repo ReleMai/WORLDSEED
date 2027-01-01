@@ -235,7 +235,9 @@ class BuildingSystem:
             self.state.roofs[key]=RoofState(structure_id,pos.x,pos.y,pos.z,owner,100);return True,f"You build {sdef.name}."
         if key in self.state.structures:return False,"That tile is already occupied by a structure."
         if not inv.consume(sdef.cost):return False,"You lack the construction materials."
-        self.state.structures[key]=StructureInstance(structure_id,pos.x,pos.y,pos.z,owner,100)
+        from .hearth import STATIONS, CAPACITY
+        expiry = self.state.clock_minute + CAPACITY if structure_id in STATIONS else None
+        self.state.structures[key]=StructureInstance(structure_id,pos.x,pos.y,pos.z,owner,100,expiry)
         if "container" in sdef.tags:
             from .field_perks import ranks
             rank=ranks(self.state,"construction")
@@ -310,7 +312,12 @@ class BuildingSystem:
         return structures.values()
 
     def damped_station(self, structure, minute=None):
-        """A built fire station can be used again once the downpour passes."""
+        now = self.state.clock_minute if minute is None else minute
+        return ((getattr(structure,"fuel_until",None) is not None and structure.fuel_until <= now)
+                or self.wet_station(structure,now))
+
+    def wet_station(self, structure, minute=None):
+        """Cover protects a fire from a downpour. Fuel still ages by the clock."""
         if self.weather is None or structure.z != 0:
             return False
         definition = self.registry.structures.get(structure.structure_id)

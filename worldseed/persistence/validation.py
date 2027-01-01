@@ -501,6 +501,14 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
     if not raw:
         return []
     issues: list[str] = []
+    from worldseed.systems.hearth import STATIONS
+    expiry = raw.get("player_torch_until",0)
+    if type(expiry) is not int or expiry < 0:
+        issues.append("invalid torch expiry")
+    for key,station in raw.get("structures",{}).items():
+        end = station.get("fuel_until") if isinstance(station,dict) else None
+        if end is not None and (type(end) is not int or end < 0 or station.get("structure_id") not in STATIONS):
+            issues.append(f"invalid station fuel at {key}")
     from worldseed.systems.stolen_goods import valid as valid_goods
     from worldseed.systems.npc_equipment import EQUIPMENT_SLOTS
     if not valid_goods(raw.get("player_stolen_goods", {})):
