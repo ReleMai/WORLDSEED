@@ -18,9 +18,43 @@ permissions:
   contents: read
 
 jobs:
-  validate-and-package:
+  regressions:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 45
+    env:
+      SDL_VIDEODRIVER: dummy
+      SDL_AUDIODRIVER: dummy
+
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install WORLDSEED
+        shell: pwsh
+        timeout-minutes: 3
+        run: python -m pip install -e . "Pillow>=10,<12"
+
+      - name: Run regression shard
+        shell: pwsh
+        run: >-
+          python -u tools/run_ci_check.py --name full-regressions --timeout 2400 --
+          python -u tools/run_regressions.py --shards 4 --shard ${{ matrix.shard }}
+          --output "$env:RUNNER_TEMP/regression-logs"
+
+  validate-and-package:
+    needs: regressions
+    runs-on: windows-latest
+    timeout-minutes: 45
     env:
       SDL_VIDEODRIVER: dummy
       SDL_AUDIODRIVER: dummy
@@ -43,10 +77,6 @@ jobs:
       - name: Compile Python
         shell: pwsh
         run: python -m compileall -q worldseed tools tests
-
-      - name: Run complete regression suite once
-        shell: pwsh
-        run: python -u tools/run_ci_check.py --name full-regressions --timeout 3300 -- python -u tools/run_regressions.py --output "$env:RUNNER_TEMP/regression-logs"
 
       - name: Run content audit
         shell: pwsh

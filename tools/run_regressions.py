@@ -13,7 +13,23 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# These integration suites build many real regions or worlds. A hosted Windows
+# worker can spend ten minutes progressing normally in just one of these files.
+LONG_SUITES = ("test_v090", "test_ui_rc2", "test_rc5_gameplay", "test_systems")
+
+
+def modules_for(root, shard, shards):
+    if not 0 <= shard < shards:
+        raise ValueError("shard index must be in range")
+    def order(path):
+        priority = LONG_SUITES.index(path.stem) if path.stem in LONG_SUITES else len(LONG_SUITES)
+        return priority, -path.stat().st_size, str(path)
+    files = sorted((root/"tests").rglob("test*.py"), key=order)
+    return [".".join(p.relative_to(root).with_suffix("").parts) for p in files[shard::shards]]
+
+
 def run(module, output):
+    deadline = 1500 if module.split(".")[-1] in LONG_SUITES else 600
     log = output / (module + ".log")
     with TemporaryDirectory() as profile, log.open("wb") as stream:
         env = dict(os.environ, LOCALAPPDATA=profile, PYTHONUTF8="1")
@@ -21,7 +37,7 @@ def run(module, output):
         env.setdefault("SDL_AUDIODRIVER", "dummy")
         result = subprocess.run(
             [sys.executable, "-u", "tools/run_ci_check.py", "--name", module,
-             "--timeout", "600", "--", sys.executable, "-u", "-m", "unittest", "-v", module],
+             "--timeout", str(deadline), "--", sys.executable, "-u", "-m", "unittest", "-v", module],
             cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, env=env)
     text = log.read_text(encoding="utf-8", errors="replace")
     match = re.search(r"^Ran (\d+) tests? in ", text, re.M)
@@ -37,11 +53,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=min(os.cpu_count() or 1,4))
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--shard", type=int, default=0)
+    parser.add_argument("--shards", type=int, default=1)
     args = parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
-    # Large integration fixtures tend to dominate the tail. Start them first.
-    files = sorted((ROOT/"tests").rglob("test*.py"), key=lambda p:(-p.stat().st_size,str(p)))
-    modules = [".".join(p.relative_to(ROOT).with_suffix("").parts) for p in files]
+    modules = modules_for(ROOT,args.shard,args.shards)
     if not modules:
         parser.error("No test modules found")
     print(f"Running {len(modules)} modules with {args.workers} workers", flush=True)
