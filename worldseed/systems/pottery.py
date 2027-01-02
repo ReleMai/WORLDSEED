@@ -1,0 +1,170 @@
+"""Throwing is a replayable sequence of tool contacts, independent of display rate."""
+from dataclasses import dataclass
+
+from worldseed.core.rng import hash_u64
+from worldseed.entities.components import Inventory
+from . import skills
+
+WHEEL = "core:pottery_wheel_piece"
+KILN = "core:kiln_piece"
+CLAY = "core:clay_lump"
+BANDS = 25
+MAX_CONTACTS = 1500
+
+
+@dataclass(frozen=True)
+class Pattern:
+    clay: int
+    height: int
+    radii: tuple[int, ...]  # Nine samples from lip to foot.
+    speed: int
+    angle: int
+
+    def profile(self):
+        return [round((a*(3-r)+b*r)/3) for a,b in zip(self.radii,self.radii[1:])
+                for r in range(3)] + [self.radii[-1]]
+
+
+PATTERNS = {
+    "core:wheel_salt_dish": Pattern(1,94,(131,124,120,115,108,98,85,78,77),42,25),
+    "core:wheel_reed_cup": Pattern(1,191,(95,89,87,84,82,80,75,69,69),55,35),
+    "core:wheel_river_bowl": Pattern(1,148,(148,144,140,132,120,106,83,62,61),46,30),
+    "core:wheel_berry_crock": Pattern(2,209,(100,81,107,128,137,134,120,100,78),51,40),
+    "core:wheel_lamp_cup": Pattern(1,131,(135,130,123,102,76,46,45,60,69),48,45),
+    "core:wheel_pilgrim_flask": Pattern(1,244,(47,36,41,98,118,120,107,76,49),61,50),
+    "core:wheel_petal_vase": Pattern(1,267,(69,43,35,37,48,76,84,66,45),66,45),
+    "core:wheel_grain_urn": Pattern(3,269,(88,81,111,130,139,133,115,91,75),39,35),
+    "core:wheel_ink_bottle": Pattern(1,175,(50,38,33,38,103,104,105,104,100),58,55),
+    "core:wheel_spiral_chalice": Pattern(1,258,(108,99,90,77,52,25,22,32,78),62,48),
+}
+TIERS = (
+    (0, "Shabby", (217,166,138)),
+    (3, "Common", (239,227,194)),
+    (9, "Great", (114,223,168)),
+    (20, "Amazing", (109,188,251)),
+    (36, "Pristine", (255,204,89)),
+)
+
+
+def valid(raw):
+    book, piece = raw.get("craft_expertise", {}), raw.get("unfired_vessel", {})
+    return (isinstance(book,dict) and len(book)<=8192 and
+            all(isinstance(k,str) and ":" in k and type(v) is int and 0<v<=TIERS[-1][0]
+                for k,v in book.items()) and isinstance(piece,dict) and
+            (not piece or (set(piece)=={"id","quality","profile"} and isinstance(piece["id"],str)
+             and isinstance(piece["profile"],list) and len(piece["profile"])==BANDS
+             and all(type(w) is int and 14<=w<=156 for w in piece["profile"])
+             and piece["id"] in PATTERNS and type(piece["quality"]) is int and 1<=piece["quality"]<=100)))
+
+
+def rank(state, iid):
+    count = getattr(state,"craft_expertise",{}).get(iid,0)
+    return sum(count>=need for need,_,_ in TIERS)-1
+
+
+def record(state, iid, count=1):
+    ledger = getattr(state,"craft_expertise",None)
+    if ledger is not None and (iid in ledger or len(ledger)<8192):
+        ledger[iid] = min(TIERS[-1][0], ledger.get(iid,0)+count)
+
+
+class Throw:
+    def __init__(self, sim, iid):
+        self.iid, self.pattern = iid, PATTERNS[iid]
+        self.target = self.pattern.profile()
+        self.widths = [78]*BANDS
+        self.expertise = rank(sim.state,iid)
+        self.pottery = skills.bonus(sim,"pottery")
+        self.dexterity = skills.score(sim,"dexterity")
+        self.crafting = skills.bonus(sim,"crafting")
+        self.control = min(40,2*self.pottery+self.dexterity+self.crafting)
+        self.seed = hash_u64(sim.seed,"wheel.grip",sim.clock.minute,iid)
+        self.contacts = []
+        self.digs = self.strain = self.jitter = 0
+        self.touched = set()
+
+    def touch(self, band, radius, speed, angle, wet):
+        if len(self.contacts)>=MAX_CONTACTS or speed==0:
+            return
+        self.contacts.append((band,radius,speed,angle,wet))
+        error = (abs(speed-self.pattern.speed)+abs(angle-self.pattern.angle)+abs(wet-55))//3
+        risk = max(0,4+error-self.control//2)
+        roll = hash_u64(self.seed.to_bytes(8,"little"),"wheel.cut",len(self.contacts))
+        self.jitter = round(((roll%201)-100)*max(0,36-self.control+error)/460)
+        dig = (roll//201)%1000 < risk*2
+        self.digs += int(dig)
+        self.strain += error
+        for k in range(max(0,band-2),min(BANDS,band+3)):
+            pressure = 70-abs(k-band)*26
+            cut = radius + self.jitter + (k-band)*(angle-self.pattern.angle)//6 - 22*dig
+            self.widths[k] = min(156,max(14,round(self.widths[k]+(cut-self.widths[k])*pressure/100)))
+        self.touched.add(band)
+
+    @property
+    def fit(self):
+        return max(0,100-round(sum(abs(a-b) for a,b in zip(self.target,self.widths))*2/BANDS))
+
+    @property
+    def quality(self):
+        finish = (self.fit*3+len(self.touched)*4)//4
+        finish += self.expertise*4 - max(0,32-self.control)//2
+        return min(100,max(1,finish-self.strain//max(1,len(self.contacts))-min(20,self.digs*3)))
+
+
+def crack_risk(quality, firing):
+    return max(1, 72-quality*7//10-firing)
+
+
+def operate(sim, command):
+    """Validate at commit. Keep one unfired piece on a carrying bat between stations."""
+    state, studio = sim.state, sim.interiors
+    plan = studio.current_plan()
+    station = KILN if command.action=="fire" else WHEEL
+    if not (plan and any(f.uid==command.furniture_uid and f.piece_id==station for f in plan.furniture)
+            and studio.furniture_in_reach(command.furniture_uid)):
+        return "Stand beside the kiln." if station==KILN else "Stand beside the potter’s wheel.", 0
+    inv = sim.entities.get(sim.player_id,Inventory)
+    if station==WHEEL:
+        iid = command.vessel
+        if state.unfired_vessel:
+            return "Fire your previous piece first.", 0
+        if (not isinstance(iid,str) or iid not in PATTERNS
+                or not isinstance(command.contacts,tuple) or not 1<=len(command.contacts)<=MAX_CONTACTS):
+            return "Choose a wheel pattern.", 0
+        work = Throw(sim,iid)
+        for contact in command.contacts:
+            if (not isinstance(contact,tuple) or len(contact)!=5 or any(type(v) is not int or not 0<=v<=limit
+                    for v,limit in zip(contact,(BANDS-1,156,100,90,100)))):
+                return "Invalid cutter position.", 0
+            work.touch(*contact)
+        if len(work.touched)<BANDS//2:
+            return "Shape at least half the vessel before lifting it.", 0
+        if not inv.remove(CLAY,work.pattern.clay):
+            return "You need more clay.", 0
+        state.unfired_vessel = dict(id=iid,quality=work.quality,profile=work.widths[:])
+        record(state,iid)
+        skills.practice(sim,"pottery",8)
+        skills.practice(sim,"crafting",3)
+        name = sim.registry.items[iid].name
+        return f"Unfired {name} · quality {work.quality}/100. Take it to the kiln. +1 expertise.", 15
+    if not state.unfired_vessel:
+        return "Throw a vessel at a wheel first.", 0
+    iid, quality = state.unfired_vessel["id"], state.unfired_vessel["quality"]
+    risk = crack_risk(quality,skills.bonus(sim,"kiln_firing"))
+    cracked = hash_u64(sim.seed,"wheel.firing",sim.clock.minute,iid,quality)%100 < risk
+    name = sim.registry.items[iid].name
+    state.unfired_vessel = {}
+    if cracked:
+        inv.add("core:ceramic_shards",1)
+        message = f"{name} cracked in the kiln ({risk}% risk). You salvaged the shards."
+    else:
+        inv.add(iid,1)
+        sim.artifacts.create(iid,"player",sim.clock.minute,quality_hint=quality,
+                             components_override={"body":{"material":"core:clay","quality":quality,
+                             "condition":100},"crafting":{"quality_version":1,"recipe_id":iid,
+                             "material_quality":quality}})
+        message = f"Fired {name} · quality {quality}/100."
+    sim.crafting.sync_discoveries(inv)
+    skills.practice(sim,"kiln_firing",4 if cracked else 9)
+    skills.practice(sim,"pottery",3)
+    return message, 35

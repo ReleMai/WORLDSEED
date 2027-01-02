@@ -62,6 +62,37 @@ def profile_for(structure, *, variant_id: str = "") -> dict:
     return {**selected, **variant['interior'], 'rooms': list(variant['interior']['rooms'])}
 
 
+def ground_layout(profile: dict, structure) -> dict:
+    """Fit the service rooms around the main floor before any doors are placed.
+
+    Only new interiors consume this grammar. Existing saves retain their
+    numbered rooms, title-bearing furniture, discovered cells and door IDs.
+    """
+    from .trade_interiors import ground_profile
+    from .interior_furnishing import furnishing_catalog
+    profile = ground_profile(profile, structure.function)
+    n = hash_u64(b"ground-layout", "room-program", structure.uid)
+    if structure.function == "residence":
+        # Five household needs, each with four distinct circulation patterns.
+        programs = furnishing_catalog()["households"]
+        row = programs[n//4 % len(programs)]
+        geometry = ("front_hall", "side_hall", "central_hall", "courtyard_hall")[n%4]
+        return dict(profile, **row, geometry=geometry)
+    # Public floorplans have required circulation (for example a sanctuary
+    # facing the altar). Vary both the service side and the balance of space
+    # between work and reception while keeping that circulation intact.
+    result = dict(profile, rooms=list(profile["rooms"]))
+    if n % 2 and profile["geometry"] in {"front_hall","side_hall"}:
+        result["rooms"].reverse()
+    shift = (0, -3, 6, 3)[n % 4]
+    if profile["geometry"] == "central_hall":
+        result["centre"] = 50 + shift
+    else:
+        default = {"front_hall": 65, "side_hall": 33, "courtyard_hall": 60}
+        result["split"] = (profile.get("split") or default[profile["geometry"]]) + shift
+    return result
+
+
 def _wall_with_gap(walls: list[InteriorRect], *, vertical: bool, position: int, start: int, end: int, centre: int) -> None:
     thickness, gap = 180, 1500
     a, b = max(start, centre - gap // 2), min(end, centre + gap // 2)
@@ -84,7 +115,7 @@ def rooms_for_profile(space_id: str, profile: dict, width: int, height: int, sou
         # Public buildings need an actual common room, not four long strips.
         # The service spine reaches compact rear rooms without passing through
         # someone else's bedroom or a store of merchandise.
-        split = height * 3 // 5
+        split = height * (profile.get("split") or 60) // 100
         left, right = width // 2 - 1250, width // 2 + 1250
         hall = InteriorRect(inset, split, width - 2 * inset, height - split - inset)
         gallery = InteriorRect(left, inset, right - left, split - inset)
@@ -115,7 +146,7 @@ def rooms_for_profile(space_id: str, profile: dict, width: int, height: int, sou
             _wall_with_gap(walls, vertical=False, position=split, start=left, end=right, centre=(left + right) // 2)
         entry = width // 2, height - 700
     elif grammar == "side_hall":
-        split = max(3200, width // 3)
+        split = max(3200, width*profile["split"]//100 if profile.get("split") else width//3)
         hall = InteriorRect(inset, inset, split - inset, height - 2 * inset)
         for index in range(len(names)):
             top = inset + (height - 2 * inset) * index // len(names)
@@ -126,7 +157,8 @@ def rooms_for_profile(space_id: str, profile: dict, width: int, height: int, sou
             _wall_with_gap(walls, vertical=True, position=split, start=top, end=bottom, centre=(top + bottom) // 2)
         entry = (inset + split) // 2, height - 700
     else:
-        left, right = width // 2 - 1800, width // 2 + 1800
+        centre = width * profile.get("centre", 50) // 100
+        left, right = centre - 1800, centre + 1800
         hall = InteriorRect(left, inset, right - left, height - 2 * inset)
         side_counts = ((len(names) + 1) // 2, len(names) // 2)
         for index in range(len(names)):
@@ -139,7 +171,7 @@ def rooms_for_profile(space_id: str, profile: dict, width: int, height: int, sou
             if row:
                 walls.append(InteriorRect(x, top - thickness // 2, end_x - x, thickness))
             _wall_with_gap(walls, vertical=True, position=left if side == 0 else right, start=top, end=bottom, centre=(top + bottom) // 2)
-        entry = width // 2, height - 700
+        entry = centre, height - 700
     rooms = [InteriorRoom(space_id + ":hall", profile["hall"], hall)]
     rooms.extend(InteriorRoom(sources[i].uid if i < len(sources) else space_id + ":room:" + str(i), name, rect) for i, (name, rect) in enumerate(zip(names, rects)))
     if gallery is not None:

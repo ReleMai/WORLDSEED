@@ -123,7 +123,7 @@ class CraftingSystem:
             material['material_quality']=min(100,material['material_quality']+bonus)
             data.update(material)
             data["outputs"]=output_preview(recipe,self.registry,material,skill_level=skill_level,
-                                           work_bonus=work_bonus,preference=preference)
+                                           work_bonus=work_bonus,preference=preference,state=self.state)
         else:
             for base, qty in recipe.outputs.items():
                 iid = arrows.product(base, preference)
@@ -472,7 +472,8 @@ class CraftingSystem:
                 meal_quality.mark(self.state, creator, iid, n, feed)
             if creator == "player" and iid in self.registry.items and self.registry.items[iid].nutrition > 0:
                 from .meal_quality import mark, player_grade
-                mark(self.state, creator, iid, n, player_grade(skill_level, len(costs), work_bonus))
+                from .pottery import rank
+                mark(self.state, creator, iid, n, min(100,player_grade(skill_level, len(costs), work_bonus)+3*rank(self.state,iid)))
             if self.artifact_system and (r.material_quality or is_gear(self.registry.items[iid])):
                 components={'body':{'material':output['material'],'quality':output['quality'],'condition':100},
                             'crafting':{'quality_version':1,'recipe_id':r.id,'material_quality':preview['material_quality'],
@@ -483,6 +484,9 @@ class CraftingSystem:
                         iid,creator,minute,quality_hint=output['quality'],material_override=output['material'],
                         components_override=components,process_notes=notes,
                         origin="craft" if creator=="player" and is_gear(self.registry.items[iid]) else ""))
+            if creator == "player":
+                from .pottery import record
+                record(self.state,iid,batches)
             if received:
                 received(iid, n, made[first:])
         self.sync_discoveries(inv)
@@ -546,6 +550,10 @@ class CraftingSystem:
         retire_consumed_artifacts(self.state,self.registry,costs,minute=minute,owner=source,reason=f'Used in {d.name}')
         inv.add(d.output_item,1)
         quality=sum(q*w for q,w in quality_rows)//max(1,sum(w for _,w in quality_rows));primary=components[d.primary_component]['material']
+        if creator == "player":
+            from .pottery import rank, record
+            quality = min(100,quality+3*rank(self.state,d.output_item))
+            record(self.state,d.output_item)
         components["crafting"]={"quality_version":1,"material_quality":quality,"recipe_id":d.id}
         art=self.artifact_system.create(d.output_item,creator,minute,quality_hint=quality,material_override=primary,
                                         process_notes=['component-built'],components_override=components,

@@ -17,6 +17,7 @@ class Pose:
     implement: str = ''
     at_target: bool = False  # Work directly on a world fixture or tree, without a second stand.
     material: str = ''
+    seated: bool = False
 
 
 def heading(dx, dy):

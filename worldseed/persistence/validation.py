@@ -727,6 +727,9 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
         if type(load) is not int or not 0 <= load <= 24:
             issues.append(f"invalid market load: {uid}")
     from worldseed.systems.craft_projects import valid as valid_projects
+    from worldseed.systems.pottery import valid as valid_expertise
+    if not valid_expertise(raw):
+        issues.append("invalid craft expertise or unfired vessel")
     if not valid_projects(raw.get("player_unfinished_crafts", {})):
         issues.append("invalid unfinished crafting projects")
     from worldseed.systems.work_queue import valid_queue

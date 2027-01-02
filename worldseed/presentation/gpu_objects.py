@@ -235,6 +235,10 @@ def capture_objects(sim, current_cells, camera):
                         continue
                     ground = piece.category in {'floor', 'road'} or piece.layer == 'ground'
                     tags = tuple(sorted(set(piece.tags) | set(piece.room_tags)))
+                    if slot == "ground_piece_id" and getattr(physical,"crossing_kind","") == "bridge":
+                        if physical.crossing_blocked or physical.crossing_condition <= 10:
+                            continue
+                        tags += ("bridge_deck",)
                     width, height, layer = object_geometry(
                         'settlement_piece', ground=ground, content_id=piece_id, tags=tags)
                     add(_settlement_piece(slot, token, cell, piece_id, width, height, layer,

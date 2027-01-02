@@ -198,15 +198,20 @@ class Turn:
     old: object
     direction: int
     start: int
+    leaves: int = 1
 
 
 def turn_frame(term,cover,motion,now):
     """Curve the moving recto into its verso, keeping the opposite leaf stationary."""
     if not motion or motion.old.get_size()!=cover.size or getattr(term,'_reduced_motion',False):
         return False
-    phase = min(1,max(0,(now-motion.start)/270))
-    if phase>=1:
+    leaves = motion.leaves
+    elapsed = max(0,now-motion.start)
+    period = 270 if leaves==1 else 198
+    if elapsed >= period*leaves:
         return False
+    page,within = divmod(elapsed,period)
+    phase = within / period
     pg,s=term.pg,term.screen
     half=cover.w//2
     sign=motion.direction
@@ -214,7 +219,22 @@ def turn_frame(term,cover,motion,now):
     left=0 if sign>0 else half
     old=motion.old
     fresh=s.subsurface(cover).copy() if phase>=.5 else None
-    s.blit(old,(cover.x+left,cover.y),(left,0,half,cover.h))
+    # Keep intermediate sheets continuous as they turn. Only the last
+    # sheet reveals the new text, so the two headings never alternate.
+    if leaves > 1:
+        sheet = pg.Surface(cover.size)
+        sheet.fill((243,225,188))
+        for y in range(68,cover.h-40,21):
+            for x in (0,half):
+                pg.draw.line(sheet,(224,201,163),(x+28,y),(x+half-28,y))
+        if page:
+            old = sheet
+        if page+1 < leaves:
+            fresh = sheet
+            x = half-left
+            s.blit(sheet,(cover.x+x,cover.y+20),(x,20,half,cover.h-52))
+    s.blit(old,(cover.x+left,cover.y+(20 if page else 0)),
+           (left,20 if page else 0,half,cover.h-(52 if page else 0)))
     if phase>=.5:
         sign=-sign
     source=old if phase<.5 else fresh

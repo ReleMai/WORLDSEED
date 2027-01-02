@@ -32,6 +32,37 @@ def _bar(system, plan, town, keeper, minute):
     return None
 
 
+def _supper(sim,npc,keeper,town,plan,minute):
+    if npc.hunger<45:
+        return False
+    iid = "core:bread"
+    for counter in taverns.stores(sim,plan):
+        holder = "container:"+counter.uid
+        if not counter.items.get(iid) or stolen_goods.count(sim.state,iid,holder=holder):
+            continue
+        price = sim.economy._import_price(town,iid)
+        if not 0<price<=npc.wealth:
+            return False
+        npc.wealth -= price
+        taverns.pay(sim.state,keeper,town,price,minute)
+        record_work_trade(sim.state,npc,minute,"inn_supper",price,{iid:1})
+        counter.items[iid] -= 1
+        if not counter.items[iid]:
+            del counter.items[iid]
+        _serve(sim,npc,iid,minute,holder)
+        return True
+    return False
+
+
+def _serve(sim,npc,iid,minute,holder):
+    if npc.family_uid in sim.state.households:
+        from .household_meals import _serve as serve_meal
+        serve_meal(sim.households,npc,minute,{iid:1},"tavern",holder)
+    else:
+        npc_metabolism.eat(npc,sim.registry,{iid:1},minute)
+        meal_quality.move(sim.state,{iid:1},holder)
+
+
 def _drink(sim, npc, keeper, town, store, minute, price, buzz):
     npc.wealth -= price
     taverns.pay(sim.state, keeper, town, price, minute)
@@ -40,12 +71,7 @@ def _drink(sim, npc, keeper, town, store, minute, price, buzz):
     if not store.items[ALE]:
         del store.items[ALE]
     holder = "container:" + store.uid
-    if npc.family_uid in sim.state.households:
-        from .household_meals import _serve
-        _serve(sim.households, npc, minute, {ALE: 1}, "tavern", holder)
-    else:
-        npc_metabolism.eat(npc, sim.registry, {ALE: 1}, minute)
-        meal_quality.move(sim.state, {ALE: 1}, holder)
+    _serve(sim,npc,ALE,minute,holder)
     npc.rest = min(100, npc.rest + (10 if buzz >= 105 else 3))
     npc.memories.append(dict(type="tavern_ale", minute=minute, sober=minute + buzz,
                              subject=keeper.uid, salience=5, valence=2))
@@ -156,6 +182,8 @@ def play(system, plan, town, minute):
             bids.append((bid, npc))
         npc.needs["social"] = max(0, npc.needs.get("social", 0) - relief)
         actor.action = "drinking ale" if buy else "socializing" if relief else "at the inn"
+        if not buy and not bid and not stake and _supper(sim,npc,keeper,town,plan,minute):
+            actor.action = "eating"
         if buzz:
             actor.action += " (drunk)" if buzz >= 105 else " (tipsy)"
         pairs.append((npc, actor, stake))

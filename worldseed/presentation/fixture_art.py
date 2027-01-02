@@ -13,7 +13,7 @@ _ALIASES = {
     'wood_chest':'ironbound_coffer', 'tanning_frame':'tanning_rack',
     'crude_work_surface':'carpenter_bench', 'reed_screen':'partition_screen',
     'smith_bench':'toolmakers_workbench','sawbench':'joiners_workbench',
-    'jeweler_bench':'toolmakers_workbench','kiln':'bakery_oven',
+    'jeweler_bench':'toolmakers_workbench',
     'apothecary_shelf':'bottle_shelf','fish_smoker':'smoke_rack',
     'mine_lamp_post':'lamp_stand',
     'brew_bucket':'water_barrel','bark_tub':'water_barrel','logging_tool_rack':'smith_tool_rack',
@@ -210,6 +210,10 @@ def _light(pg,s,kind):
         for x in (33,62):line(s,(63,35,22),(x,15),(x,44),3)
 
 
+NEW_FITTINGS = frozenset(("pottery_wheel", "kiln", "butcher_table", "cutting_board",
+                          "hospital_bed", "instrument_table", "medicine_cabinet", "medicine_chest"))
+
+
 def fixture_kind(content_id):
     """Use the same core furniture silhouette across both game renderers."""
     kind = content_id.removeprefix('core:').removesuffix('_piece')
@@ -219,6 +223,10 @@ def fixture_kind(content_id):
 @lru_cache(maxsize=32)
 def workshop_plate(pg, kind):
     """Share fitted light and workshop silhouettes with the placement preview."""
+    if kind in NEW_FITTINGS:
+        from worldseed.config import PACKAGE_ROOT
+        source = pg.image.load(str(PACKAGE_ROOT / "assets" / "sprites" / "interiors" / (kind+".png")))
+        return source.subsurface(source.get_bounding_rect(min_alpha=16)).copy()
     if kind not in _WORKTOPS and kind not in _RACKS and kind not in _LAMPS:
         return None
     sprite=pg.Surface((96,96),pg.SRCALPHA)
@@ -233,7 +241,7 @@ def fixture_source(materials, visuals, content_id):
         return None
     kind = fixture_kind(content_id)
     prop = kind in _SHELVES or kind in _PROPS or kind in ('water_barrel','keg_stack','chopping_block')
-    cutout=furniture_plate(materials.pg,kind)
+    cutout=workshop_plate(materials.pg,kind) if kind in NEW_FITTINGS else furniture_plate(materials.pg,kind)
     custom = cutout is not None or prop or kind in _WORKTOPS or kind in _RACKS or kind in _LAMPS
     path = None if custom else visuals.resolve(visuals.ref('interiors','core:'+kind+'_piece'))
     if kind.startswith("frontier_"):

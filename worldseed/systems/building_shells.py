@@ -27,6 +27,18 @@ class BuildingShell:
     door_uids: tuple[str, ...] = ()
     regional_style: str = ""
 
+    def wall_base(self, x, y, radius):
+        """Local solid at foot level. Recess rear eaves and preserve side jambs."""
+        if (x,y) == self.entrance or (x,y) in getattr(self,'entrances',()):
+            return (0.,0.,1.,1.)
+        cells = self.footprint
+        # A body's centre must stay clear of the side masonry, even when
+        # walking exactly parallel. Only the thin plinth projects south.
+        return (0. if (x-1,y) in cells else .025,
+                0. if (x,y-1) in cells else radius,
+                1. if (x+1,y) in cells else .975,
+                1. if (x,y+1) in cells else .94)
+
     @property
     def door_side(self) -> str:
         return self.door_side_at(self.entrance)

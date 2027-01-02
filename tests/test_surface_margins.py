@@ -48,5 +48,5 @@ class SurfaceMargins(TestCase):
                   entrances=((1,0),),entrance=(1,0))
         sim.settlement_physicalization.shell_at=lambda p:shell
         radius=ACTOR_FOOT_RADIUS
-        self.assertEqual(footprint(sim,pos),(radius,radius,1.,1.-radius))
+        self.assertEqual(footprint(sim,pos),(.025,radius,1.,.94))
         self.assertEqual(footprint(sim,pos.moved(1,0)),(0.,0.,1.,1.))

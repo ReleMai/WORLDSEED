@@ -1,7 +1,23 @@
 {
   "version": 2,
   "maximum_additions": 24,
+  "households": [
+    {"hall":"Family kitchen", "rooms":["Bedroom","Living room"], "split":59, "centre":50},
+    {"hall":"Common hearth", "rooms":["Living room","Bedroom","Pantry"], "split":54, "centre":45},
+    {"hall":"Sitting room", "rooms":["Study","Bedroom","Kitchen"], "split":62, "centre":55},
+    {"hall":"Family kitchen", "rooms":["Bedroom","Family bedroom","Sitting room"], "split":57, "centre":48},
+    {"hall":"Living room", "rooms":["Kitchen","Bedroom","Home workshop"], "split":64, "centre":52}
+  ],
   "pieces": {
+    "core:hospital_bed_piece": {"width": 1620, "depth": 1760, "height_ratio": 1.35},
+    "core:medicine_chest_piece": {"width": 1200, "depth": 900, "height_ratio": 1.75},
+    "core:instrument_table_piece": {"width": 1700, "depth": 1150, "height_ratio": 1.7},
+    "core:medicine_cabinet_piece": {"width": 1400, "depth": 820, "height_ratio": 2.3},
+    "core:pottery_wheel_piece": {"width": 1540, "depth": 1190, "height_ratio": 1.7},
+    "core:kiln_piece": {"width": 1870, "depth": 1540, "height_ratio": 1.65},
+    "core:potter_shelf_piece": {"width": 1520, "depth": 730, "height_ratio": 2.3},
+    "core:clay_jars_piece": {"width": 1140, "depth": 720, "height_ratio": 1.6},
+    "core:keg_stack_piece": {"width": 1420, "depth": 1020, "height_ratio": 1.6},
     "core:flour_sacks_piece": {"width": 1120, "depth": 910, "height_ratio": 1.5},
     "core:grain_sacks_piece": {"width": 1250, "depth": 920, "height_ratio": 1.5},
     "core:grain_baskets_piece": {"width": 1240, "depth": 910, "height_ratio": 1.3},

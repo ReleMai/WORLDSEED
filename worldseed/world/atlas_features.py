@@ -14,10 +14,16 @@ def _name(table, key):
 
 
 def _cell(memory, row, registry):
+    for obj in row.objects:
+        if obj.kind == 'job_notice':
+            yield Feature('board', 'Job board · '+obj.category.replace('_',' ').title(),obj.uid)
+        elif obj.kind == 'noticeboard':
+            yield Feature('board', 'Mission board' if obj.content_id=='core:market_notices'
+                          else _name({},obj.content_id))
     if row.shell_key:
         seen = memory.shell(row.shell_key)
         label = seen.shell.function.replace('_', ' ').title() if seen else 'House'
-        yield Feature('door' if row.door else 'house', label, row.shell_key)
+        yield Feature('door' if row.door else 'house', label, seen.shell.uid if seen else row.shell_key)
         return
     for obj in row.objects:
         if obj.kind == 'roof':
@@ -25,7 +31,10 @@ def _cell(memory, row, registry):
         elif obj.kind in ('structure','settlement_piece'):
             table = registry.structures if obj.kind == 'structure' else registry.settlement_pieces
             name = _name(table, obj.content_id)
-            if obj.content_id == 'core:campfire' or 'shelter' in obj.tags:
+            if (obj.category in ('board','noticeboard') or {'board','noticeboard'} & set(obj.tags)
+                    or obj.content_id.endswith(('_board',':noticeboard','_notices'))):
+                yield Feature('board', 'Bounty board' if obj.content_id=='core:bounty_board' else name)
+            elif obj.content_id == 'core:campfire' or 'shelter' in obj.tags:
                 yield Feature('camp', name)
             elif obj.category == 'road' or 'road' in obj.tags or 'bridge' in obj.tags:
                 yield Feature('road', name)

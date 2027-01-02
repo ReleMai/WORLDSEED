@@ -74,17 +74,10 @@ def _dune_wing(pg, slot, job, size, cols, sign):
     facade = pg.Surface(size, pg.SRCALPHA)
     # A chamfered four-cell cottage still has a two-cell main elevation.
     if cols == 1 or 3*w < h or 2*h < w:
-        # A shallow return meets a taller, painted elevation below the eaves.
-        # Keep it low and omit the freestanding crenellated towers on houses.
-        if cols == 1 and job not in ("watchtower","barracks","guardhouse","prison","castle"):
-            base = max(1, min(h, round(w*.92)))
-            pg.draw.rect(facade, (68,39,29), (0,h-base,w,base))
-            pg.draw.rect(facade, shade(clay,-20), (0,h-base+2,w,max(1,base-5)))
-            pg.draw.rect(facade, shade(clay,19), (0,h-base+2,w,3))
-            for j in range(h-base+10,h-4,8):
-                pg.draw.line(facade,shade(clay,-34),(0,j),(w-1,j))
-        else:
-            _adobe_annex(pg, facade, clay)
+        # A low return is still a room. Cap its own masonry instead of
+        # placing a wooden strip above a detached base.
+        rise = min(h,max(1,round(w*1.68))) if cols == 1 else h
+        _adobe_annex(pg,facade.subsurface((0,h-rise,w,rise)),clay)
     else:
         # A low parapet only shows through clear space beside narrow towers.
         # Keep the whole elevation intact, with doors supplied by the plan.
@@ -124,13 +117,16 @@ def wing(pg, style, job, size, cols, doors, sign, *, uid="", windows=None):
     # A one-cell return is a lean-to. Scaling a whole gable here leaves
     # transparent roof margins on both faces, producing detached towers.
     if cols <= 1 and not doors:
-        from .modular_facade import _shingles, SLATE, WOOD, block
+        from .modular_facade import _shingles, _window, SLATE, WOOD, block
         w,h = size
         face = pg.Surface(size, pg.SRCALPHA)
         top = h//3
         for y in range(top,h,8):
-            block(pg,face,(0,y,w,min(8,h-y)),WOOD[(y//8)%3])
+            block(pg,face,(0,y,w,min(8,h-y)),WOOD[2+(y//8)%2])
         _shingles(pg,face,(0,top//2,w,top),SLATE,len(style))
+        block(pg,face,(0,top+top//2,w,5),WOOD[2])
+        if h>85 and w>=28:
+            _window(pg,face,w//2,top+top//2+10,14,21,len(style),windows)
         return face
     slot = (0 if job in HOMES else
             2 if job in ("shrine","mayoral_manor","market","archive","watchhouse","barracks") else 1)

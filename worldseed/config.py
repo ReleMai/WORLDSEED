@@ -45,7 +45,9 @@ LIGHTING_VERSION = 1
 # v22 ensures inn frontage, and v23 reserves market rows before infill.
 # v24 divides training grounds into a shooting range and a melee court.
 # V25 pins regional building traditions and spaces residential water points.
-SETTLEMENT_PLAN_VERSION = 25
+# v26 keeps market circuits open, gives enclosed lots one exterior door and
+# funds short road bridges on the approach to a settlement.
+SETTLEMENT_PLAN_VERSION = 26
 LEGACY_SETTLEMENT_PLAN_VERSION = 10
 ROUTEGEN_VERSION = 4
 # Claim monuments are persistent regional control anchors.  Versioning their

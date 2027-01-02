@@ -1,5 +1,5 @@
 """Road parties projected from the visible part of one shipment's route."""
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
 from worldseed.systems.road_crew import passenger, variant as _variant
@@ -24,6 +24,10 @@ class CaravanLook:
     coat: int = 0
     freight: tuple[str, ...] = ()
     species: str = 'core:cow'
+    ferry: bool = False
+    # Position and speed do not identify a texture.
+    travel_seconds: float = field(default=0.,compare=False)
+    past: tuple = field(default=(),compare=False)
 
     @property
     def size(self):
@@ -79,6 +83,7 @@ def party(view,admitted):
     from .worldspace import WorldFoot
     from .worldspace_adapter import PreparedActor
     cells=((view.x,view.y),*view.trail)
+    track = cells + getattr(view,'past',())
     positions={slot:(x,y) for slot,x,y in view.crew_spots}
     if view.leader_spot:
         positions[0]=view.leader_spot
@@ -123,6 +128,8 @@ def party(view,admitted):
             oy+=dy*.12
         uid=f"caravan:{view.uid.removeprefix('caravan:')}:{role}:{index}"
         look=member(view,role,index,Pose(dx,dy))
+        look=replace(look,travel_seconds=getattr(view,'travel_seconds',0.),
+                     past=track[i+1:i+9],ferry=(x,y) in getattr(view,'ferry',()))
         if (role=='ox' and (dx,dy)==(0,1) and i+1<len(cells)
                 and cells[i+1]==(x,y-1) and (x,y-1,view.z) in admitted):
             look=replace(look,front_hitch=True)
@@ -193,6 +200,22 @@ def visible_party(sim,admitted,limit):
 
 @lru_cache(maxsize=160)
 def caravan_surface(pg,look):
+    if look.ferry:
+        # Each articulated flatboat travels with its load. Leave the water
+        # between the moorings open to swimmers, even during transit.
+        body = caravan_surface(pg,replace(look,ferry=False))
+        w,h = body.get_size()
+        deck = pg.Surface((w,h),pg.SRCALPHA)
+        depth = max(9,h//7)
+        for i in range(4):
+            inset = 2+i*w//32
+            pg.draw.rect(deck,('#3a2219','#80432b','#b87a42','#d79c59')[3-i],
+                         (inset,h-depth+i*depth//4,w-2*inset,depth//4+1))
+        for x in (w//9,w-w//9):
+            pg.draw.line(deck,'#543320',(x,h-depth),(x,h-1),max(2,w//25))
+            pg.draw.line(deck,'#f4c578',(x,h-depth),(x,h-3),1)
+        deck.blit(body,(0,-max(2,depth//3)))
+        return deck
     if look.kind=='cart':
         from .work_effects import cart_surface
         return cart_surface(pg,look)

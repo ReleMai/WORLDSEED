@@ -6015,5 +6015,69 @@
   {"id":"core:hay_manger_piece","name":"Oak hay manger","category":"furniture","glyph":"f","tags":["furniture","hay_manger"],"material":"wood","interior_allowed":true,"exterior_allowed":false,"passable":false,"materialization_family":"furniture"},
   {"id":"core:buoy_rack_piece","name":"Buoy and net rack","category":"furniture","glyph":"f","tags":["furniture","buoy_rack"],"material":"wood","interior_allowed":true,"exterior_allowed":false,"passable":false,"materialization_family":"furniture"},
   {"id":"core:rope_winch_piece","name":"Shipwright's rope winch","category":"furniture","glyph":"f","tags":["furniture","rope_winch"],"material":"wood","interior_allowed":true,"exterior_allowed":false,"passable":false,"materialization_family":"furniture"},
-  {"id":"core:straw_pallet_piece","name":"Straw prison pallet","category":"furniture","glyph":"f","tags":["furniture","straw_pallet"],"material":"wood","interior_allowed":true,"exterior_allowed":false,"passable":false,"materialization_family":"furniture"}
+  {"id":"core:straw_pallet_piece","name":"Straw prison pallet","category":"furniture","glyph":"f","tags":["furniture","straw_pallet"],"material":"wood","interior_allowed":true,"exterior_allowed":false,"passable":false,"materialization_family":"furniture"},
+  {
+    "id": "core:hospital_bed_piece",
+    "name": "Infirmary bed",
+    "category": "furniture",
+    "glyph": "f",
+    "tags": [
+      "furniture",
+      "clinic",
+      "hospital_bed"
+    ],
+    "material": "wood",
+    "interior_allowed": true,
+    "exterior_allowed": false,
+    "passable": false,
+    "materialization_family": "furniture"
+  },
+  {
+    "id": "core:medicine_chest_piece",
+    "name": "Dressing chest",
+    "category": "furniture",
+    "glyph": "f",
+    "tags": [
+      "furniture",
+      "clinic",
+      "medicine_chest"
+    ],
+    "material": "wood",
+    "interior_allowed": true,
+    "exterior_allowed": false,
+    "passable": false,
+    "materialization_family": "furniture"
+  },
+  {
+    "id": "core:instrument_table_piece",
+    "name": "Surgery table",
+    "category": "furniture",
+    "glyph": "f",
+    "tags": [
+      "furniture",
+      "clinic",
+      "instrument_table"
+    ],
+    "material": "wood",
+    "interior_allowed": true,
+    "exterior_allowed": false,
+    "passable": false,
+    "materialization_family": "furniture"
+  },
+  {
+    "id": "core:medicine_cabinet_piece",
+    "name": "Dispensary cabinet",
+    "category": "furniture",
+    "glyph": "f",
+    "tags": [
+      "furniture",
+      "clinic",
+      "medicine_cabinet"
+    ],
+    "material": "wood",
+    "interior_allowed": true,
+    "exterior_allowed": false,
+    "passable": false,
+    "materialization_family": "furniture"
+  }
 ]

@@ -22,7 +22,12 @@ class ShipCommand:
 @dataclass(frozen=True, slots=True)
 class MoveFurnitureCommand: actor:int; furniture_uid:str; x:int; y:int
 @dataclass(frozen=True, slots=True)
-class UseInteriorFurnitureCommand: actor:int; furniture_uid:str; action:str=""
+class UseInteriorFurnitureCommand:
+    actor: int
+    furniture_uid: str
+    action: str = ""
+    vessel: str = ""
+    contacts: tuple[tuple[int,int,int,int,int], ...] = ()
 @dataclass(frozen=True, slots=True)
 class UseInteriorStairsCommand: actor:int; stair_uid:str
 

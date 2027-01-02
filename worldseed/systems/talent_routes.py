@@ -170,6 +170,7 @@ LAYOUT = {
     "jewelry": "0002",
     "arcana": "2321",
     "lockpicking": "3133",
+    "stealing": "0000",
 }
 
 

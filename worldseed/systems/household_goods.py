@@ -27,6 +27,8 @@ SAMPLES = {
     "armory_locker": ("quilted_jerkin","stone_knife"),
 }
 WORKROOM = {
+    "brewery": ("wheat","small_ale"), "pottery": ("clay_lump","kiln_grog"),
+    "clinic": ("linen_compress","dosing_cup"),
     "bakery": ("flour","wheat"), "mill": ("wheat","wheat_seed"),
     "weavery": ("spun_yarn","woven_cloth"), "butcher": ("dried_meat","meat"),
     "inn": ("bread","small_ale"), "market": ("woven_cloth","soap"),
@@ -123,7 +125,7 @@ def supply_floor(sim, plan, bindings):
             continue
         rule = storage_function("core:"+kind+"_piece") or {}
         samples = SAMPLES.get(role) or tuple(iid.removeprefix("core:") for iid in rule.get("supplies",()))
-        if kind == "pantry_crate":
+        if kind == "pantry_crate" or (kind=="house_chest" and plan.function in ("brewery","pottery","clinic")):
             samples = WORKROOM.get(plan.function, samples)
         profile = store.profile_id.removeprefix("core:")
         if store.picked or store.last_tampered_minute >= 0:

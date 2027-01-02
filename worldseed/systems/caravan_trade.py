@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from worldseed.core.coords import WorldPos
 from worldseed.entities.components import Inventory
 from .artifacts import available_inventory_quantity, transfer_inventory_metadata
-from .caravan_routes import local_trains, stop_formation
+from .caravan_routes import local_trains, motion_plan, stop_formation
 from .caravan_order_state import reserved
 
 
@@ -33,6 +34,9 @@ class CaravanView:
     stopped: bool = False
     leader_spot: tuple[int,int] | None = None
     crew_spots: tuple[tuple[int,int,int], ...] = ()
+    travel_seconds: float = 0.
+    past: tuple[tuple[int,int], ...] = ()
+    ferry: frozenset = frozenset()
 
 
 def visible_caravans(sim):
@@ -46,11 +50,15 @@ def visible_caravans(sim):
     for c,x,y,dx,dy,trail,blocked in trains:
         stopped,leader,crew = stop_formation(sim,c,x,y,trail,blocked,occupied)
         footprint = ((x,y),*trail,leader or (x,y),*((cx,cy) for _,cx,cy in crew))
-        near = any(abs(cx-p.x)+abs(cy-p.y)<=1 for cx,cy in footprint)
+        crossing_at = getattr(sim.settlement_physicalization,"crossing_at",None)
+        ferry = frozenset(cell for cell in footprint if crossing_at
+                          and (span:=crossing_at(WorldPos(*cell))) and span.kind == "ferry" and cell in span.cells)
+        near = any((cx,cy) not in ferry and abs(cx-p.x)+abs(cy-p.y)<=1 for cx,cy in footprint)
+        seconds,past = (0.,()) if stopped else motion_plan(sim,c,trail)
         rows.append(CaravanView(c.uid,c.leader,name(c.origin),name(c.destination),
                                 x,y,0,dx,dy,c.guards,tuple(sorted(c.goods.items())),
                                 c.wealth,c.returning,c.wagons,c.porters,blocked,near,trail,c.capacity-reserved(sim.state,c),
-                                stopped,leader,crew))
+                                stopped,leader,crew,seconds,past,ferry))
     return tuple(rows)
 
 

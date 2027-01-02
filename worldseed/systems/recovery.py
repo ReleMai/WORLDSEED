@@ -246,7 +246,8 @@ def rest_conditions(sim) -> RestConditions:
     interiors = getattr(sim, "interiors", None)
     if interiors and interiors.player_presence() is not None:
         plan = interiors.current_plan()
-        bed = plan and any(is_bed_piece(f.piece_id) and interiors.furniture_use_status(f.uid) == "available"
+        bed = plan and any((is_bed_piece(f.piece_id) or f.piece_id == "core:hospital_bed_piece")
+                           and interiors.furniture_use_status(f.uid) == "available"
                            for f in plan.furniture)
         place = "bed" if bed else "indoor floor"
         if bed:

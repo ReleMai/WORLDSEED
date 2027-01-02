@@ -90,3 +90,13 @@ def draw(term, box, title, elapsed, total, fraction, interruptible=False):
     term.screen.blit(panel, box.topleft)
     if pause:
         return pause.move(box.topleft)
+
+
+def menu_request(pg,event,live):
+    from .router import classify_key
+    if event.type==pg.MOUSEBUTTONDOWN and event.button==1:
+        return next((key for rect,key in live.menu_buttons if rect.collidepoint(event.pos)),None)
+    if event.type==pg.KEYDOWN:
+        key = getattr(event,"unicode","")
+        if key and classify_key(key).kind in ("direct_menu","console","settings","actions"):
+            return key

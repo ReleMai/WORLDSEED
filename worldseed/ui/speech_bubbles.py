@@ -186,11 +186,6 @@ def draw(term, viewport, rows, anchors, names=None):
         if box.height > bounds.h:
             continue
         box.centerx = x
-        if row.tone in ("shout","pain"):
-            # Leave the active combat lane clear even as speakers turn and run.
-            box.right = x - 96
-            if box.left < bounds.left:
-                box.left = x + 96
         box.clamp_ip(bounds)
         key = (row.uid,row.space,row.until,row.text)
         start = previous.get(key, now+95*sum(k not in previous for k in starts))

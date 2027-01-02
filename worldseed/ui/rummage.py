@@ -1,118 +1,205 @@
-"""Select one real good among the clutter. Only the release commits a lift."""
-from math import hypot
+"""A single, noisy lift. Only the ordinary theft command can transfer a good."""
+from dataclasses import dataclass
+from math import cos, hypot, sin
 from time import monotonic
 
+from worldseed.core.rng import hash_u64
 from worldseed.sim.commands import StealContainerCommand, StealMarketCommand
+from worldseed.systems import rummage, skills
 from .field_style import ART
 from .pointer import WindowCloseRequested
 
-SLOTS = ((115,154),(280,132),(448,165),(608,130),(157,295),(310,260),(471,304),(591,248))
-SIZE = 720,470
+SIZE = 720,564
+MOUTH = 284,436
+BAG = 360,493
 
 
 def risk(speed):
     return min(100,max(0,round((speed-210)/5)))
 
 
-def play(ctx,t,goods,*,town=None,container=None):
+@dataclass(frozen=True)
+class Loose:
+    item: str
+    xy: tuple
+    radius: int
+    variant: int
+
+
+def scatter(sim,source,ids):
+    """All slots share spacing, visual scale, rotations and shadow treatment."""
+    def roll(*keys):
+        return hash_u64(sim.seed,"rummage.layout.v2",source,sim.clock.minute,sim.turn,*keys)
+    ids = sorted(ids,key=lambda iid:roll(iid))[:6]
+    cells = sorted(range(15),key=lambda i:roll(i,"slot"))
+    for i,cell in enumerate(cells):
+        variation = roll(i,"style")
+        iid = ids[i] if i<len(ids) else ""
+        volume = sim.registry.items[iid].volume_ml if iid else variation%2400
+        radius = min(23,16+round(volume**.333/2))
+        # Keep clear paths down each aisle even for the widest cargo.
+        x = 101 + (cell%5)*129 + variation%21-10
+        y = 103 + (cell//5)*88 + (variation//21)%29-14
+        yield Loose(iid,(x,y),radius,variation)
+
+
+def collision(start, end, held, pieces):
+    """Sweep along every movement, including a single fast release event."""
+    dx,dy = end[0]-start[0],end[1]-start[1]
+    n = max(1,round(hypot(dx,dy)/3))
+    r = held.radius
+    for i in range(n+1):
+        x,y = start[0]+dx*i/n,start[1]+dy*i/n
+        if (x<44+r or x>676-r or y<54+r or
+                y>374-r and y<428+r and not MOUTH[0]+r<x<MOUTH[1]-r):
+            return "rim"
+        if y>546 or y>411 and not 252+r<x<468-r:
+            return "drop"
+        if any(p!=held and (x-p.xy[0])**2+(y-p.xy[1])**2 < (r+p.radius)**2 for p in pieces):
+            return "clutter"
+    return ""
+
+
+def artwork(t,pieces):
     pg = t.pg
-    sim = ctx.sim
+    base = pg.Surface(SIZE,pg.SRCALPHA)
+    base.blit(pg.transform.scale(pg.image.load(str(ART/"gatehouse/coffer.png")),(720,432)),(0,0))
+    scrap = pg.image.load(str(ART/"gatehouse/clutter.png"))
+    bag = pg.image.load(str(ART/"sprites/ui/gpu_controls/inventory.png"))
+    base.blit(pg.transform.smoothscale(bag,(154,154)),(283,407))
+    pg.draw.rect(base,(50,29,23),(284,367,152,80),border_radius=15)
+    # The opening physically interrupts the front rail of the chest.
+    for y in range(373,424,7):
+        pg.draw.line(base,(63,37,26),(290,y),(429,y+4),2)
+    for x in MOUTH:
+        pg.draw.line(base,(96,55,30),(x,372),(x,438),11)
+        for y in (376,402,425):
+            pg.draw.circle(base,(232,184,102),(x,y),4)
+        pg.draw.line(base,(194,144,74),(x,373),(x,437),4)
+    pg.draw.ellipse(base,(181,116,53),(276,415,168,48))
+    pg.draw.ellipse(base,(28,16,18),(282,420,156,35))
+    # The glint from the lid shifts over the lining with each new search.
+    light = pg.Surface((612,298),pg.SRCALPHA)
+    for r in range(310,9,-10):
+        pg.draw.circle(light,(251,153,89,(310-r)//14),(pieces[0].variant%612,119),r)
+    base.blit(light,(54,64))
+    images = {}
+    for piece in pieces:
+        side = 2*piece.radius+6
+        j = (piece.variant//99)%16
+        image = t._panel_item_sprite(piece.item,(0,0,side+8,side+8)) if piece.item else None
+        if image is None:
+            image = scrap.subsurface(((j%4)*64,(j//4)*64,64,64))
+        image = pg.transform.rotate(image,int(piece.variant%121)-60)
+        image = image.subsurface(image.get_bounding_rect(min_alpha=15))
+        size = image.get_rect().fit(0,0,side,side).size
+        images[piece] = pg.transform.smoothscale(image,size)
+    return base,images
+
+
+def play(ctx,t,goods,*,town=None,container=None):
+    pg,sim = t.pg,ctx.sim
     ids = sorted(i for i,count in goods.items() if count>0 and i in ctx.registry.items)
     if not ids:
         return "Nothing left here."
     if sim.state.player_hunting_stance!="stalk":
         return "Select Sneak mode before stealing."
-    canvas = pg.Surface(SIZE)
-    bg = pg.transform.scale(pg.image.load(str(ART/"gatehouse/coffer.png")),(720,432))
-    scrap = pg.image.load(str(ART/"gatehouse/clutter.png"))
-    for i in range(27):
-        j = (i*7)%16
-        piece = scrap.subsurface(((j%4)*64,(j//4)*64,64,64))
-        bg.blit(pg.transform.rotate(piece,i*47%360),(53+(i*131)%536,55+(i*47)%231))
-    pages = (len(ids)+7)//8
+    pieces = tuple(scatter(sim,(town or container).uid,ids))
+    base,images = artwork(t,pieces)
     saved = t.screen.copy()
-    box = pg.Rect(0,0,*SIZE).fit(t.screen.get_rect().inflate(-20,-20))
-    if box.w>900:
-        box.size=(900,588)
-    box.center = t.screen.get_rect().center
-    page = peak = distance = 0
+    area = t.screen.get_rect().inflate(-16,-16)
+    box = pg.Rect(0,0,*SIZE).fit(area)
+    if box.w>936:
+        box.size = 936,733
+    box.center = area.center
+    sound = getattr(t,"_local_sound",None)
     held = None
-    point = (0,0)
-    clock = pg.time.Clock()
-
-    def caption(message,xy,color=(250,223,165)):
-        image=t.small_font.render(message,True,color)
-        canvas.blit(image,image.get_rect(center=xy))
-
+    cursor = (0,0)
+    peak = distance = 0
+    title = "Guide a piece through the opening to your pack"
     def paint():
-        canvas.fill((14,30,28))
-        canvas.blit(bg,(0,0))
-        pg.draw.rect(canvas,(18,34,31),(12,9,696,40),border_radius=6)
-        caption("Lift slowly into the green strip    ·    Esc to leave",(360,29))
-        icons={}
-        for iid,xy in zip(ids[page*8:page*8+8],SLOTS):
-            icon=t._panel_item_sprite(iid,(0,0,76,76))
-            if not icon:
+        canvas = base.copy()
+        for piece in pieces:
+            if piece==held:
                 continue
-            rect=icon.get_rect(center=xy)
-            icons[iid]=rect.inflate(12,12)
-            if iid!=held:
-                canvas.blit(icon,rect)
-        pg.draw.rect(canvas,(32,79,60),(12,380,696,46),border_radius=4)
-        name=held or next((i for i,r in icons.items() if r.collidepoint(point)),None)
-        pressure=risk(peak)*(2 if sim.interiors.player_presence() else 1)
-        caption((ctx.registry.items[name].name if name else "Find the goods")+
-                (f"    ·    Noise risk {min(100,pressure)}%" if held else "    ·    Take one"),
-                (360,403),(255,159,114) if pressure>40 else (247,230,177))
-        caption("‹   Previous",(82,448))
-        caption(f"{page+1} / {pages}",(360,448))
-        caption("Next   ›",(638,448))
+            icon = images[piece]
+            canvas.blit(icon,icon.get_rect(center=piece.xy))
+        label = t.small_font.render(title,True,(254,231,186))
+        rect = label.get_rect(center=(360,28))
+        pg.draw.rect(canvas,(19,37,32),rect.inflate(30,14),border_radius=6)
+        canvas.blit(label,rect)
         if held:
-            icon=t._panel_item_sprite(held,(0,0,76,76))
-            canvas.blit(icon,icon.get_rect(center=point))
+            icon = images[held]
+            canvas.blit(icon,icon.get_rect(center=tip))
+            pg.draw.circle(canvas,(252,217,146),tip,held.radius+4,1)
+        t.screen.fill((0,0,0,0),box)
+        t.screen.blit(saved,box,box)
         t.screen.blit(pg.transform.scale(canvas,box.size),box)
         pg.display.flip()
-        return icons
+
+    def fail(reason):
+        loud = reason=="drop"
+        if sound:
+            sound.play("rattle",.8 if loud else .38)
+        rummage.bump(sim,held.item or "scraps",reason)
+        return {"drop":"It falls back with a crash!", "rim":"You knock the side of the chest.",
+                "clutter":"The loose pieces clatter together."}[reason]
 
     try:
-        icons=paint()
+        paint()
         while True:
-            event=pg.event.wait()
+            event = pg.event.wait(16 if held else 0)
             if event.type in (pg.WINDOWCLOSE,pg.QUIT):
                 raise WindowCloseRequested
             if event.type in (pg.WINDOWFOCUSLOST,pg.WINDOWRESIZED,pg.VIDEORESIZE):
                 pg.event.post(event)
                 return ""
-            if event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE:
-                return ""
-            if event.type not in (pg.MOUSEBUTTONDOWN,pg.MOUSEMOTION,pg.MOUSEBUTTONUP):
-                continue
-            prev=point
-            point=tuple(round((v-o)*d/w) for v,o,d,w in zip(event.pos,box.topleft,SIZE,box.size))
-            x,y=point
-            now=monotonic()
-            if event.type==pg.MOUSEBUTTONDOWN:
-                if event.button==3:
-                    return ""
-                if event.button==1:
-                    if 426<y<470:
-                        page=max(0,min(pages-1,page+int(x>540)-int(x<180)))
-                    held=next((i for i,r in icons.items() if r.collidepoint(point)),None)
-                    start=now
-                    distance=peak=0
-            elif held:
-                distance+=hypot(x-prev[0],y-prev[1])
-                peak=max(peak,distance/max(.11,now-start))
-                if event.type==pg.MOUSEBUTTONUP and event.button==1:
-                    if 12<x<708 and 380<=y<426:
-                        command=(StealMarketCommand(ctx.player_id,town.uid,held,noise=risk(peak))
-                                 if town else StealContainerCommand(ctx.player_id,container.uid,held,noise=risk(peak)))
-                        sim.execute(command)
-                        return sim.log[-1].message if sim.log else ""
-                    held=None
+            if (event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE or
+                    event.type==pg.MOUSEBUTTONDOWN and event.button==3):
+                return fail("drop") if held else ""
+            if event.type in (pg.MOUSEBUTTONDOWN,pg.MOUSEMOTION,pg.MOUSEBUTTONUP):
+                cursor = tuple(max(-100,min(w+100,round((v-o)*w/n)))
+                               for v,o,w,n in zip(event.pos,box.topleft,SIZE,box.size))
+            now = monotonic()
+            if not held:
+                if event.type!=pg.MOUSEBUTTONDOWN or event.button!=1:
+                    continue
+                held = next((p for p in pieces if hypot(p.xy[0]-cursor[0],p.xy[1]-cursor[1])<=p.radius+4),None)
+                if not held:
+                    continue
+                if not held.item:
+                    return fail("clutter")
+                item = sim.registry.items[held.item]
+                limit,amplitude,pace = rummage.control(sim.state,item,bool(sim.interiors.player_presence()),
+                    skills.score(sim,"strength"),skills.score(sim,"dexterity"),sim.player_skill("stealing"))
+                if item.mass_g>limit:
+                    return fail("drop")
+                title = f"{item.name}   ·   {item.mass_g} g / {limit} g"
+                offset = held.xy[0]-cursor[0],held.xy[1]-cursor[1]
+                start,tip,last = now,held.xy,cursor
+                if sound:
+                    sound.play("box",.19)
+            age = now-start
+            tremor = amplitude*min(1,age*7)
+            point = (round(cursor[0]+offset[0]+tremor*sin(age*27)),
+                     round(cursor[1]+offset[1]+tremor*cos(age*34)))
+            if reason:=collision(tip,point,held,pieces):
+                return fail(reason)
+            distance += hypot(last[0]-cursor[0],last[1]-cursor[1])
+            peak = max(peak,distance/max(.11,age))
+            last,tip = cursor,point
+            if event.type==pg.MOUSEBUTTONUP and event.button==1:
+                if hypot(tip[0]-BAG[0],tip[1]-BAG[1])>56:
+                    return fail("drop")
+                noise = risk(peak-pace)
+                command = (StealMarketCommand(ctx.player_id,town.uid,held.item,noise=noise) if town else
+                           StealContainerCommand(ctx.player_id,container.uid,held.item,noise=noise))
+                sim.execute(command)
+                if sound:
+                    sound.play("rattle" if noise>50 else "box",.27)
+                return sim.log[-1].message if sim.log else ""
             if not pg.event.peek(pg.MOUSEMOTION):
-                icons=paint()
-                clock.tick(60)
+                paint()
     finally:
         t.screen.fill((0,0,0,0))
         t.screen.blit(saved,(0,0))

@@ -167,7 +167,9 @@ def npc_look(sim, npc, uid, *, activity=''):
                  and carries_torch(npc,minute))
     if watch:
         gear = tuple(g for g in gear if g[0] != 'offhand')
-    return replace(base, uniform=outfit(state,npc), gear=gear, pose=pose, player=False, cargo=cargo,
+    uniform = outfit(state,npc)
+    cloth = uniform.body if uniform and uniform.cut in ("tapster","doctor","nurse") else base.tunic
+    return replace(base, uniform=uniform, tunic=cloth, gear=gear, pose=pose, player=False, cargo=cargo,
                    finishes=gear_finishes(state, gear, uid),
                    watch_torch=watch, dune_mail=bool(getattr(npc, 'backstory', {}).get('dune_mail')))
 

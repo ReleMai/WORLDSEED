@@ -41,8 +41,11 @@ def build_interior(structure, door, source_rooms=(), pieces=(), *, shell=None) -
     cells = structure.footprint or [(door.x, door.y)]
     span_x = max(x for x, _ in cells) - min(x for x, _ in cells) + 1
     span_y = max(y for _, y in cells) - min(y for _, y in cells) + 1
+    from .interior_templates import ground_layout
     from .trade_interiors import ground_profile
-    profile = ground_profile(profile_for(structure), structure.function)
+    profile = profile_for(structure)
+    profile = (ground_layout(profile, structure) if shell is not None
+               else ground_profile(profile, structure.function))
     variant = building_variant(structure)
     width = max(profile["width"], min(30000, span_x * 1500))
     height = max(profile["height"], min(26000, span_y * 1500))
@@ -182,7 +185,8 @@ def placement_clear(plan: InteriorPlan, rect: InteriorRect, ignore_uid: str = ""
     exit_apron = InteriorRect(plan.entry_x - 650, plan.entry_y - 650, 1300, 1300)
     if any(rect.overlaps(InteriorRect(s.x - 250, s.y - 250, s.w + 500, s.h + 500)) for s in plan.stairs):
         return False
-    return not rect.overlaps(exit_apron)
+    from .interior_furnishing import door_aprons
+    return not rect.overlaps(exit_apron) and not any(rect.overlaps(a) for a in door_aprons(plan))
 
 
 def room_at(plan: InteriorPlan, x: int, y: int) -> InteriorRoom | None:
@@ -570,6 +574,10 @@ class InteriorSystem:
             from .taverns import booked
             if not booked(self.sim, plan, furniture_uid):
                 return "unrented"
+        if furnishing.piece_id == "core:hospital_bed_piece":
+            if any(guest.action == "receiving care" and self._furniture_reachable(plan,guest,furnishing,550)
+                   for _,guest in self.actors_in_space(plan.uid)):
+                return "busy"
         if furnishing.uid in self._reserved_furniture_uids(plan):
             return "busy"
         return "available"
@@ -1272,6 +1280,10 @@ class InteriorSystem:
                             and "interior_use_x" in meta and "interior_use_y" in meta
                             and task.get("kind") in {"move", "activity"})
         if not leaving and working_here and reservation.status in {"reserved", "active"}:
+            if plan.function == "clinic" and task.get("action") == "clinic_duty" and npc.occupation == "healer":
+                from .clinic import rounds
+                if rounds(self,npc,actor,plan,minute):
+                    return
             target = int(meta["interior_use_x"]), int(meta["interior_use_y"])
             if ((actor.target_x,actor.target_y) != target or
                     (not actor.waypoints and max(abs(actor.x-target[0]),abs(actor.y-target[1])) > 200)):

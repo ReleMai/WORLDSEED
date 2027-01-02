@@ -1,4 +1,37 @@
 {
+  "pottery": {
+    "geometry":"front_hall","split":42,
+    "hall":"Throwing studio","rooms":["Kiln room","Clay store"],
+    "legacy_rooms":{"Wheel room":"hall","Firing room":"Kiln room"},
+    "sources":{"pottery_wheel":"hall","kiln":"Kiln room","clay_jars":"Clay store","potter_shelf":"hall"},
+    "fixtures":{
+      "hall":["pottery_wheel","pottery_wheel","pottery_wheel","lamp_stand","lamp_stand","water_barrel","potter_shelf","clay_jars","lamp_stand","bench"],
+      "Kiln room":["kiln","lamp_stand","potter_shelf","clay_jars","pantry_crate"],
+      "Clay store":["clay_jars","lamp_stand","house_chest","water_barrel","potter_shelf"]
+    }, "wing":["clay_jars","potter_shelf","lamp_stand"]
+  },
+  "brewery": {
+    "geometry":"front_hall","split":43,
+    "hall":"Brewhouse","rooms":["Grain store","Cask cellar"],
+    "legacy_rooms":{"Vat room":"hall","Malt store":"Grain store","Cellar room":"Cask cellar"},
+    "sources":{"brewery_vat":"hall","house_chest":"Grain store","keg_stack":"Cask cellar","brew_bucket":"hall"},
+    "fixtures":{
+      "hall":["brewery_vat","brewery_vat","lamp_stand","water_barrel","keg_cradle","lamp_stand","grain_sacks","brew_bucket","lamp_stand"],
+      "Grain store":["grain_sacks","lamp_stand","cupboard","pantry_crate","house_chest","grain_baskets"],
+      "Cask cellar":["keg_stack","keg_cradle","lamp_stand","keg_stack","water_barrel","keg_cradle"]
+    }, "wing":["keg_stack","water_barrel","lamp_stand"]
+  },
+  "clinic": {
+    "geometry":"front_hall","split":47,
+    "hall":"Treatment ward","rooms":["Recovery ward","Dispensary"],
+    "legacy_rooms":{"Treatment room":"hall","Recovery room":"Recovery ward","Apothecary":"Dispensary","Herb store":"Dispensary"},
+    "sources":{"herbalist_table":"Dispensary","apothecary_shelf":"Dispensary","bottle_shelf":"Dispensary","herb_bundle":"Dispensary"},
+    "fixtures":{
+      "hall":["hospital_bed","hospital_bed","instrument_table","lamp_stand","medicine_chest","lamp_stand","washbasin","bench","lamp_stand"],
+      "Recovery ward":["hospital_bed","medicine_chest","lamp_stand","hospital_bed","washbasin","bench"],
+      "Dispensary":["medicine_cabinet","lamp_stand","apothecary_shelf","herbalist_table","house_chest","water_barrel"]
+    }, "wing":["medicine_chest","lamp_stand","washbasin"]
+  },
   "shrine": {
     "geometry":"front_hall","split":30,
     "hall":"Chapel sanctuary","rooms":["Vestry","Offering store"],

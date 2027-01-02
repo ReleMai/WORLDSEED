@@ -106,6 +106,16 @@ class SkillPagesTests(unittest.TestCase):
         self.assertEqual(before,self.sim.state.to_dict())
         self.assertFalse(t._folio_next_frame)
 
+    def test_attributes_and_combat_use_multiple_leaves_both_ways(self):
+        from unittest.mock import Mock
+        term = self.term
+        term._reduced_motion = False
+        term._local_sound = Mock()
+        with patch.object(term,"read_key",side_effect=["BOOK:tab:Attributes","BOOK:tab:Combat","BOOK:close"]):
+            journal.show(term,self.sim,self.nav)
+        self.assertEqual(["unfold","paper","turns","turns"],
+                         [c.args[0] for c in term._local_sound.play.call_args_list])
+
     def test_real_pointer_turn_and_keyboard_return_use_the_same_routes(self):
         term=self.term
         pg=term.pg

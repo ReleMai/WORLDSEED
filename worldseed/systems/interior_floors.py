@@ -19,15 +19,28 @@ def residential_floor_count(structure) -> int:
 
 def _stair_rect(plan, placement_clear) -> InteriorRect | None:
     # Hall-first, then room edges. Keep real doors, fixtures and saved furniture.
-    for room in sorted(plan.rooms, key=lambda r: (not r.uid.endswith(":hall"), r.uid)):
-        r = room.rect
-        for y in (r.y + 500, r.y + r.h - 2400):
-            for x in (r.x + 550, r.x + r.w - 1950):
+    from .interiors import exit_reachable, position_clear
+    rooms = sorted(plan.rooms, key=lambda r: (not r.uid.endswith(":hall"), r.uid))
+    for slide in (False, True):
+        for room in rooms:
+            r = room.rect
+            xs = (r.x + 550, r.x + r.w - 1950)
+            ys = (r.y + 500, r.y + r.h - 2400)
+            if slide:
+                # A large door leaf can occupy either corner of a compact
+                # house. Try the rest of that wall before dropping a floor.
+                points = [(x,y) for x in xs for y in range(ys[0]+400,ys[1],400)]
+                points.extend((x,y) for y in ys for x in range(xs[0]+400,xs[1],400))
+            else:
+                points = [(x,y) for y in ys for x in xs]
+            for x,y in points:
                 rect = InteriorRect(x, y, 1400, 1900)
                 if (x >= r.x + 200 and y >= r.y + 200
                         and x + rect.w <= r.x + r.w - 200
                         and y + rect.h <= r.y + r.h - 200
-                        and placement_clear(plan, rect)):
+                        and placement_clear(plan, rect)
+                        and position_clear(plan,x+700,y+1600)
+                        and exit_reachable(plan,x+700,y+1600)):
                     return rect
     return None
 

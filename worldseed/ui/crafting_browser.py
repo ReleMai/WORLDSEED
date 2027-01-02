@@ -139,6 +139,11 @@ class CraftingBrowserMixin:
             if output.get('quality') is not None:
                 label += f" · Quality {output['quality']}/100"
             lines.append(('item', str(output.get('id', '')), label, th['text'], finish_id(output)))
+            if output.get("expertise"):
+                from worldseed.systems.pottery import TIERS
+                points, tier = output["expertise"]
+                _, name, color = TIERS[tier]
+                lines.append(("text", f"{name}   ·   {points} expertise", color))
         skill = recipe.get('skill_name') or str(recipe.get('skill', 'crafting')).replace('_',' ').title()
         station = recipe.get('station') or 'By hand'
         lines.append(('text', f"{skill} level {recipe.get('skill_level',0)}    ·    Difficulty {recipe.get('difficulty',0)}    ·    {station}", th['accent']))

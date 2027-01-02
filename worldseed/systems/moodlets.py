@@ -20,6 +20,9 @@ class Mood:
 
 
 STORIES = {
+    'gossip': (55,Mood("In the know","eye","Understood the innkeeper’s gossip",0,4)),
+    'toast': (45,Mood("A little merry","ale","A drink in the taproom",-2,5)),
+    'supper': (90,Mood("House special","bread","A meal at the inn",4,2)),
     'chat': (90,Mood("A good conversation","heart","A friendly exchange",1,4)),
     'home': (1440,Mood("Keys of my own","key","Bought a building",5,4)),
     'win': (120,Mood("Still standing","sword","Won a fight",5,3)),
@@ -63,8 +66,46 @@ def needs(v):
         yield Mood("In pain","wound","Tend your injuries",-4,-4)
 
 
+def surroundings(place,v):
+    if place.function=="inn":
+        yield Mood("Among friends","ale","Inside the taproom",1,2)
+        if place.near("tavern_counter"):
+            yield Mood("At the bar","heart","Standing by the counter",0,2)
+        if place.near("dice","gaming"):
+            yield Mood("Feeling lucky","coin","A game within reach",1,2)
+        if place.hour>=18 or place.hour<2:
+            yield Mood("Evening revelry","moon","The taproom after sundown",2,3)
+    if place.near("house_hearth","stone_hearth","fireplace","kiln","oven","forge","bonfire"):
+        if place.temperature>64:
+            yield Mood("Stifling heat","fire","Step away from the heat",-5,-1)
+        elif place.temperature<46 or getattr(v,"wetness",0)>35:
+            yield Mood("Thawing out","fire","Cold or damp beside a heat source",6)
+    if place.near("bed","cot","pallet") and (getattr(v,"rest",0)>45 or getattr(v,"stamina",100)<40):
+        yield Mood("Ready to turn in","moon","A bed close by",2)
+    if place.near("pottery_wheel","potter_wheel"):
+        yield Mood("Steady rhythm","clay","Close to a potter’s wheel",3)
+    if place.function=="clinic" and place.near("bed","cot","medicine","medical") and v.hp<getattr(v,"max_hp",100):
+        yield Mood("Help at hand","wound","Injured near clinic equipment",5,1)
+
+
+def table_service(sim, item=None):
+    from .surroundings import taproom
+    if not taproom(sim.interiors.current_plan(),sim.interiors.player_presence()):
+        return
+    if item and "drink" in item.tags:
+        if not {"fermented","distilled"}.intersection(item.tags):
+            return
+        key = "toast"
+    else:
+        key = "toast" if item and item.id=="core:grain_table_beer" else "supper"
+    remember(sim.state,key,sim.clock.minute)
+
+
 def active(state,v,minute):
+    from .surroundings import around
     result = list(needs(v))
+    if place := around(state,v,minute):
+        result.extend(surroundings(place,v))
     for key,until in getattr(state,"mood_until",{}).items():
         if until > minute and not (key=="meal" and v.hunger>40 or key=="water" and v.thirst>40):
             m = STORIES[key][1]

@@ -1,8 +1,8 @@
 # WORLDSEED gallery
 
-[![First Light](../evidence/winter/1-loading.png)](winter.md)
+[![Clay and company](../evidence/clay/wheel.png)](clay.md)
 
-**[First Light](winter.md)**   ·   A day with Mara, from a good breakfast to a questionable visit to the market.
+**[Clay and company](clay.md)**   ·   Throw a vessel, meet the keeper and try to leave a chest undisturbed.
 
 Open an update for clips and stills. Expand technical notes for implementation details. Archive dates use the latest recorded media change for each update.
 
@@ -10,6 +10,7 @@ Open an update for clips and stills. Expand technical notes for implementation d
 
 | Update | Films | GIFs | Images |
 | --- | ---: | ---: | ---: |
+| 2027-01-01 · [Clay and company](clay.md) | 0 | 0 | 6 |
 | 2027-01-01 · [First Light · A day in the life of Mara](winter.md) | 0 | 0 | 6 |
 | 2027-01-01 · [Wanderers](wanderers.md) | 0 | 8 | 0 |
 | 2027-01-01 · [Wanderer kits](wanderer-kits.md) | 0 | 11 | 0 |

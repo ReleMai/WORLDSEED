@@ -1,6 +1,13 @@
 {
   "version": 1,
   "pieces": {
+    "core:medicine_chest_piece": {"supplies": ["core:linen_compress", "core:balm_pot", "core:nurse_bag", "core:bandage"], "profile": "core:medicine_cabinet", "purpose": "Dressing supplies", "mass_g": 60000, "volume_ml": 80000},
+    "core:medicine_cabinet_piece": {"supplies": ["core:fever_syrup", "core:dosing_cup", "core:herbal_tonic"], "profile": "core:medicine_cabinet", "purpose": "Ward medicines", "mass_g": 60000, "volume_ml": 80000},
+    "core:instrument_table_piece": {"supplies": ["core:surgeon_kit", "core:instrument_tray"], "profile": "core:tabletop", "purpose": "Surgical instruments", "mass_g": 60000, "volume_ml": 80000},
+    "core:potter_shelf_piece": {"supplies": ["core:clay_lump", "core:clay_pot"], "profile": "core:supply_crate", "purpose": "Pots and clay", "mass_g": 60000, "volume_ml": 80000},
+    "core:clay_jars_piece": {"supplies": ["core:clay_lump"], "profile": "core:supply_crate", "purpose": "Clay awaiting throwing", "mass_g": 60000, "volume_ml": 80000},
+    "core:keg_stack_piece": {"supplies": ["core:hop_beer", "core:brown_ale", "core:small_ale"], "profile": "core:inn_barrel", "purpose": "Brewery casks", "mass_g": 60000, "volume_ml": 80000},
+    "core:brew_bucket_piece": {"supplies": ["core:clean_water"], "profile": "core:inn_barrel", "purpose": "Brewing water", "mass_g": 60000, "volume_ml": 80000},
     "core:washbasin_piece": {"supplies": ["core:clean_water", "core:soap"], "profile": "core:medicine_cabinet", "purpose": "Wash here with water and soap. Refill from your pack.", "mass_g": 12000, "volume_ml": 18000},
     "core:flour_sacks_piece": {"supplies": ["core:flour"], "profile": "core:grain_bin", "purpose": "Milled flour for baking", "mass_g": 60000, "volume_ml": 100000},
     "core:grain_sacks_piece": {"supplies": ["core:wheat"], "profile": "core:grain_bin", "purpose": "Grain awaiting milling", "mass_g": 70000, "volume_ml": 110000},

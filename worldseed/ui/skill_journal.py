@@ -214,12 +214,12 @@ def draw(term,sim,route):
     return rows
 
 
-def _turn(term,route,direction):
+def _turn(term,route,direction,leaves=1):
     """Capture one old spread on explicit page turns, never on direct jumps."""
     if not getattr(term,'_reduced_motion',False):
         cover=route.payload['cover']
         route.payload['turn']=skill_binding.Turn(
-            term.screen.subsurface(cover).copy(),direction,term.pg.time.get_ticks())
+            term.screen.subsurface(cover).copy(),direction,term.pg.time.get_ticks(),leaves)
 
 
 def _switch(index,tab):
@@ -303,7 +303,7 @@ def show(term,sim,nav=None,*,attributes=False):
             return _text(term,sim,nav,index)
         def attributes_page(source=None):
             if source:
-                _turn(term,source,1)
+                _turn(term,source,1,4 if source.payload.get("tab")=="Combat" else 1)
             return attribute_sheet.read(term,sim,nav,source.payload.pop("turn",None) if source else None,index)
 
         previous=None
@@ -322,7 +322,7 @@ def show(term,sim,nav=None,*,attributes=False):
                 page=route.selected
             stamp=(route.route_id,route.payload['tab'],page,route.scroll)
             if stamp!=previous:
-                turn(term)
+                turn(term,route.payload.get("turn"))
                 previous=stamp
             term.pg.display.flip()
             key=term.read_key()
@@ -335,6 +335,7 @@ def show(term,sim,nav=None,*,attributes=False):
                 key=attributes_page(route)
                 if key=='BOOK:close':return
                 if not key:continue
+                previous=None  # The same index tab is a new turn after leaving Attributes.
             if key.startswith('BOOK:tab:') and key[9:] in skill_pages.TABS:
                 while nav.current is not index:
                     nav.back()

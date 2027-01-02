@@ -274,6 +274,8 @@ def _marks(ui,sim,state,rect):
     above = chart.top + (67 if state.weather or state.influence else 54)
     selected = state.selected_marker()
     markers = view.markers if state.places else tuple(m for m in view.markers if m.kind=='note')
+    buildings = {(m.x,m.y) for m in markers if m.kind=='landmark'}
+    notices = {(m.x,m.y) for m in markers if m.kind=='board'}
     # A selected marker wins its screen bucket. Every entry still appears
     # in the pageable list, including overlapping places.
     for m in sorted(markers,key=lambda m:(m.uid!=state.selected, m.kind!='bandit_camp')):
@@ -292,6 +294,15 @@ def _marks(ui,sim,state,rect):
         pg.draw.circle(s,col,target.center,17,1)
         if m.kind in ('note','bandit_camp','bounty'):
             ui.icon(m.kind,target.center,24,GOLD)
+        elif m.kind in ('landmark','board') and (m.x,m.y) in buildings and (m.x,m.y) in notices:
+            # A pinned job notice shares the building's exact threshold.
+            # The collision bucket admits one target, so show both symbols.
+            ui.icon("building",(target.centerx-2,target.centery-2),24,INK)
+            badge = target.centerx+8,target.centery+7
+            pg.draw.circle(s,PANEL,badge,9)
+            ui.icon("board",badge,16,INK)
+        elif m.kind in ('landmark','board'):
+            ui.icon("building" if m.kind=="landmark" else "board",target.center,25,INK)
         elif m.kind in REPORT_SYMBOLS:
             ui.label(REPORT_SYMBOLS[m.kind],
                      target.center, 22, GOLD, True, 'center')

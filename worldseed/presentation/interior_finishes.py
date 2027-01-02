@@ -138,6 +138,11 @@ def fit_object(bounds, source, row, scale, walls):
         width,height = width*1.65,height*1.65
         y1+=.18*scale
     if row.kind=='furniture' and not row.flat:
+        if row.content_id == "core:lamp_stand_piece":
+            # The light's pedestal is narrow. Its branches and flame spread
+            # above head height, well outside the floor contact rectangle.
+            width = max(width, 1.28*scale)
+            height = max(height, 1.95*scale)
         if row.content_id=='core:scroll_bookcase_piece':
             height=max(height,1.97*scale)
         # An upright cabinet against a partition projects toward the

@@ -99,7 +99,7 @@ def closed(state, route):
     return route.capacity <= 0 or bool(road and road.blocked)
 
 
-def _position(row, route, trace, minute, blocked):
+def _location(row, route, trace, minute, blocked):
     # Directed market edges share the canonical regional road. The reverse
     # edge walks exactly the same cells in reverse order, with no new path.
     if not route.waypoints:
@@ -114,8 +114,33 @@ def _position(row, route, trace, minute, blocked):
     # A full train queues on the street behind the leader while loading.
     n = len(trace.cells)
     start = min(n-1,row.wagons*3+row.guards+row.porters) if leg==0 else 0
-    offset = start+(n-1-start)*(progress-leg*duration)//duration
-    return (n-1-offset,-1) if route.uid.endswith(':b') else (offset,1)
+    offset,remainder = divmod((n-1-start)*(progress-leg*duration),duration)
+    offset += start
+    rate = (n-1-start)*regions
+    # Exactly how many discrete clock boundaries until the next change in
+    # the projected cell? This also handles alternating long and short steps.
+    wait = (duration-remainder+rate-1)//rate if rate else 1
+    return (n-1-offset,-1,wait) if route.uid.endswith(':b') else (offset,1,wait)
+
+
+def _position(row,route,trace,minute,blocked):
+    location = _location(row,route,trace,minute,blocked)
+    return location[:2] if location else None
+
+
+def motion_plan(sim,row,trail):
+    """Timing and the admitted road behind the rear axle for interpolation."""
+    from worldseed.config import REALTIME_SECONDS_PER_GAME_MINUTE
+    route = sim.state.trade_routes[row.route_id]
+    trace = sim.settlement_physicalization.caravan_roads[route.physical_route_id]
+    i,step,wait = _location(row,route,trace,sim.clock.minute,False)
+    previous = []
+    for slot in range(len(trail)+1,len(trail)+9):
+        j = i-slot*step
+        if not 0 <= j < len(trace.cells) or not _admitted(sim,trace.cells[j],freight=True):
+            break
+        previous.append(trace.cells[j])
+    return wait*REALTIME_SECONDS_PER_GAME_MINUTE, tuple(previous)
 
 
 def unloading_streets(physical, town, row, route, *, departure=False):
@@ -164,7 +189,7 @@ def porter_streets(physical, town, origin):
     return distance
 
 
-def _admitted(sim, cell):
+def _admitted(sim, cell, *, freight=False):
     if pos_key(*cell,0) not in sim.visible_tiles_set:
         return False
     pos = WorldPos(*cell,0)
@@ -180,7 +205,13 @@ def _admitted(sim, cell):
         return False
     if 'water' in tile.terrain.tags or not tile.terrain.passable:
         crossing = physical.crossing_at(pos)
-        if not crossing or crossing.kind not in ('bridge','ford') or crossing.blocked or crossing.condition<=0:
+        if not crossing or crossing.blocked or crossing.condition <= 10:
+            return False
+        if crossing.kind == 'ferry':
+            # Only booked freight on the exact, active crossing can ride.
+            # A crew member choosing a dry roadside shoulder cannot.
+            return freight and cell in crossing.cells and physical.passable(pos)
+        if crossing.kind not in ('bridge','ford'):
             return False
     return physical.passable(pos)
 
@@ -284,12 +315,12 @@ def local_trains(sim):
         return
     for row,trace,i,step,blocked in projected_trains(sim,sim.clock.minute):
         x,y = trace.cells[i]
-        if not _admitted(sim,(x,y)):
+        if not _admitted(sim,(x,y),freight=True):
             continue
         behind = []
         for slot in range(1,row.wagons*3+row.guards+row.porters+1):
             j = i-slot*step
-            if not 0 <= j < len(trace.cells) or not _admitted(sim, trace.cells[j]):
+            if not 0 <= j < len(trace.cells) or not _admitted(sim, trace.cells[j],freight=True):
                 break
             behind.append(trace.cells[j])
         if 0 <= i+step < len(trace.cells):

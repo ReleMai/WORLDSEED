@@ -39,7 +39,7 @@ class Speech:
 def _voices(sim, reach, inside):
     point, state = sim.player_pos, sim.state
     if inside:
-        from .interiors import segment_clear
+        from .surroundings import through_room
         from .interior_state import UNIT
         plan = sim.interiors.current_plan()
         if not plan:
@@ -64,7 +64,7 @@ def _voices(sim, reach, inside):
         if distance > reach:
             continue
         if inside:
-            if not segment_clear(plan, (inside.x, inside.y), (actor.x, actor.y), radius=1):
+            if not through_room(plan, (inside.x, inside.y), (actor.x, actor.y)):
                 continue
         elif not sim.stealth.visible_from(point, WorldPos(npc.x, npc.y, npc.z), cache):
             continue
@@ -88,10 +88,10 @@ def _pair(sim, inside, voices, roll):
     cache = {}
     for a, b in (choices[offset:]+choices[:offset])[:MAX_VOICES]:
         if inside:
-            from .interiors import segment_clear
+            from .surroundings import through_room
             from .interior_state import UNIT
             start, end = ((round(v.x*UNIT),round(v.y*UNIT)) for v in (a,b))
-            if not segment_clear(sim.interiors.current_plan(), start, end, radius=1):
+            if not through_room(sim.interiors.current_plan(), start, end):
                 continue
         else:
             start, end = (WorldPos(v.npc.x, v.npc.y, v.npc.z) for v in (a,b))
@@ -165,13 +165,13 @@ def speak(sim, npc, text, *, tone="normal", emoji=""):
     reach += rank("reach")*.5 + (rank("hush")*.5 if tone == "whisper" else 0)
     full += rank("focus")*.25 + .16*skills.bonus(sim,"listening")
     if inside:
-        from .interiors import segment_clear
+        from .surroundings import through_room
         from .interior_state import UNIT
         if not actor or actor.space_id != inside.space_id:
             return False
         distance = hypot(inside.x-actor.x,inside.y-actor.y) / UNIT
         plan = sim.interiors.current_plan()
-        if distance > reach or not plan or not segment_clear(plan,(inside.x,inside.y),(actor.x,actor.y),radius=1):
+        if distance > reach or not plan or not through_room(plan,(inside.x,inside.y),(actor.x,actor.y)):
             return False
     else:
         p = sim.player_pos
@@ -214,6 +214,35 @@ def sample(sim, elapsed=1, *, waiting=False):
     inside = sim.interiors.player_presence()
     voices = nsmallest(MAX_VOICES, _voices(sim,reach+rank("hush")*.5,inside),
                        key=lambda v: (v.distance,v.npc.uid))
+    if inside and slot%3!=0:
+        from .taverns import on_duty
+        keeper = next((v.npc for v in voices if on_duty(sim,v.npc)),None)
+        if keeper:
+            patrons = [v.npc for v in voices if v.npc is not keeper]
+            gossip = bool(patrons and slot%3==1)
+            if gossip:
+                patron = patrons[(slot//3)%len(patrons)]
+                if patron.thirst>45:
+                    line = f"{patron.name} looks parched. Pass a cup down, would you?"
+                elif patron.hunger>45:
+                    line = f"Save a plate for {patron.name}. They’ve come in hungry."
+                else:
+                    occupation = patron.occupation.replace("_"," ")
+                    line = f"See {patron.name}? A {occupation} always has a story to trade."
+                tone = "whisper"
+            else:
+                line = ("Who’s ready for a refill?", "Empty cups back to the counter, please!",
+                        "A room for the night? Ask me before you go upstairs.",
+                        "Mind the foam. Give it a moment to settle.",
+                        "If you’re playing dice, keep them out of the stew.",
+                        "Last one to the bar gets to carry the tray!")[(slot//3)%6]
+                tone = "normal"
+            if speak(sim,keeper,line,tone=tone):
+                if gossip and "…" not in sim.heard_speech[-1].text and language.level(
+                        state,language.native(state,keeper)) >= language.FLUENT:
+                    from .moodlets import remember
+                    remember(state,"gossip",now)
+                return
     # Give a lone keeper a voice too. Rotate through the nearest counters,
     # leaving two slots between pitches for conversations in a busy district.
     if slot % 3 == 0:
@@ -224,6 +253,10 @@ def sample(sim, elapsed=1, *, waiting=False):
             line = town_talk.hawker(sim, npc, rotation // len(traders))
             if line and speak(sim, npc, line, tone="shout", emoji="coin"):
                 return
+    if slot % 3 == 1 and inside:
+        from . import potters
+        if potters.demonstration(sim,voices,slot):
+            return
     if len(voices) < 2:
         return
     roll = hash_u64(sim.seed, "listening.pair.v1", slot)

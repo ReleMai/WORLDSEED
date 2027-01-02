@@ -255,6 +255,8 @@ class ProceduralSocietyGenerator:
         if count <= 0:
             from .inn_staff import upgrade_staff
             newcomers = upgrade_staff(self.seed, state, town, skeleton, residents)
+            from .clinic import staff_clinics
+            staff_clinics(skeleton, residents, newcomers)
             self._field_crew(state, town, skeleton, residents, newcomers)
             return newcomers
         # The first 12 r-slots are reserved for founded settlements. A
@@ -270,6 +272,10 @@ class ProceduralSocietyGenerator:
             hire_shore_workers(skeleton, residents, newcomers)
         from .inn_staff import hire
         hire(skeleton, residents, newcomers)
+        from .clinic import staff_clinics
+        staff_clinics(skeleton, residents, newcomers)
+        from . import potters
+        potters.staff(town, skeleton, residents, self.seed, newcomers)
         self._field_crew(state, town, skeleton, residents, newcomers)
         self._split_purses(town, newcomers, town.wealth // 3)
         return newcomers

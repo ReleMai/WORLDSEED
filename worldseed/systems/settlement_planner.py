@@ -1346,6 +1346,7 @@ class SettlementSkeletonPlanner:
             # step inside. Keep a through aisle to the internal doorway.
             partition_cells.discard(entrance_inside)
             walls.discard(entrance_inside)
+        if 15 <= self.version < 26:
             extra = additional_entrance(self, function, set(parcel.cells), footprint, shell,
                 interior - partition_cells - doors, entrance, primary_path, road_cells,
                 self._yard_profile(function)[1])

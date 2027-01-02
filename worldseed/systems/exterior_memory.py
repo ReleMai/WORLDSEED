@@ -221,6 +221,16 @@ def observe_exterior(sim, visible_cells):
     if not isinstance(memory, ExteriorMemory):
         raise ValueError('simulation exterior memory must be initialized')
     physical = sim.settlement_physicalization
+    from .workplace_hiring import posted
+    def job_notice(uid):
+        lookup = getattr(physical,'structure_by_id',None)
+        site = lookup(uid) if uid and lookup else None
+        if posted(sim.state,site):
+            # A posting belongs to this observed entrance or open worksite.
+            # It must still chart after its region has been unloaded.
+            return (RememberedObject('hiring:'+uid,'job_notice',site.content_id,
+                                     category=site.function),)
+        return ()
     cabins = getattr(getattr(sim,'homestead',None),'completed_shells',{})
     shell_revisions = {}
     for cell in sorted(visible_cells,key=lambda c:(c[2],c[1],c[0])):
@@ -246,7 +256,8 @@ def observe_exterior(sim, visible_cells):
                 if point == (x,y):
                     door = (uid,door_is_open(sim,uid))
                     break
-            memory.remember(cell,RememberedCell(shell_key=key,door=door),appearance)
+            notices = job_notice(shell.uid) if door and shell.entrance==(x,y) else ()
+            memory.remember(cell,RememberedCell(objects=notices,shell_key=key,door=door),appearance)
             continue
         physical_cell = physical.cell_at(pos) if z == 0 else None
         if physical_cell is not None and (physical_cell.room_id or physical_cell.roof_piece_id):
@@ -261,7 +272,10 @@ def observe_exterior(sim, visible_cells):
         objects = []
         def add(kind,content,uid=None,**kwargs):
             objects.append(RememberedObject(uid or f'{kind}:{z}:{x}:{y}',kind,str(content),**kwargs))
+        if z == 0 and (town:=getattr(physical,'board_at',lambda _:None)(pos)):
+            add('noticeboard','core:market_notices','noticeboard:'+town)
         if physical_cell is not None:
+            objects.extend(job_notice(getattr(physical_cell,'structure_id','')))
             from .settlement_regions import civic_variant
             for slot in ('ground_piece_id','structure_piece_id','fixture_piece_id'):
                 piece_id = getattr(physical_cell,slot)

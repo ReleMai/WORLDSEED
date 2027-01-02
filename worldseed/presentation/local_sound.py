@@ -21,9 +21,17 @@ WORK = {
 def foot_surface(terrain, indoors=False):
     if indoors:
         return "wood"
-    if any(t in terrain for t in ("water","river","marsh","swamp","ocean","lake")):
+    if any(t in terrain for t in ("snow","glacier","ice_sheet")):
+        return "snow"
+    if any(t in terrain for t in ("mud","marsh","swamp","wetland","bog")):
+        return "mud"
+    if "gravel" in terrain or "shingle" in terrain:
+        return "grit"
+    if any(t in terrain for t in ("sand","beach","dune","desert")):
+        return "sand"
+    if any(t in terrain for t in ("water","river","ocean","lake","stream")):
         return "water"
-    if any(t in terrain for t in ("rock","scree","stone","gravel","sand","cave")):
+    if any(t in terrain for t in ("rock","scree","stone","cave")):
         return "grit"
     if any(t in terrain for t in ("grass","forest","meadow","leaf","brush","tundra")):
         return "grass"

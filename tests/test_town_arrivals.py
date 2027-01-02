@@ -52,6 +52,21 @@ class TownArrivalTests(TestCase):
         self.sim.npcs = Row(nearby_npcs=lambda p,r: [Row(uid="guard")] if p==self.center.moved(1,0) else [])
         self.assertEqual(town_arrivals.landing(self.sim,self.outside),self.center.moved(-3,0))
 
+    def test_founder_approaches_from_beyond_a_real_gate(self):
+        self.world.settlement_plan_version = 26
+        self.skeleton.plan = Row(anchor_x=self.center.x-10,anchor_y=self.center.y)
+        self.physical.watch_posts = {self.town.uid:[self.center]}
+        self.physical.board_at = lambda p:None
+        cell = self.physical.cell_at
+        self.physical.cell_at = lambda p: (Row(structure_piece_role="town_gate",gate_span=4)
+                                          if p==self.center else cell(p))
+        self.assertEqual(town_arrivals.landing(self.sim,self.outside),self.center.moved(3,0))
+        self.blocked.add(self.center.moved(3,0))
+        self.assertEqual(town_arrivals.landing(self.sim,self.outside),self.center.moved(2,0))
+        self.physical.watch_posts.clear()
+        self.skeleton.plan.gateway_cells = [(self.center.x-3,self.center.y)]
+        self.assertEqual(town_arrivals.landing(self.sim,self.outside),self.center.moved(-3,0))
+
     def test_dead_end_or_missing_inn_retries_instead_of_spawning_outside(self):
         self.sweep.side_effect = lambda sim,x,y,dx,dy,z: float(dx==1)
         with self.assertRaises(NoFrontage):

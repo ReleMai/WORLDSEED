@@ -1186,6 +1186,52 @@ class UIRC2Tests(unittest.TestCase):
     def tearDown(self):
         self.db.close(); self.td.cleanup()
 
+    def test_crafting_timer_routes_hud_clicks_once_after_settling_work(self):
+        import os
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from worldseed.sim.commands import CraftCommand
+        from worldseed import app
+        from worldseed.ui.live_panels import LivePanels, ReturnToWorld
+        from worldseed.ui.pygame_terminal import PygameTerminal
+
+        if not PygameTerminal.available():
+            self.skipTest("pygame-ce required")
+        with patch.dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"):
+            term = PygameTerminal(960, 720)
+            term.enter()
+            self.addCleanup(term.restore)
+            pg = term.pg
+            from worldseed.sim.realtime import RealtimeSimulationDriver
+            driver = RealtimeSimulationDriver(self.sim, seconds_per_game_minute=.01)
+            term._time_driver = driver
+            live = term._live_panels = LivePanels(term, self.fail, None, driver)
+
+            ctx = SimpleNamespace(sim=self.sim, world=self.world, registry=self.reg,
+                                  entities=self.entities, player_id=self.pid)
+            def redraw():
+                app._present_game_frame(term, ctx, None)
+
+            redraw()
+            self.assertTrue({'i', 'UI_JOURNAL', 'm', 'UI_ATTRIBUTES'} <= {k for _, k in live.menu_buttons})
+            for rect, token in live.menu_buttons:
+                with self.subTest(token=token):
+                    term._input_mode = 'ui'
+                    pg.event.post(pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=rect.center))
+                    charged = []
+                    term.present_timed_action(CraftCommand(1, 'core:clay_pot'), 78, charged.append, redraw)
+                    self.assertLess(sum(charged), 78)
+                    with self.assertRaises(ReturnToWorld):
+                        term.read_key()
+                    redraw()
+                    key = term.read_key()
+                    self.assertEqual(key, token)
+                    self.assertIsNone(term._craft_menu_request)
+                    if key in ('i', 'UI_JOURNAL'):
+                        with patch.object(term, 'read_key', side_effect=['ESC'] * 4) as read:
+                            app._handle_menu(ctx, term, classify_key(key).value)
+                            self.assertTrue(read.called)
+
     def test_environment_look_is_observational_and_does_not_plan(self):
         from unittest.mock import patch
         from worldseed.ui.screens import look_screen

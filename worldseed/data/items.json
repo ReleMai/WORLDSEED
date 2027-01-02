@@ -8653,6 +8653,69 @@
     "sprite_tag": "bandage"
   },
   {
+    "id": "core:linen_compress",
+    "name": "Folded compress",
+    "asset": "linen_compress",
+    "sprite_tag": "linen_compress",
+    "category": "medicine",
+    "material": "core:organic",
+    "mass_g": 80,
+    "volume_ml": 140,
+    "tags": [
+      "medical",
+      "medicine"
+    ],
+    "utility_roles": [
+      "medical",
+      "medicine"
+    ],
+    "base_value": 8,
+    "description": "Clean folded linen for dressing a patient in the ward.",
+    "flavor": "Clean folded linen for dressing a patient in the ward."
+  },
+  {
+    "id": "core:balm_pot",
+    "name": "Marigold balm",
+    "asset": "balm_pot",
+    "sprite_tag": "balm_pot",
+    "category": "medicine",
+    "material": "core:organic",
+    "mass_g": 170,
+    "volume_ml": 190,
+    "tags": [
+      "medical",
+      "medicine"
+    ],
+    "utility_roles": [
+      "medical",
+      "medicine"
+    ],
+    "base_value": 19,
+    "description": "A green balm used when changing dressings in the ward.",
+    "flavor": "A green balm used when changing dressings in the ward."
+  },
+  {
+    "id": "core:fever_syrup",
+    "name": "Rowan syrup",
+    "asset": "fever_syrup",
+    "sprite_tag": "fever_syrup",
+    "category": "medicine",
+    "material": "core:organic",
+    "mass_g": 270,
+    "volume_ml": 220,
+    "tags": [
+      "medical",
+      "medicine"
+    ],
+    "utility_roles": [
+      "medical",
+      "medicine"
+    ],
+    "base_value": 23,
+    "description": "A ruby cordial dispensed with a course of infirmary care.",
+    "flavor": "A ruby cordial dispensed with a course of infirmary care."
+  },
+  {
     "id": "core:soap",
     "name": "Soap",
     "asset": "soap",
@@ -9579,6 +9642,30 @@
     }
   },
   {
+    "id": "core:dosing_cup",
+    "name": "Iron dosing cup",
+    "asset": "dosing_cup",
+    "sprite_tag": "dosing_cup",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 140,
+    "volume_ml": 160,
+    "tags": [
+      "medical",
+      "tool"
+    ],
+    "utility_roles": [
+      "medical",
+      "tool"
+    ],
+    "base_value": 11,
+    "description": "The ward attendant measures out a cordial with the little spoon.",
+    "flavor": "The ward attendant measures out a cordial with the little spoon.",
+    "tool_qualities": {
+      "medicine": 1
+    }
+  },
+  {
     "id": "core:socketed_iron_hoe",
     "name": "Iron Hoe",
     "asset": "craft_socketed_iron_hoe",
@@ -10496,6 +10583,30 @@
     }
   },
   {
+    "id": "core:surgeon_kit",
+    "name": "Surgical instrument roll",
+    "asset": "surgeon_kit",
+    "sprite_tag": "surgeon_kit",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 850,
+    "volume_ml": 950,
+    "tags": [
+      "medical",
+      "tool"
+    ],
+    "utility_roles": [
+      "medical",
+      "tool"
+    ],
+    "base_value": 76,
+    "description": "Hinged forceps and a suture needle for closing wounds at the clinic.",
+    "flavor": "Hinged forceps and a suture needle for closing wounds at the clinic.",
+    "tool_qualities": {
+      "medicine": 2
+    }
+  },
+  {
     "id": "core:timber_hook",
     "name": "Timber Hook",
     "asset": "craft_timber_hook",
@@ -10513,6 +10624,54 @@
     "tool_qualities": {
       "chop": 3,
       "pierce": 3
+    }
+  },
+  {
+    "id": "core:instrument_tray",
+    "name": "Tray of forceps",
+    "asset": "instrument_tray",
+    "sprite_tag": "instrument_tray",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 460,
+    "volume_ml": 610,
+    "tags": [
+      "medical",
+      "tool"
+    ],
+    "utility_roles": [
+      "medical",
+      "tool"
+    ],
+    "base_value": 26,
+    "description": "A ward tray for keeping instruments at hand during a dressing change.",
+    "flavor": "A ward tray for keeping instruments at hand during a dressing change.",
+    "tool_qualities": {
+      "medicine": 1
+    }
+  },
+  {
+    "id": "core:nurse_bag",
+    "name": "Ward dressing bag",
+    "asset": "nurse_bag",
+    "sprite_tag": "nurse_bag",
+    "category": "tool",
+    "material": "core:leather",
+    "mass_g": 640,
+    "volume_ml": 850,
+    "tags": [
+      "medical",
+      "tool"
+    ],
+    "utility_roles": [
+      "medical",
+      "tool"
+    ],
+    "base_value": 42,
+    "description": "A fitted satchel for changing dressings at the bedside.",
+    "flavor": "A fitted satchel for changing dressings at the bedside.",
+    "tool_qualities": {
+      "medicine": 2
     }
   },
   {
@@ -13643,6 +13802,25 @@
     "sprite_tag": "basket"
   },
   {
+    "id": "core:wheel_berry_crock",
+    "name": "Berry Crock",
+    "asset": "wheel_berry_crock",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 1170,
+    "volume_ml": 2310,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "A broad mouth makes it easy to scoop the last berries from this crock.",
+    "flavor": "A broad mouth makes it easy to scoop the last berries from this crock.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_berry_crock"
+  },
+  {
     "id": "core:carved_bone_hook",
     "name": "Bone Hook",
     "asset": "craft_carved_bone_hook",
@@ -13869,6 +14047,63 @@
     }
   },
   {
+    "id": "core:wheel_grain_urn",
+    "name": "Grain Urn",
+    "asset": "wheel_grain_urn",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 2280,
+    "volume_ml": 4720,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "Cut into the clay before firing, the bands mark a harvest measure.",
+    "flavor": "Cut into the clay before firing, the bands mark a harvest measure.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_grain_urn"
+  },
+  {
+    "id": "core:wheel_ink_bottle",
+    "name": "Ink Bottle",
+    "asset": "wheel_ink_bottle",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 330,
+    "volume_ml": 330,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "A short neck with a flared lip lets a scribe wipe their pen clean.",
+    "flavor": "A short neck with a flared lip lets a scribe wipe their pen clean.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_ink_bottle"
+  },
+  {
+    "id": "core:wheel_lamp_cup",
+    "name": "Lamp Cup",
+    "asset": "wheel_lamp_cup",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 445,
+    "volume_ml": 450,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "A deep saucer on a short foot catches every drop of lamp oil.",
+    "flavor": "A deep saucer on a short foot catches every drop of lamp oil.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_lamp_cup"
+  },
+  {
     "category": "utility",
     "material": "core:iron",
     "mass_g": 220,
@@ -13888,6 +14123,44 @@
     ]
   },
   {
+    "id": "core:wheel_petal_vase",
+    "name": "Petal Vase",
+    "asset": "wheel_petal_vase",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 970,
+    "volume_ml": 1680,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "A narrow waist and a splayed ivory rim gather the stems of wildflowers.",
+    "flavor": "A narrow waist and a splayed ivory rim gather the stems of wildflowers.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_petal_vase"
+  },
+  {
+    "id": "core:wheel_pilgrim_flask",
+    "name": "Pilgrim Flask",
+    "asset": "wheel_pilgrim_flask",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 825,
+    "volume_ml": 1220,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "A small neck keeps the water still even when the road gets rough.",
+    "flavor": "A small neck keeps the water still even when the road gets rough.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_pilgrim_flask"
+  },
+  {
     "id": "core:porous_filter_candle",
     "name": "Porous Filter Candle",
     "asset": "craft_porous_filter_candle",
@@ -13902,6 +14175,63 @@
     ],
     "description": "a reusable filter for clean botanical preparations",
     "flavor": "\"Good pottery gives porous filter candle a job to do.\""
+  },
+  {
+    "id": "core:wheel_reed_cup",
+    "name": "Reed Cup",
+    "asset": "wheel_reed_cup",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 360,
+    "volume_ml": 410,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "Thin streaks of moss glaze run down the walls like reeds.",
+    "flavor": "Thin streaks of moss glaze run down the walls like reeds.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_reed_cup"
+  },
+  {
+    "id": "core:wheel_river_bowl",
+    "name": "River Bowl",
+    "asset": "wheel_river_bowl",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 560,
+    "volume_ml": 910,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "A soup bowl with waves of turquoise slip circling its well.",
+    "flavor": "A soup bowl with waves of turquoise slip circling its well.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_river_bowl"
+  },
+  {
+    "id": "core:wheel_salt_dish",
+    "name": "Salt Dish",
+    "asset": "wheel_salt_dish",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 240,
+    "volume_ml": 300,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "Salt dries quickly on this low rim. A ring of red dots marks the lip.",
+    "flavor": "Salt dries quickly on this low rim. A ring of red dots marks the lip.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_salt_dish"
   },
   {
     "id": "core:articulated_spinner_lure",
@@ -13921,6 +14251,25 @@
     "tool_qualities": {
       "lure_quality": 5
     }
+  },
+  {
+    "id": "core:wheel_spiral_chalice",
+    "name": "Spiral Chalice",
+    "asset": "wheel_spiral_chalice",
+    "category": "utility",
+    "material": "core:clay",
+    "mass_g": 520,
+    "volume_ml": 520,
+    "tags": [
+      "ceramic",
+      "trade_good"
+    ],
+    "description": "A spiral in the glaze curls around the lip of this stemmed cup.",
+    "flavor": "A spiral in the glaze curls around the lip of this stemmed cup.",
+    "utility_roles": [
+      "trade_good"
+    ],
+    "sprite_tag": "wheel_spiral_chalice"
   },
   {
     "id": "core:stoneware_crucible",

@@ -55,12 +55,14 @@ def _finish_grade(registry, quality, skill_level, work_bonus):
     return max(5,min(99,quality+min(12,max(0,int(skill_level))*2)+min(8,max(0,int(work_bonus)))))
 
 
-def output_preview(recipe, registry, material, *, skill_level=0, work_bonus=0, preference="auto"):
+def output_preview(recipe, registry, material, *, skill_level=0, work_bonus=0, preference="auto", state=None):
     from .crafting_variants import working_material
     from .gear_traits import is_gear, tier_name
-    grade=_finish_grade(registry, material['material_quality'], skill_level, work_bonus)
+    from .pottery import rank
+    base=_finish_grade(registry, material['material_quality'], skill_level, work_bonus)
     outputs=[]
     for iid,qty in recipe.outputs.items():
+        grade=min(100,base+3*rank(state,iid))
         item=registry.items[iid]
         # The blade/head/body retains its material family even when a heavy haft dominates total input mass.
         metals={'core:iron','core:steel','core:copper','core:bronze'}

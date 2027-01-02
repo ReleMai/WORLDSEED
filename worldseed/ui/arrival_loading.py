@@ -47,13 +47,13 @@ def ornament(pg, canvas, x, y, extent, radius):
     pg.draw.polygon(canvas, GOLD, [(x-radius,y),(x,y-radius),(x+radius,y),(x,y+radius)])
 
 
-def mosaic(world=None, center=None):
+def mosaic(world=None, center=None, *, survey=None):
     """Private loader snapshot of already completed cells, never a world read by the renderer."""
     from worldseed.core.coords import split_world
     rows = []
     for i in range(-13,14):
         for j in range(-13,14):
-            color = (24,48,54)
+            color = survey.get((i,j)) if survey else None
             if world is not None:
                 key,x,y = split_world(center.moved(i*6,j*6))
                 chunk = world.cache.peek(key)
@@ -61,7 +61,7 @@ def mosaic(world=None, center=None):
                     tid = world.registry.terrain_id(chunk.get(x,y))
                     color = terrain_ink(tid)
             rows.append((max(abs(i),abs(j)),i,j,color))
-    return tuple(sorted(rows))
+    return tuple(sorted(rows, key=lambda row: (row[3] is None, *row[:3])))
 
 
 def terrain_ink(tid):
@@ -144,7 +144,7 @@ class LoadingArt:
         from .gatehouse import border
         border(pg, screen, edge.inflate(n(48),n(42)), "land")
         cells = getattr(term, '_loading_cells', None) or self.cells
-        count = int(len(cells)*value)
+        count = min(sum(c[-1] is not None for c in cells), round(len(cells)*value))
         for k,(_,i,j,color) in enumerate(cells):
             if k >= count:
                 ink = (24,48,54)
@@ -215,8 +215,21 @@ class Progress:
         self.database = None
         self.cells = ()
 
+    def survey(self, world, center):
+        # The regional surface is available before watersheds or chunks.
+        # Sample the inner rings only, on the loader thread.
+        self.base = {}
+        if center.z == 0:
+            for radius,i,j,_ in mosaic():
+                if radius > 7:
+                    break
+                tid = world.generator.regional_terrain(center.moved(i*6,j*6))
+                self.base[i,j] = terrain_ink(tid)
+                if i == j == radius:
+                    self.cells = mosaic(survey=self.base)
+
     def terrain(self, world, center):
-        self.cells = mosaic(world, center)
+        self.cells = mosaic(world, center, survey=getattr(self, 'base', None))
 
     def __call__(self, phase, value, detail=""):
         self.latest = (phase, min(1.,max(0.,float(value))), detail)

@@ -1,6 +1,9 @@
 {
   "version": 1,
   "profiles": [
+    {"id": "core:brew_cask", "name": "Brewery cask rack", "piece_id": "core:keg_stack_piece", "source_id": "core:wood_storage_box", "size": [1350, 950], "rooms": ["cellar", "brew"], "lock_level": 16, "lock_chance": 22, "capacity_mass_g": 140000, "capacity_volume_ml": 220000, "loot": ["core:brown_ale", "core:small_ale", "core:hop_beer"]},
+    {"id": "core:clay_bin", "name": "Potter’s stock", "piece_id": "core:clay_jars_piece", "source_id": "core:wood_storage_box", "size": [1350, 950], "rooms": ["clay", "throwing"], "lock_level": 16, "lock_chance": 22, "capacity_mass_g": 140000, "capacity_volume_ml": 220000, "loot": ["core:clay_lump", "core:tempered_clay", "core:kiln_grog", "core:clay_pot"]},
+
     {
       "id": "core:household_chest",
       "name": "Household Chest",
@@ -1217,9 +1220,7 @@
     "clinic": {
       "primary": "core:supply_crate",
       "outside": true,
-      "inside": [
-        "core:medicine_cabinet"
-      ],
+      "inside": ["core:medicine_cabinet"],
       "stock": [
         "core:herbal_tonic",
         "core:soap",
@@ -1260,9 +1261,7 @@
     "brewery": {
       "primary": "core:supply_crate",
       "outside": true,
-      "inside": [
-        "core:inn_barrel"
-      ],
+      "inside": ["core:inn_barrel", "core:grain_bin", "core:brew_cask"],
       "stock": [
         "core:wheat",
         "core:small_ale",
@@ -1313,9 +1312,7 @@
     "pottery": {
       "primary": "core:supply_crate",
       "outside": true,
-      "inside": [
-        "core:tool_chest"
-      ],
+      "inside": ["core:tool_chest", "core:clay_bin"],
       "stock": [
         "core:clay_pot",
         "core:wood",

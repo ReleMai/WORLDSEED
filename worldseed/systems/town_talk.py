@@ -91,6 +91,14 @@ def _ordinary(sim, speaker, town, roll):
 
 
 def exchange(sim, first, second, roll):
+    if "innkeeper" in (first.occupation,second.occupation):
+        patron = first if second.occupation=="innkeeper" else second
+        asks = (("Another round, please?", "Bring your cup up to the bar. I’ll pour it here."),
+                ("Where do I ask for a room?", "Right here. I keep the keys under the counter."),
+                ("Anything for an empty stomach?", "Come see what’s left on the counter."),
+                ("How late can I stay?", "The rooms are yours until ten in the morning."))
+        question,reply = asks[roll%len(asks)]
+        return Exchange(question,reply) if patron is first else Exchange(reply,question)
     outlaws = first.uid.startswith("bandit:") and second.uid.startswith("bandit:")
     district = second.backstory.get("district", second.settlement_id)
     town = sim.state.settlements.get(district)

@@ -243,7 +243,9 @@ def sleeve(f,shoulder,elbow,hand,side):
     sleeved=f.coat or body=='core:quilted_jerkin'
     rolled = (f.look.player or f.look.resident) and (not f.female or body=='core:leather_vest')
     p=f.jacket if sleeved else f.sleeve if f.shirt or rolled else f.skin
-    if (f.look.player or f.look.resident) and body=='core:leather_vest':
+    if f.service:
+        p = f.cloth
+    elif (f.look.player or f.look.resident) and body=='core:leather_vest':
         p = ramp((89,123,103))
     f.bone(shoulder,elbow,6 if sleeved else 5,4,p)
     f.dot(p[1],shoulder,5)

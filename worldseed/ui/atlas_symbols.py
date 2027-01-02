@@ -23,7 +23,23 @@ def glyph(pg, kind, color, size):
     def line(*points, width=3):
         pg.draw.lines(sheet,color,False,points,width)
 
-    if kind=='terrain':
+    if kind=='building':
+        pg.draw.polygon(sheet, (229,176,105), [(11,28),(32,12),(53,28),(53,56),(11,56)])
+        line((11,27),(11,56),(53,56),(53,27),width=4)
+        pg.draw.polygon(sheet, GOLD, [(1,31),(32,4),(63,31),(52,31),(32,15),(12,31)])
+        pg.draw.rect(sheet, TEAL, (25,35,14,21))
+        for x in (14,42):
+            pg.draw.rect(sheet, INK, (x,34,8,10))
+    elif kind=='board':
+        for x in (10,47):
+            pg.draw.rect(sheet, INK,(x,18,7,44))
+        pg.draw.rect(sheet,(147,81,47),(5,15,54,32))
+        pg.draw.polygon(sheet,TEAL,[(1,16),(14,4),(50,4),(63,16)])
+        for x,y in ((13,19),(34,22)):
+            pg.draw.rect(sheet,PANEL,(x,y,16,20))
+            for j in (5,11):
+                pg.draw.line(sheet,INK,(x+3,y+j),(x+12,y+j),2)
+    elif kind=='terrain':
         line((3,51),(23,16),(36,37),(45,23),(61,51),(3,51),width=4)
         line((15,31),(23,35),(29,29))
     elif kind=='topo':

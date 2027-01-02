@@ -1329,8 +1329,9 @@ class NPCSystem:
                 self._service_hour(npc,minute)
                 npc.rest=min(100,npc.rest+4);npc.needs['safety']=max(0,npc.needs.get('safety',0)-18)
             elif action=='heal':
-                medicine=next((iid for iid in ('core:herbal_tonic','core:medicinal_herb') if town.stocks.get(iid,0)>0),None)
-                if medicine:town.stocks[medicine]-=1;npc.hp=min(100,npc.hp+25)
+                if not task.get("attended_by"):
+                    medicine=next((iid for iid in ('core:herbal_tonic','core:medicinal_herb') if town.stocks.get(iid,0)>0),None)
+                    if medicine:town.stocks[medicine]-=1;npc.hp=min(100,npc.hp+25)
                 npc.needs['health']=max(0,100-npc.hp)
             elif action=='worship':npc.needs['faith']=max(0,npc.needs.get('faith',0)-45)
             elif action=='learn':npc.needs['learning']=max(0,npc.needs.get('learning',0)-40);npc.literacy=min(100,npc.literacy+1)

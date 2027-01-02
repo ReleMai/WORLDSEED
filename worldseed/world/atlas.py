@@ -245,8 +245,27 @@ def read_atlas(sim, center=None, span=512, *, height=None):
     from .atlas_features import read_features
     read_features(sim, view)
     buildings = {}
+    boards = {}
+    postings = {}
+    physical = getattr(sim,"settlement_physicalization",None)
+    lookup = getattr(physical,"cell_at",None)
+    from worldseed.systems.workplace_hiring import posted
+    for points,title in (("board_points","Mission board"),("bounty_points","Bounty board")):
+        for point in getattr(physical,points,{}).values():
+            if view.terrain_at(point.x,point.y) is not None:
+                boards[point.x,point.y] = title
     for (x,y),features in view.features.items():
         for item in features:
+            if item.kind == "board":
+                if item.group:
+                    postings.setdefault(item.group, (x,y,item.label))
+                else:
+                    boards.setdefault((x,y), item.label)
+            if item.kind == "door" and lookup and not any(f.kind=='board' for f in features):
+                cell = lookup(WorldPos(x,y,0))
+                if (cell and cell.structure_id and (site:=physical.structure_by_id(cell.structure_id))
+                        and site.entrance == (x,y) and posted(sim.state,site)):
+                    boards[x,y] = "Job board · "+item.label
             if item.kind in ("house", "door") and item.group:
                 # Never use a live entrance for an unseen door. Prefer the
                 # observed door to an observed wall of the same building.
@@ -257,6 +276,10 @@ def read_atlas(sim, center=None, span=512, *, height=None):
         if camp and cluster not in camp_cells:
             camp_cells.add(cluster)
             markers.append(AtlasMarker(f'camp:{x},{y},0','camp',camp.label,x,y,detail='Last observed camp'))
+    for group,(x,y,name) in postings.items():
+        markers.append(AtlasMarker(group, "board", name, x,y, detail="Observed job board"))
+    for (x,y),name in boards.items():
+        markers.append(AtlasMarker(f"board:{x},{y}", "board", name, x,y, detail="Observed notice board"))
     reported = set()
     for record in reversed(getattr(sim.state, "conversation_notes", ())):
         if pin := record.get("landmark"):

@@ -20,7 +20,7 @@ MAX_PREPARED_BUILDINGS = 64
 MAX_BUILDING_CELLS = 1024
 MAX_BUILDING_EXTENT = 64
 BUILDING_TEXTURE_EDGE = 512
-BUILDING_FIT_REVISION = 7
+BUILDING_FIT_REVISION = 8
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,10 +217,9 @@ def building_sort_keys(buildings):
     result = {}
     for row in buildings:
         left, _top, right, bottom = row.shell.bounds
-        # Roofs are physically impassable shells, not foreground characters.
-        # Draw them behind living actors regardless of their cell-depth. The
-        # existing footprint/door collision authority remains untouched.
-        key = (29, bottom+.25, 0., (left+right+1)/2., 29)
+        # Actors share this plane. A character brushing a side wall belongs
+        # behind it until their feet clear the front of the physical base.
+        key = (41, bottom+.94, 0., False, (left+right+1)/2., 29)
         result['building:'+row.shell.uid] = (*key, 'building:'+row.shell.uid)
         # Keep independent door art immediately above its closed shell.
         for door in row.doors:
@@ -321,7 +320,8 @@ def building_commands(buildings, camera, materials, *, viewer=None):
             continue
         from .interior_clip_index import union_rects
         from .gpu_cover_fade import cover_fade
-        local_fade=cover_fade(camera,viewer,(x0,y0,x1,y1),tuple(clips))
+        local_fade=(cover_fade(camera,viewer,(x0,y0,x1,y1),tuple(clips))
+                    if viewer and viewer.cell[:2] in row.shell.footprint else {})
         panes = None
         ports = ()
         if row.windows_lit:

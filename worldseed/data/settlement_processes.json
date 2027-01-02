@@ -379,6 +379,206 @@
     "priority_good": "core:clay_pot"
   },
   {
+    "id": "core:fire_salt_dish",
+    "name": "Throw and fire salt dish",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 1
+    },
+    "outputs": {
+      "core:wheel_salt_dish": 1
+    },
+    "priority_good": "core:wheel_salt_dish",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 1,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_reed_cup",
+    "name": "Throw and fire reed cup",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 1
+    },
+    "outputs": {
+      "core:wheel_reed_cup": 1
+    },
+    "priority_good": "core:wheel_reed_cup",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 1,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_river_bowl",
+    "name": "Throw and fire river bowl",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 1
+    },
+    "outputs": {
+      "core:wheel_river_bowl": 1
+    },
+    "priority_good": "core:wheel_river_bowl",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 2,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_berry_crock",
+    "name": "Throw and fire berry crock",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 2
+    },
+    "outputs": {
+      "core:wheel_berry_crock": 1
+    },
+    "priority_good": "core:wheel_berry_crock",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 2,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_lamp_cup",
+    "name": "Throw and fire lamp cup",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 1
+    },
+    "outputs": {
+      "core:wheel_lamp_cup": 1
+    },
+    "priority_good": "core:wheel_lamp_cup",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 3,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_pilgrim_flask",
+    "name": "Throw and fire pilgrim flask",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 1
+    },
+    "outputs": {
+      "core:wheel_pilgrim_flask": 1
+    },
+    "priority_good": "core:wheel_pilgrim_flask",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 3,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_petal_vase",
+    "name": "Throw and fire petal vase",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 1
+    },
+    "outputs": {
+      "core:wheel_petal_vase": 1
+    },
+    "priority_good": "core:wheel_petal_vase",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 4,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_grain_urn",
+    "name": "Throw and fire grain urn",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 3
+    },
+    "outputs": {
+      "core:wheel_grain_urn": 1
+    },
+    "priority_good": "core:wheel_grain_urn",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 4,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_ink_bottle",
+    "name": "Throw and fire ink bottle",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 1
+    },
+    "outputs": {
+      "core:wheel_ink_bottle": 1
+    },
+    "priority_good": "core:wheel_ink_bottle",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 5,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
+    "id": "core:fire_spiral_chalice",
+    "name": "Throw and fire spiral chalice",
+    "occupation": "potter",
+    "workers": 1,
+    "inputs": {
+      "core:clay_lump": 1
+    },
+    "outputs": {
+      "core:wheel_spiral_chalice": 1
+    },
+    "priority_good": "core:wheel_spiral_chalice",
+    "station": "core:pottery_wheel",
+    "named_only": true,
+    "minutes": 50,
+    "skill": "pottery",
+    "difficulty": 5,
+    "market_target": 2,
+    "consumption_days": 48
+  },
+  {
     "id": "core:masonry_work",
     "name": "Dress construction stone",
     "occupation": "mason",

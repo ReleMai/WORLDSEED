@@ -202,6 +202,7 @@ def _catalog():
     yield row("soapmaking","memory","Use fats and plant oils in soap.","soap_fat soap craft_cure_botanical_soap craft_rendered_tallow")
     yield row("adhesives","intellect","Prepare pastes and glues.","craft_grain_binder_paste craft_hide_glue craft_pressed_plant_binder")
     group = "Social"
+    yield row("stealing","dexterity","Lift goods quietly. Training steadies your hand and lets you manage heavier objects.")
     yield row("stealth","agility","Crouch to move quietly. Strike an unaware opponent from behind for an opening advantage.","","Sneaking")
     yield row("lockpicking","dexterity","Align pins on doors, chests and gates. At rank 4, use tempered picks for slower sweeps and wider targets.","crude_lockpick tempered_lockpick")
     yield row("conversation","charisma","Ask about work or well-being. Build trust with people you meet.")

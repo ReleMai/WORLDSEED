@@ -368,12 +368,24 @@ def capture_interior(sim, camera, *, memory=True):
         if (admitted((actor.x, actor.y, actor.x+1, actor.y+1)) and
                 indoor_actor_visible(plan, player.x, player.y, actor.x, actor.y,
                                      minute, ambient_light=ambient)):
-            from worldseed.systems.npc_visits import guest_feet
+            from dataclasses import replace as seated_copy
+            from worldseed.systems.npc_visits import guest_feet, guest_seat
+            from worldseed.systems.trade_interiors import orientation
             gx,gy=guest_feet(plan,actor)
+            look = npc_look(sim, npc, uid, activity=actor.action)
+            if seat := guest_seat(plan,actor):
+                dx,dy = ((0,1),(-1,0),(0,-1),(1,0))[orientation(plan,seat)]
+                action = look.pose.action
+                if action not in ("dead","downed","sleep"):
+                    if action not in ("drink","talk","cheer","eat_meal"):
+                        action = "eat_meal" if "eating" in actor.action else "sit"
+                    look = seated_copy(look,pose=seated_copy(look.pose,dx=dx,dy=dy,action=action,seated=True))
+            elif look.pose.action=="sit" and actor.action.startswith("at the inn"):
+                look = seated_copy(look,pose=seated_copy(look.pose,action="idle"))
             actors.append(InteriorActorView('npc:'+uid, 'core:npc:'+npc.sex
                 if npc.sex in ('male', 'female') else 'core:npc',
                 WorldFoot(gx/UNIT, gy/UNIT, camera.center.z),
-                npc_look(sim, npc, uid, activity=actor.action)))
+                look))
         if len(actors) >= MAX_INTERIOR_ACTORS:
             raise ValueError('interior actor budget exceeded')
     from .cell_gates import visible
@@ -633,8 +645,9 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                 and row.content_id in ("core:chair_piece","core:bench_piece")):
             # Tuck the seat lip under the tabletop. Leave the walkable gap in
             # world units for the NPC's real approach, including on a reload.
-            dx,dy=((0,.83),(-.61,0),(0,-.52),(.61,0))[row.facing]
-            dx,dy=dx*camera.scale,dy*camera.scale
+            from worldseed.systems.npc_visits import SEAT_LIP
+            dx,dy=SEAT_LIP[row.facing]
+            dx,dy=dx*camera.scale/UNIT,dy*camera.scale/UNIT
             a,b,c,d=bounds
             bounds=(a+dx,b+dy,c+dx,d+dy)
         if mounted:
@@ -701,6 +714,13 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                     'interior-actor-contact:'+row.uid,*shadow_texture(),
                     foot_shadow,contact,opacity=.82)))
             body=(x-width/2, y-height, x+width/2, y)
+            # A diner on the far side sits in front of their chair back
+            # but behind the tabletop. Keep hands visible above the rim.
+            pose = getattr(row.look, "pose", None)
+            if getattr(pose, "seated", False) and pose.dy > 0:
+                scenery.append(((row.foot.y,row.uid),SpriteCommand(
+                    'interior-actor:'+row.uid,*source,body,(body,))))
+                continue
             if (scene.function=="mayoral_manor" and row.look and
                     row.look.pose.action in ("mayor_write","mayor_count")):
                 # Seat behind the front of the desk, so the desktop hides

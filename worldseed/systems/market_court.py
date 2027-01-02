@@ -204,3 +204,12 @@ def survey(d, roads, network, occupied, reserved, resources, farm, parcels):
     d.booths = _stalls(d,network,busy,dry,set(loop))
     for _,cells in d.booths:
         occupied.update(cells)
+    if d.plan.version >= 26:
+        # The circuit is a public square, including the open ground between
+        # the stalls. A vacant pitch must not become residential infill.
+        if loop:
+            xs, ys = zip(*loop)
+            occupied.update((x,y) for y in range(min(ys), max(ys)+1)
+                             for x in range(min(xs), max(xs)+1))
+        for _,cells in d.booths:
+            occupied.update(q for cell in cells for q in _neighbors(cell))

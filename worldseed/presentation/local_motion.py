@@ -165,6 +165,12 @@ class LocalMotion:
             return self.gait.pose(uid, original, now)
         if original.action in ('dead','downed'):
             return original
+        trip = self.travel.get(uid)
+        if trip and trip.start <= now < trip.start+trip.duration:
+            if getattr(self.looks.get(uid),'ferry',False):
+                return original
+            fraction = (now-trip.start)/trip.duration
+            return Pose(original.dx,original.dy,'walk',int(fraction*(1+len(trip.bends))*8)%8)
         if uid == self.viewer_id:
             if timed_pose is not None:
                 return timed_pose

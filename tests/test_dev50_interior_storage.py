@@ -35,7 +35,8 @@ class InteriorStorageTests(unittest.TestCase):
 
     def test_storage_profiles_and_tabletop_reference_distinct_real_content(self):
         profiles,buildings=catalog()
-        self.assertEqual(len(profiles),11)
+        self.assertEqual(len(profiles),13)
+        self.assertTrue({'core:brew_cask','core:clay_bin'} <= set(profiles))
         self.assertIn('core:tabletop',profiles)
         self.assertEqual(len({p.name for p in profiles.values()}),len(profiles))
         for profile in profiles.values():

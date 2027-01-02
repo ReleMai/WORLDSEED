@@ -743,7 +743,8 @@ class RoutePlanner:
         posts=[p for p in self.state.border_posts.values() if p.active and p.route_id==route_id]
         return min(posts,key=lambda p:abs(p.x-x)+abs(p.y-y)) if posts else None
 
-    def _physical_crossings(self,route_id:str,region:tuple[int,int],path:list[tuple[int,int]],known:list[dict])->list[CrossingPlan]:
+    def _physical_crossings(self,route_id:str,region:tuple[int,int],path:list[tuple[int,int]],known:list[dict],
+                            *, town_ends=(False,False))->list[CrossingPlan]:
         known_by_cell={(int(c.get("x",0)),int(c.get("y",0))):c for c in known}
         runs=[];start=None
         for index,cell in enumerate(path):
@@ -762,6 +763,15 @@ class RoutePlanner:
                 uid=str(known_row["uid"]);kind=str(known_row["kind"]);river_class=int(known_row.get("river_class",1))
             else:
                 kind="ford" if len(cells)<=2 else ("bridge" if len(cells)<=5 else "ferry")
+                # A town can maintain a supported timber span on a nearby
+                # approach. Keep portal contracts and open-water ferries.
+                near_town = (town_ends[0] and aidx <= 64 or
+                             town_ends[1] and len(path)-1-bidx <= 64)
+                if near_town and aidx and bidx+1 < len(path) and len(cells) <= 16:
+                    banks = [self.world.environment_at(WorldPos(*path[i],0))
+                             for i in (aidx-1,bidx+1)]
+                    if all(bank and not bank.open_water and bank.slope <= 50 for bank in banks):
+                        kind="bridge"
                 river_class=min(5,max(1,(len(cells)+1)//2))
                 uid=stable_plan_uid("crossing",route_id,f"local:{region[0]},{region[1]}:{seq}:{kind}",cells)
             landing_a=path[aidx-1] if aidx>0 else cells[0]
@@ -843,7 +853,9 @@ class RoutePlanner:
                         cx,cy=int(loc[0]),int(loc[1])
                         avoid.update((cx+dx,cy+dy) for dx,dy in CARDINALS)
                         avoid.add((cx,cy))
-            cache_key=(plan.uid,rx,ry,start,goal,int(infra.reroute_count),tuple(sorted(avoid)))
+            town_ends = tuple(at_end and getattr(getattr(skeletons.get(uid),"plan",None),"version",0) >= 26
+                              for at_end,uid in ((index==0,plan.origin),(index==len(regions)-1,plan.destination)))
+            cache_key=(plan.uid,rx,ry,start,goal,int(infra.reroute_count),tuple(sorted(avoid)),town_ends)
             projection = self._terrain_projection((rx, ry))
             cached=self._material_cache.get(cache_key)
             if cached is None or cached[2] != projection:
@@ -851,7 +863,7 @@ class RoutePlanner:
                     del self._material_cache[cache_key]
                 path=self._terrain_path(start,goal,(rx,ry),avoid,projection)
                 if len(path)<2:continue
-                local_crossings=self._physical_crossings(plan.uid,(rx,ry),path,known)
+                local_crossings=self._physical_crossings(plan.uid,(rx,ry),path,known,town_ends=town_ends)
                 self._material_cache[cache_key]=(path,local_crossings,projection)
             else:path,local_crossings,_=cached
             crossing_ids=[c.uid for c in local_crossings]

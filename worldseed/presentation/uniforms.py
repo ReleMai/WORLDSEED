@@ -38,6 +38,14 @@ def tailoring(body, role='', dye=None):
 def outfit(state,npc=None):
     from worldseed.systems.livery import worn_color
     gear = (getattr(state,'player_equipment',{}) if npc is None else getattr(npc,'equipment',{}))
+    role = getattr(npc,"occupation","")
+    if role=="innkeeper":
+        return Uniform("tapster",(107,41,36),(164,57,40),False)
+    if role=="healer":
+        from worldseed.systems.clinic import clinical_role
+        if clinical_role(npc)=="nurse":
+            return Uniform("nurse",(51,106,99),(64,132,127),False)
+        return Uniform("doctor",(38,58,91),(43,71,110),False)
     issued = hasattr(npc,'backstory') if npc is not None else hasattr(state,'frontier')
     color = worn_color(state,npc) if state is not None and gear and issued else None
     return tailoring(gear.get('body'),getattr(npc,'occupation',''),color)
@@ -47,6 +55,26 @@ def facing(figure,uniform,w,front,at):
     """Local seams bend with the neck and hips, even on the far side."""
     colors = ramp(uniform.facing)
     cut = uniform.cut
+    if cut in ("tapster","doctor","nurse"):
+        linen = {"tapster":(238,218,171), "doctor":(226,233,239), "nurse":(164,218,198)}[cut]
+        if figure.y < 0:
+            for side in (-1,1):
+                figure.line(linen,at(side*(w-2),3),at(-side*(w-3),18),w=2)
+        else:
+            a = max(3,w-3)
+            figure.poly(linen,at(-a+2,7),at(a-2,7),at(a+1,25),at(-a-1,25),border=INK)
+            for side in (-1,1):
+                figure.line(linen,at(side*(w-2),3),at(side*(a-2),9),w=2)
+            if cut=="tapster":
+                figure.line(BRASS,at(-3,4),at(0,7),at(3,4),w=2)
+                figure.line((127,48,29),at(-a,21),at(a,21),w=2)
+                figure.dot(INK,at(a,16),2)
+                figure.dot(BRASS,at(a,16))
+            else:
+                figure.line(colors[0],at(0,9),at(0,17),w=2)
+                figure.line(colors[0],at(-3,13),at(3,13),w=2)
+        figure.line((81,45,26),at(-w,18),at(w,18),w=2)
+        return
     if figure.body == 'core:marshal_plate' and cut == 'chain':
         # A short gorget follows the collar. Its clasp turns away with the
         # breastplate, leaving the metal visible below the throat.

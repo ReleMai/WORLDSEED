@@ -54,19 +54,10 @@ def footprint(sim, pos):
     if not physical or pos.z:
         return (0.,0.,1.,1.)
     shell = getattr(physical, 'shell_at', lambda p: None)(pos)
+    if shell and getattr(shell,'footprint',()):
+        from .building_shells import BuildingShell
+        return BuildingShell.wall_base(shell,pos.x,pos.y,ACTOR_FOOT_RADIUS)
     if shell:
-        # Recess the exposed timber of exterior walls by the foot radius.
-        # Boots can brush the wing from the lane but their centre still
-        # cannot enter a single solid cell. Keep thresholds and party walls.
-        if ((pos.x,pos.y) not in getattr(shell, 'entrances', ()) and
-                (pos.x,pos.y) != getattr(shell, 'entrance', None) and getattr(shell, 'footprint', ())):
-            x,y=pos.x,pos.y
-            radius=ACTOR_FOOT_RADIUS
-            cells=shell.footprint
-            return (0. if (x-1,y) in cells else radius,
-                    0. if (x,y-1) in cells else radius,
-                    1. if (x+1,y) in cells else 1.-radius,
-                    1. if (x,y+1) in cells else 1.-radius)
         return (0.,0.,1.,1.)
     if getattr(physical, 'board_at', lambda p: None)(pos):
         return (.12,.41,.88,.68)

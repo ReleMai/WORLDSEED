@@ -9,15 +9,21 @@ class Travel:
     start: float
     duration: float
     cells: frozenset
+    bends: tuple = ()
 
     def offset(self, now):
         left = max(0., min(1., 1.-(now-self.start)/self.duration))
+        if self.bends:
+            anchors = ((0.,0.),*self.bends,(self.dx,self.dy))
+            distance = (len(anchors)-1)*left
+            n = min(int(distance),len(anchors)-2)
+            return tuple(a + (b-a)*(distance-n) for a,b in zip(anchors[n],anchors[n+1]))
         return self.dx*left, self.dy*left
 
 
 def sample(previous, tracks, current, snapshot, now):
     result = {}
-    for uid, (foot, _) in current.items():
+    for uid, (foot, look) in current.items():
         if not uid.startswith("actor:caravan:") or uid not in tracks:
             continue
         step = tracks[uid]
@@ -31,9 +37,20 @@ def sample(previous, tracks, current, snapshot, now):
             continue
         x,y,z = old.cell
         a,b,c = foot.cell
-        if z != c or abs(x-a)>1 or abs(y-b)>1 or (foot.x-old.x)**2+(foot.y-old.y)**2 > 2.26:
+        if z != c:
             continue
-        cells = frozenset(((x,y,z),(a,b,c),(a,y,z),(x,b,z)))
+        past = getattr(look,'past',())
+        bends = ()
+        if (x,y) in past:
+            # A fast leg can cross several cells during one clock update.
+            # Follow the admitted street through its turns, never its chord.
+            route = past[:past.index((x,y))]
+            cells = frozenset(((x,y,z),(a,b,c),*((u,v,z) for u,v in route)))
+            bends = tuple((u+.5-foot.x,v+.5-foot.y) for u,v in route)
+        elif abs(x-a)<=1 and abs(y-b)<=1 and (foot.x-old.x)**2+(foot.y-old.y)**2 <= 2.26:
+            cells = frozenset(((x,y,z),(a,b,c),(a,y,z),(x,b,z)))
+        else:
+            continue
         if not cells <= snapshot.current_cells:
             continue
         # Carry fractional travel into the next step without moving the simulation.
@@ -42,7 +59,8 @@ def sample(previous, tracks, current, snapshot, now):
             cells |= tail.cells
         dx += old.x-foot.x
         dy += old.y-foot.y
-        if dx*dx+dy*dy <= 3. and len(cells) <= 8:
-            duration = min(.45,max(.085, now-step.at)) if step.at >= 0 else .32
-            result[uid] = Travel(dx,dy,now,duration,cells)
+        if len(cells) <= 12:
+            duration = getattr(look,'travel_seconds',0.) or (
+                min(.45,max(.085, now-step.at)) if step.at >= 0 else .32)
+            result[uid] = Travel(dx,dy,now,duration,cells,bends)
     return result

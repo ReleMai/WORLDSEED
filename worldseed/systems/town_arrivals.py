@@ -127,6 +127,58 @@ def _warm_street(sim, center):
     sim.resources.pre_generate(center, radius, persist=True)
 
 
+def gate_approach(sim, uid):
+    """Arrive looking down a continuous stretch of street toward a real gate."""
+    from .foot_collision import resident_at, sweep
+    physical = sim.settlement_physicalization
+    plan = physical.skeleton_for(uid).plan
+    posts = []
+    for point in physical.watch_posts.get(uid, ()):
+        cell = physical.cell_at(point)
+        if cell and cell.structure_piece_role == "town_gate":
+            # Span 4 is a vertical wall. The other spans face north/south.
+            horizontal = cell.gate_span == 4
+            delta = point.x-plan.anchor_x if horizontal else point.y-plan.anchor_y
+            sign = 1 if delta >= 0 else -1
+            step = (sign,0) if horizontal else (0,sign)
+            posts.append((cell.gate_span != 2, -abs(delta), point.y, point.x, step))
+    best = None
+    for _, _, y, x, (dx,dy) in sorted(posts)[:8]:
+        p = WorldPos(x,y)
+        _warm_street(sim, p)
+        for distance in range(1,4):
+            q = p.moved(dx,dy)
+            cell = physical.cell_at(q)
+            if (not cell or not cell.road_ids or cell.settlement_id != uid
+                    or not physical.passable(q) or not sim._prepared_shell_landing(q)
+                    or physical.board_at(q) or resident_at(sim,q)
+                    or sweep(sim,p.x+.5,p.y+.5,dx,dy,0) < 1.):
+                break
+            p = q
+            if distance == 3:
+                return p
+            if not best or distance > best[0]:
+                best = distance, p
+    if best:
+        return best[1]
+    # Unfortified settlements still have a surveyed edge of the public
+    # street network. Do not drop a new arrival in the market by default.
+    for x,y in sorted(getattr(plan,"gateway_cells",()))[:8]:
+        point = WorldPos(x,y)
+        cell = physical.cell_at(point)
+        if not cell or not cell.road_ids or cell.settlement_id != uid:
+            continue
+        _warm_street(sim,point)
+        if (physical.passable(point) and sim._prepared_shell_landing(point)
+                and not physical.board_at(point) and not resident_at(sim,point)):
+            for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                other = physical.cell_at(point.moved(dx,dy))
+                if (other and other.road_ids and other.settlement_id == uid
+                        and sweep(sim,x+.5,y+.5,dx,dy,0) == 1.):
+                    return point
+    return None
+
+
 def public_street(sim, uid):
     """Find a street on the final plan, with space to walk off in at least two directions."""
     from .foot_collision import resident_at, sweep
@@ -177,6 +229,9 @@ def landing(sim, fallback):
             town = sim.state.settlements[uid]
             if ((town.region_x,town.region_y) == (region.x,region.y)
                     and town.is_capital == (sim.state.player_origin == "capital")):
+                if sim.world.settlement_plan_version >= 26 and sim.state.player_origin == "village":
+                    if point := gate_approach(sim,uid):
+                        return point
                 if point := public_street(sim,uid):
                     return point
         raise NoFrontage("No clear street by a tavern in this settlement.")

@@ -215,6 +215,8 @@ class SettlementPopulationBinder:
                     person.backstory["dune_mail"] = "yes"
         from .inn_staff import hire
         hire(skeleton, representatives)
+        from . import potters
+        potters.staff(settlement, skeleton, representatives, self.seed)
         homes = sorted(
             (
                 structure for structure in skeleton.structures

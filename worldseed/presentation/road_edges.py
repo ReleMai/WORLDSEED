@@ -11,6 +11,7 @@ from .surface_margins import FURROW, DIRT, GRAVEL, texture, approach
 # Bits 8..11 denote a change in paving, ordered like the cardinal links.
 CORNERS = ((EAST|NORTH,1,-1,16), (EAST|SOUTH,1,1,32),
            (WEST|SOUTH,-1,1,64), (WEST|NORTH,-1,-1,128))
+BRIDGE_DECK = 1 << 12
 
 
 def soft_ground(piece):
@@ -61,7 +62,8 @@ def join_roads(objects, cells):
     lanes = {p:v for p,v in cells.items() if p not in fields} if fields else cells
     return tuple(replace(row,variant=connectivity(fields,row.foot.cell) & 15)
                  if row.content_id == FURROW and row.foot.cell in fields else
-                 replace(row,variant=connectivity(lanes,row.foot.cell))
+                 replace(row,variant=connectivity(lanes,row.foot.cell) |
+                         (BRIDGE_DECK if 'bridge_deck' in getattr(row,'tags',()) else 0))
                  if soft_ground(row) and lanes.get(row.foot.cell) else row
                  for row in objects)
 
@@ -147,7 +149,37 @@ def _dock(pg, path, links):
     return out
 
 
+@lru_cache(maxsize=16)
+def _bridge(pg, links):
+    """Continuous transverse boards. Rails leave space at each joined edge."""
+    from .civic_art import shade
+    out = pg.Surface((64,64),pg.SRCALPHA)
+    out.fill('#392118')
+    for y in range(0,64,8):
+        tone = (y*13)%23-11
+        pg.draw.rect(out,shade((145,85,45),tone),(0,y,64,7))
+        pg.draw.line(out,'#c99459',(0,y),(63,y))
+        pg.draw.line(out,'#764220',(y//3,y+4),(y//3+39,y+4))
+        for x in (8,55):
+            pg.draw.circle(out,'#432819',(x,y+3),2)
+            out.set_at((x,y+2),'#caa969')
+    if links & (EAST|WEST) and not links & (NORTH|SOUTH):
+        out = pg.transform.rotate(out,90)
+    for bit,a,b in ((NORTH,(0,3),(63,3)),(SOUTH,(0,60),(63,60)),
+                    (WEST,(3,0),(3,63)),(EAST,(60,0),(60,63))):
+        if links & bit:
+            continue
+        for width,color in ((7,'#392118'),(5,'#78462a'),(2,'#e8b36d')):
+            pg.draw.line(out,color,a,b,width)
+        center = ((a[0]+b[0])//2,(a[1]+b[1])//2)
+        for radius,color in ((5,'#261711'),(4,'#be894c'),(2,'#684629')):
+            pg.draw.circle(out,color,center,radius)
+    return out
+
+
 def surface(pg,visuals,piece_id,material,tags,mask,category='road'):
+    if mask & BRIDGE_DECK:
+        return _bridge(pg,mask & 15)
     path=visuals.settlement_material_path(category,material,tags,piece_id)
     if piece_id == "core:dock_walk_piece" and path:
         return _dock(pg, path, mask & 15)

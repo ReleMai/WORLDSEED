@@ -13,7 +13,7 @@ TITLES = {
     "inn": ("The Last Tankard","Seven Paces"),
     "fish": ("Still Water","Reed Beds"), "cave": ("Deep Earth","Under Slate","Hollows"),
     "fight": ("Draw Steel","The Watch","To Arms","Unbroken"), "harbor": ("Safe Harbor",)}
-ICONS = dict(sword="iron_sword",heart="red_wine",bread="rustic_bread",key="key",
+ICONS = dict(ale="small_ale",coin="copper_coin",clay="clay_pot",sword="iron_sword",heart="red_wine",bread="rustic_bread",key="key",
              water="waterskin",boot="leather_bracers",wound="bandage",eye="lockpick",
              moon="moonmint_cooler",snow="water_flask",fire="flame_arrow")
 

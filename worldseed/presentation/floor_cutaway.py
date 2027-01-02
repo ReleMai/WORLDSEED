@@ -34,7 +34,7 @@ def room_cameras(camera, space):
     fit=min(camera.width_px/(right-left+1),camera.height_px/(bottom-top+1))
     tile = max(camera.scale*2.15, density/units_per_metre,
                min(fit*.70, camera.scale*3.1, 62./units_per_metre))
-    detail = focus_floor(replace(camera, tile_px=tile/camera.zoom), space)
+    detail = replace(camera, tile_px=tile/camera.zoom)
     return focus_floor(camera, space), detail
 
 

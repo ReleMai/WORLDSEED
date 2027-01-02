@@ -132,6 +132,7 @@ def attempt(sim, cmd):
                              source_kind="market", witness_uids=seen)
     from .skills import practice
     practice(sim, "stealth", 3)
+    practice(sim, "stealing", 3)
     from .stolen_goods import record
     record(sim, cmd.item_id, cmd.amount, owner=owner, settlement=town.uid, source="market",
            origin=offer.property_id, witness_uids=seen)

@@ -25,10 +25,15 @@ def grouped_target(plan, room, name, count, w, h):
     if name == "lamp_stand":
         if plan.function == "prison" and room.name in ("Guard bedroom","Evidence room"):
             return (r.x+r.w-1150 if room.name=="Guard bedroom" else r.x+500),r.y+r.h-1200
-        # Stand lights just outside the walking lane. Alternate ends and sides.
-        dx = min(3400, max(0, r.w//2-1000))
-        dy = min(2400, max(0, r.h//2-1000))
-        return cx+(-dx if count%2 == 0 else dx)-w//2, cy+(-dy if count%4 in (0,3) else dy)-h//2
+        # Light the long walls at opposite quarters, never the centre aisle.
+        u,v = ((24,0),(76,100),(76,0),(24,100))[count%4]
+        if r.h>r.w:
+            u,v=v,u
+        return (r.x+500+u*(r.w-w-1000)//100, r.y+500+v*(r.h-h-1000)//100)
+    if name in ("pottery_wheel", "hospital_bed", "brewery_vat"):
+        # Repeat a bank of work places along the long side of the room.
+        offset = (20,80,50)[count%3]
+        return (r.x+(r.w-w)*offset//100, r.y+650)
     if name == "frontier_mayoral_manor":
         return cx-w//2, r.y+2750
     if name == "votive_altar":

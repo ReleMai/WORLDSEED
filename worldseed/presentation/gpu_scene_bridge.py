@@ -594,10 +594,13 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             x,y=camera.to_screen(viewer)
             half=camera.scale*(.775 if viewer_look else .4)
             body=(x-half,y-camera.scale*1.55,x+half,y)
-            # Composite the player underneath a foreground battlement. Its
-            # localized fade leaves the silhouette readable behind the stone.
+            # A foreground building or battlement covers the viewer's near
+            # shoulder. The open street in front stays fully visible.
             front = next((i for i, c in enumerate(scenery)
-                          if c.visual_id in elevations and c.fade_radius and not c.remembered),
+                          if not c.remembered and (
+                              (c.visual_id in elevations and c.fade_radius) or
+                              (c.visual_id.startswith('building:') and
+                               keys[c.visual_id][1] > viewer.y))),
                          len(scenery))
             scenery.insert(front, SpriteCommand('actor:gpu-viewer',*player_source,body,(body,),light_foot=0.))
 

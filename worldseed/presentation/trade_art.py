@@ -14,6 +14,10 @@ NAMES = frozenset(("chair small_table house_chest millstone cupboard market_stal
 
 
 def kind(piece_id,uid):
+    from .fixture_art import NEW_FITTINGS
+    prop = piece_id.removeprefix("core:").removesuffix("_piece")
+    if prop in NEW_FITTINGS:
+        return prop
     override = {"core:house_hearth_piece":"hearth", "core:frontier_mayoral_manor":"mayor_desk",
                 "core:oak_dresser_piece":"pantry", "core:wicker_hamper_piece":"hamper"}
     if piece_id in override:
@@ -31,6 +35,9 @@ def kind(piece_id,uid):
 
 @lru_cache(maxsize=96)
 def frame(pg, name, index):
+    from .fixture_art import NEW_FITTINGS, workshop_plate
+    if name in NEW_FITTINGS:
+        return workshop_plate(pg,name)
     if name not in NAMES:
         return None
     sheet = _sheet(pg,name)

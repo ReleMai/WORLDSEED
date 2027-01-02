@@ -44,6 +44,9 @@ def identity(key, index):
 
 def branches(key):
     group = SKILLS[key].group
+    if key == "stealing":
+        from .rummage import TREE
+        return TREE
     if key == "lockpicking":
         from .lockpicking import TREE
         return TREE
@@ -91,6 +94,8 @@ def attributes(skill):
     item = SKILLS[skill]
     if skill == 'stealth':
         return ('agility','perception','endurance','insight')
+    if skill == 'stealing':
+        return ('strength','dexterity','perception','focus')
     if skill == 'lockpicking':
         return ('dexterity','insight','focus','perception')
     related = {

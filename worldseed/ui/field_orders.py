@@ -15,7 +15,7 @@ from .session import RouteState
 def _icon(pg, action):
     path = Path(__file__).resolve().parents[1] / 'assets' / 'sprites' / 'ui' / 'field_orders.png'
     sheet = pg.image.load(str(path))
-    return sheet.subsurface((32 if action=='harvest' else 0,0,32,32)).copy()
+    return sheet.subsurface(({'gather':64,'resource':64,'harvest':32}.get(action,0),0,32,32)).copy()
 
 
 def _cell(view, pos):
@@ -39,7 +39,7 @@ def _draw(term, view, action, start, cursor, selection):
             c,d = point(right+1,bottom+1)
             return pg.Rect(a,b,c-a,d-b)
         ready = (165,232,141)
-        noun = 'ground piles' if action=='gather' else 'plants'
+        noun = {'resource':'resources','gather':'ground piles'}.get(action,'plants')
         prompt = f'Drag across {noun}   ·   Esc to cancel'
         if start is not None:
             x1,x2 = sorted((start[0],cursor[0]))
@@ -133,7 +133,11 @@ def run(ctx, term, nav, action):
     try:
         with driver.pause_realtime() if driver else nullcontext():
             paint()
-            plots = drag(term,sim,action)
+            selector = None
+            if action=='resource':
+                from .resource_orders import select_area
+                selector = lambda a,b: select_area(ctx,a,b)
+            plots = drag(term,sim,action,select=selector)
     finally:
         nav.pop()
     if plots is None:
@@ -141,6 +145,9 @@ def run(ctx, term, nav, action):
     if action=='gather':
         from .auto_pickup import collect_area
         return collect_area(sim,ctx.player_id,plots,ApproachWalk(term,sim,paint))
+    if action=='resource':
+        from .resource_orders import gather
+        return gather(ctx, plots, ApproachWalk(term, sim, paint))
     if not plots:
         return ('No ripe permitted plants. Other owners require a job or individual action.'
                 if action == 'harvest' else 'No visible weeds on land you can tend.')

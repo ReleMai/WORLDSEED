@@ -16,6 +16,9 @@ class Stride:
     start: float = 0.
     path: tuple = ()
     length: float = 0.
+    travel: float = 0.
+    phase: int = 0
+    heading: tuple = (0,1)
 
     def follow(self, previous, now, plan):
         # Consume the same corner(s) the fixed tick just passed. A straight
@@ -35,14 +38,18 @@ class Stride:
         voids = _expanded_obstacles(floor_voids(plan), ACTOR_RADIUS)
         if all(segment_clear(plan, a, b) and _visible(a, b, voids) for a, b in edges):
             self.path, self.length, self.start = tuple(edges), length, now
+            self.travel = (previous.travel+length) % (1.35*UNIT)
 
     def point(self, now):
         distance = max(0., now-self.start) * UNIT / REALTIME_SECONDS_PER_GAME_MINUTE
         if distance < self.length:
+            from worldseed.presentation.actor_poses import heading
+            self.phase = int(((self.travel-self.length+distance)/(1.35*UNIT) % 1)*8)
             for a, b in self.path:
                 dx, dy = b[0]-a[0], b[1]-a[1]
                 step = hypot(dx, dy)
                 if distance < step:
+                    self.heading = heading(dx,dy)
                     return round(a[0]+dx*distance/step), round(a[1]+dy*distance/step)
                 distance -= step
         self.path = ()
@@ -130,6 +137,16 @@ def gpu_steps(term, ctx, commands, now):
                 a, b, c, d = cmd.bounds
                 body = (a+dx, b+dy, c+dx, d+dy)
                 rows[i] = replace(cmd, bounds=body, clip_rects=(body,))
+                # The gait sampler sees only the next tick endpoint. Keep
+                # animating for the entire projected stride, including turns.
+                motion = term._local_motion
+                look = getattr(motion,"looks",{}).get(cmd.visual_id)
+                if look and motion.materials and look.pose.action not in ("dead","downed","sleep"):
+                    from worldseed.presentation.actor_poses import Pose
+                    stride = term._indoor_strides[uid[4:]]
+                    pose = Pose(*stride.heading,"walk",stride.phase)
+                    key,rev,pixels,w,h = motion.materials.character(replace(look,pose=pose))
+                    rows[i] = replace(rows[i],texture_id=key,revision=rev,rgba=pixels,image_w=w,image_h=h)
         commands = tuple(rows)
         term._local_motion.settle = True
     ctx["moving"] = bool(offsets)

@@ -19,7 +19,7 @@ class SurfaceVisibilityTests(unittest.TestCase):
             has_talent=lambda _: False, clock=SimpleNamespace(minute=720),
             environment=SimpleNamespace(visual_conditions=lambda *_: (weather, light)))
         surface = WorldPos(0, 0)
-        self.assertEqual(Simulation.visibility_radius(sim, surface), 11)
+        self.assertEqual(Simulation.visibility_radius(sim, surface), 14)
         self.assertEqual(Simulation.visibility_radius(sim, WorldPos(0, 0, -1)), 5)
         light.ambient_light = 8000
         self.assertEqual(Simulation.visibility_radius(sim, surface), 3)
@@ -94,8 +94,9 @@ class SurfaceVisibilityTests(unittest.TestCase):
         self.assertIsNotNone(frame.ground[0].sight_mask)
         self.assertIsNone(house.sight_mask)
         self.assertTrue(all(c-a == 2*30 for a,b,c,d in house.clip_rects))
-        self.assertEqual(frame.scenery[-1].visual_id, 'actor:gpu-viewer')
-        self.assertIsNone(frame.scenery[-1].sight_mask)
+        actor = next(c for c in frame.scenery if c.visual_id == 'actor:gpu-viewer')
+        self.assertLess(frame.scenery.index(actor),frame.scenery.index(house))
+        self.assertIsNone(actor.sight_mask)
 
 
 class MistPixels(unittest.TestCase):

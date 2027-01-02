@@ -6,7 +6,7 @@ ACTIONS = {
     "tavern": ("joining a table", ("chair", "bench", "table", "counter")),
     "learn": ("studying", ("desk", "chair", "bench", "shelf")),
     "worship": ("praying", ("bench", "chair", "altar")),
-    "heal": ("receiving care", ("chair", "bench", "bed")),
+    "heal": ("receiving care", ("hospital_bed", "chair", "bench", "bed")),
     "eat": ("buying food", ("stall", "counter", "table")),
     "commerce_buy": ("buying goods", ("stall", "counter", "table")),
     "commerce_sell": ("selling goods", ("stall", "counter", "table")),
@@ -96,14 +96,25 @@ def _places(system, plan, actor, action):
         yield x, y
 
 
-def guest_feet(plan, actor):
-    """Align seated patrons to the seat lip without moving their pathing point."""
-    if getattr(actor,"action","")=="at the inn" and not actor.waypoints:
+def guest_seat(plan, actor):
+    if (getattr(actor,"action","").partition(" (")[0] in
+            ("at the inn","drinking ale","socializing","playing dice","eating") and not actor.waypoints):
         for f in plan.furniture:
             if f.piece_id not in {"core:chair_piece","core:bench_piece"}:
                 continue
             if (actor.x,actor.y) in standing_points(f):
-                return ((actor.x+f.x+f.w//2)//2, (actor.y+f.y+f.h//2)//2)
+                return f
+
+
+# Same shift as the visible chair. Keep the collision and arrival points on the floor.
+SEAT_LIP = ((0,830),(-610,0),(0,-520),(610,0))
+
+
+def guest_feet(plan, actor):
+    from .trade_interiors import orientation
+    if seat := guest_seat(plan,actor):
+        dx,dy = SEAT_LIP[orientation(plan,seat)]
+        return seat.x+seat.w//2+dx, seat.y+seat.h//2+dy+300
     return actor.x,actor.y
 
 

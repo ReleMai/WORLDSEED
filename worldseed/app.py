@@ -522,6 +522,8 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
     else:
         pos=WorldPos(int(pp['x']),int(pp['y']),int(pp.get('z',0)))
 
+    if hasattr(progress, "survey") and prepare_world:
+        progress.survey(world,pos)
     if is_new and (prepare_world or opening_night or opening_shop):
         # Even reduced tool starts need resident woodland to validate both
         # the survivor and the hunters without generating on a movement path.
@@ -2972,6 +2974,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     harvest=None if building_part or shell or homestead else harvest_action(ctx,target,distance)
     if harvest:
         rows.append(('gather',harvest.label))
+        if harvest.feature and getattr(term,'pg',None):
+            rows.append(('resource_area','Gather resources · drag area'))
     water=None
     source=''
     if not building_part and not shell and distance<=1 and hasattr(sim,'water_access'):
@@ -3082,7 +3086,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             result=_world_context_menu(ctx,term,point,selected_layer=selection)
             if result==UI_BACK:continue
             return result
-        if choice in ('weed_area','harvest_area','gather_area'):
+        if choice in ('weed_area','harvest_area','gather_area','resource_area'):
             from worldseed.ui.field_orders import run
             result=run(ctx,term,nav,choice.split('_',1)[0])
             if result is None:continue
@@ -3687,6 +3691,10 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
                     'roles':list(item.utility_roles) if item else [],
                     'unit_mass_kg':item.mass_g/1000 if item else 0}
             output.update(projected.get(iid,{}))
+            points = getattr(sim.state,"craft_expertise",{}).get(output["id"],0)
+            if points:
+                from worldseed.systems.pottery import rank
+                output["expertise"] = points, rank(sim.state, output["id"])
             describe_output(output,reg,preference)
             outputs.append(output)
         inputs=sim.crafting.ingredient_rows(r,inv,preference=preference)
@@ -5294,13 +5302,18 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             rows=[('inspect',f'Inspect {label}'),('use',f'Use {label}')]
             if plan.function=='market' and furniture.piece_id=='core:market_stall_piece':
                 rows[1]=('counter_trade','Speak to the merchant · browse stock')
-            if furniture.piece_id in ("core:corner_settee_piece","core:straw_pallet_piece"):
+            if furniture.piece_id in ("core:corner_settee_piece","core:straw_pallet_piece","core:hospital_bed_piece"):
                 verb="Sleep" if furniture.piece_id=="core:straw_pallet_piece" else "Rest"
                 rows[1]=("rest_here",f"{verb} on {label} · choose duration")
         if plan.function == "inn":
             from worldseed.systems.taverns import booked, rest_minutes
             if booked(sim, plan, furniture.uid) and rest_minutes(sim, plan) >= 30:
                 rows.insert(0, ('sleep_inn', f'Sleep in your room · {rest_minutes(sim, plan)} min'))
+        from worldseed.systems import pottery
+        if furniture.piece_id == pottery.WHEEL:
+            rows.insert(0, ("throw","Throw clay · choose a pattern"))
+        elif furniture.piece_id == pottery.KILN:
+            rows.insert(0, ("fire","Fire an unfired vessel"))
         if sim.interiors.can_rearrange(furniture):rows.append(('move',f'Reposition {label} freely'))
     from worldseed.systems import remains, aftermath
     from worldseed.ui import combat_result
@@ -5367,12 +5380,17 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     while True:
         choice=_select(term,nav.current.title,rows,state=nav.current,
                        subtitle='Objects use their actual position and outline.',presentation='world_context')
+        if choice in ("throw","fire") and choice in dict(rows):
+            from worldseed.ui.pottery import play
+            return play(ctx,term,furniture,choice) or UI_BACK
         if choice=="wash" and choice in dict(rows):
             sim.execute(UseInteriorFurnitureCommand(ctx.player_id,furniture.uid,"wash"))
             return sim.log[-1].message if sim.log else UI_BACK
         if choice=="rest_here" and choice in dict(rows):
             if not sim.interiors.furniture_in_reach(furniture.uid,1500):
                 return "Move closer to rest."
+            if furniture.piece_id == "core:hospital_bed_piece" and sim.interiors.furniture_use_status(furniture.uid) != "available":
+                return "This infirmary bed is in use."
             from worldseed.sim.commands import RestCommand
             child=nav.push(RouteState("furniture-rest", "How long?"))
             lengths=[(str(t),f"{t} minutes" if t<60 else f"{t//60} h") for t in (30,60,120,240,480)]
@@ -5739,6 +5757,7 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                 continue
     finally:
         if hasattr(term,'_live_panels'):term._live_panels=None
+        if hasattr(term,'_craft_menu_request'):term._craft_menu_request=None
         # Export bounded in-memory timing percentiles at session exit; local
         # JSONL diagnostics can still be recovered after a Python exception.
         # The player decides whether to package/share any of this information.

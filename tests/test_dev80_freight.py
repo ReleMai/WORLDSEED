@@ -225,6 +225,23 @@ class FreightTests(unittest.TestCase):
         crossing.blocked = True
         self.assertFalse(visible_caravans(self.sim))
 
+    def test_ferry_keeps_train_in_view_only_on_the_booked_span(self):
+        self.e.start_caravans(120)
+        self.sim.clock.minute = 249
+        dry, = visible_caravans(self.sim)
+        self.assertGreater(dry.travel_seconds,1.)
+        self.terrain.tags = ("water",)
+        span = Box(kind="ferry",condition=100,blocked=False,cells=[(dry.x,dry.y),*dry.trail])
+        self.sim.settlement_physicalization.crossing_at = lambda _:span
+        deck, = visible_caravans(self.sim)
+        self.assertEqual(deck.trail,dry.trail)
+        self.assertEqual(deck.ferry,frozenset(span.cells))
+        span.blocked = True
+        self.assertFalse(visible_caravans(self.sim))
+        span.blocked = False
+        span.cells.pop(0)
+        self.assertFalse(visible_caravans(self.sim))
+
     def test_rejects_missing_market_and_insufficient_hands(self):
         self.a.labor_pool = {'general':1,'guard':4}
         self.e.start_caravans(120)

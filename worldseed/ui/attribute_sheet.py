@@ -183,7 +183,7 @@ def read(term,sim,nav,motion=None,index=None):
     if motion:
         route.payload['turn'] = motion
         from .page_sound import turn
-        turn(term)
+        turn(term,motion)
     try:
         if not hasattr(term,"_floating_feature_shell"):
             return _text(term,sim,nav,route)
@@ -195,7 +195,7 @@ def read(term,sim,nav,motion=None,index=None):
             if token=="BOOK:close" or (token.startswith("BOOK:tab:") and token[9:] in skill_pages.TABS):
                 if index and token!="BOOK:close":
                     from .skill_journal import _turn
-                    _turn(term,route,-1)
+                    _turn(term,route,-1,4 if token[9:]=="Combat" else 1)
                     index.payload.update(turn=route.payload.get("turn"),returning=True)
                 return token
             if token in ("RESIZE","UI_REDRAW"):continue

@@ -678,6 +678,15 @@ class Simulation:
             if isinstance(command,MoveFurnitureCommand):
                 self._message(self.interiors.rearrange(command.furniture_uid,command.x,command.y));return result
             if isinstance(command,UseInteriorFurnitureCommand):
+                if command.action in ("throw","fire"):
+                    from worldseed.systems import pottery
+                    result.chat_reply, duration = pottery.operate(self,command)
+                    if duration:
+                        self.turn += 1
+                        self._advance_time(duration)
+                        self._post_action()
+                    self._message(result.chat_reply)
+                    return result
                 if command.action=="wash":
                     from worldseed.systems.washbasin import wash
                     self._message(wash(self.interiors,command.furniture_uid))
@@ -1798,9 +1807,11 @@ class Simulation:
         # Weather visibility scales range before illumination. Clear daylight is
         # close to full range; fog/storm and darkness contract it naturally.
         ambient=int(getattr(lighting,'ambient_light',65535))
-        # Open daylight gives three more cells of surface sight. Keep the
-        # existing night and cave ranges, LOS rays and 16-cell work budget.
+        # Give moving people room at the edge of open daylight. Dense fog,
+        # night and caves retain their ranges. The same rays admit land and actors.
         horizon=max(0,min(3,(ambient-22000)//9000))
+        if visibility>=7 and ambient>=36000 and int(weather.get("fog",0))<30:
+            horizon += 3
         radius=(base+horizon)*visibility//8
         if ambient<11000:radius=radius*48//100
         elif ambient<22000:radius=radius*62//100
@@ -2915,6 +2926,8 @@ class Simulation:
             return False
         self._message(self.nutrition.consume_item(cmd.item_id, self.entities.get(cmd.actor, Vitals), self.clock.minute))
         workshop_perks.eaten(self.state,self.entities.get(cmd.actor,Vitals),cmd.item_id)
+        from worldseed.systems.moodlets import table_service
+        table_service(self,item)
         self.disease.food_exposure(cmd.item_id, self.clock.minute, self.turn)
         return True
 
@@ -2925,6 +2938,9 @@ class Simulation:
             return False
         before = meal.portions
         self._message(self.nutrition.consume_meal(meal, self.entities.get(cmd.actor, Vitals), self.clock.minute))
+        if meal.portions < before:
+            from worldseed.systems.moodlets import table_service
+            table_service(self)
         return meal.portions < before
 
     def water_access(self, target:WorldPos|None=None)->WaterAccess:
@@ -3751,6 +3767,8 @@ class Simulation:
             self._message("The property's settlement record is unavailable.");return
         from worldseed.systems.rummage import disturb
         disturb(self,cmd)
+        from worldseed.systems.skills import practice
+        practice(self,"stealing",3)
         witnesses=list(self.stealth.witnesses(self.player_pos,self.clock.minute,town.uid))
         container.items[cmd.item_id]-=amount
         if container.items[cmd.item_id]<=0:

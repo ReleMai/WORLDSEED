@@ -1418,6 +1418,8 @@ class LivingWorldState:
     player_work_queue: list[dict] = field(default_factory=list)
     player_stolen_goods: dict[str, list[dict]] = field(default_factory=dict)
     player_unfinished_crafts: dict[str,dict] = field(default_factory=dict)
+    craft_expertise: dict[str,int] = field(default_factory=dict)
+    unfired_vessel: dict = field(default_factory=dict)
     player_party: list[str] = field(default_factory=list)
     party_order: str = "follow"
     party_target: str = ""
@@ -1581,6 +1583,8 @@ class LivingWorldState:
             "player_work_queue": [dict(job) for job in self.player_work_queue],
             "player_stolen_goods": deepcopy(self.player_stolen_goods),
             "player_unfinished_crafts": deepcopy(self.player_unfinished_crafts),
+            "craft_expertise": dict(self.craft_expertise),
+            "unfired_vessel": deepcopy(self.unfired_vessel),
             "player_party": list(self.player_party), "party_order": self.party_order,
             "party_target": self.party_target, "combat_forms": {k:dict(v) for k,v in self.combat_forms.items()},
             "tactical_support": list(self.tactical_support),
@@ -1728,6 +1732,11 @@ class LivingWorldState:
         if not valid_projects(raw.get("player_unfinished_crafts", {})):
             raise ValueError("invalid unfinished crafting projects")
         s.player_unfinished_crafts = deepcopy(raw.get("player_unfinished_crafts", {}))
+        from .pottery import valid as valid_expertise
+        if not valid_expertise(raw):
+            raise ValueError("Invalid craft expertise or unfired vessel")
+        s.craft_expertise = dict(raw.get("craft_expertise",{}))
+        s.unfired_vessel = deepcopy(raw.get("unfired_vessel",{}))
         from worldseed.systems.work_queue import valid_queue
         if not valid_queue(raw.get("player_work_queue", [])):
             raise ValueError("invalid player work queue")

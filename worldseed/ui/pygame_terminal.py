@@ -534,6 +534,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         if queued:self._pause_after_job=True
                     elif driver and event.type==pg.MOUSEBUTTONDOWN and event.button==1 and any(b.collidepoint(event.pos) for b,_ in pace_buttons):
                         driver.play(next(i for b,i in pace_buttons if b.collidepoint(event.pos)))
+                    elif interruptible and live and (token := menu_timer.menu_request(pg,event,live)):
+                        # Let the command settle its paid minutes and reserved inputs
+                        # before the new panel can issue a second command.
+                        self._craft_menu_request=token
+                        paused=True
+                        if queued:self._pause_after_job=True
                     elif getattr(self,'_field_pace',False) and (
                             event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE
                             or event.type==pg.MOUSEBUTTONDOWN and event.button==3):
@@ -700,6 +706,12 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
 
     def read_key(self) -> str:
         live = getattr(self, '_live_panels', None)
+        if live and getattr(self,"_craft_menu_request",None):
+            if self._input_mode!="world":
+                from .live_panels import ReturnToWorld
+                raise ReturnToWorld()
+            token,self._craft_menu_request = self._craft_menu_request,None
+            return token
         token = self._read_key()
         if live and self._input_mode in ('ui', 'text'):
             if token.startswith('INTERIOR_MOVE:'):
@@ -1750,8 +1762,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             active=i==selected or row.move(x,y).collidepoint(self._last_mouse)
             pg.draw.rect(surface,(40,72,71) if active else self._theme['panel2'],row,border_radius=4)
             pg.draw.rect(surface,self._theme['accent'] if active else self._theme['edge'],row,1,border_radius=4)
-            surf=self.small_font.render(self._fit_ui_text(name,self.small_font,w-32),True,self._theme['text'])
-            surface.blit(surf,(row.x+10,row.centery-surf.get_height()//2))
+            indent = 0
+            if 'drag area' in name:
+                from .field_orders import _icon
+                action = 'gather' if 'Gather' in name else name.split()[0].lower()
+                stamp = _icon(getattr(self,'_native_pg',pg),action)
+                surface.blit(stamp,(row.x+3,row.y))
+                indent = 30
+            surf=self.small_font.render(self._fit_ui_text(name,self.small_font,w-32-indent),True,self._theme['text'])
+            surface.blit(surf,(row.x+10+indent,row.centery-surf.get_height()//2))
         if opening and not self._reduced_motion:
             start=pg.time.get_ticks();base=screen.copy()
             while True:

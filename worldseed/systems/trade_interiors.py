@@ -94,6 +94,8 @@ def _best(plan, room, fixture, target, protected, occupied):
             continue
         if any((x-u)**2+(y-v)**2<3200**2 for u,v in lamps):
             continue
+        if lamp and min(x-r.x,y-r.y,r.x+r.w-x-w,r.y+r.h-y-h)>950:
+            continue
         if desk and y<r.y+1400:
             continue  # Leave a clear bay for the merchant behind the counter.
         wall = 0 if lamp or desk or "table" in fixture.piece_id else min(x-r.x, y-r.y, r.x+r.w-x-w, r.y+r.h-y-h)
@@ -183,6 +185,11 @@ def fit_workplace(plan, registry, occupants, protected, budget):
         if room.uid.endswith(":gallery"):
             continue
         key = "hall" if room.uid.endswith(":hall") else room.name
+        # Preserve saved walls, room identities, furniture and inventories.
+        # Give unedited legacy workshops their missing specialist fixtures in
+        # the corresponding space without treating a revisit as a new build.
+        if plan.furnishing_version==2 and not plan.floor_index:
+            key = row.get("legacy_rooms",{}).get(key,key)
         if plan.function=="prison" and key=="Supply store":
             key="Evidence room"
         if plan.floor_index and plan.function=="inn":
@@ -219,6 +226,9 @@ def fit_workplace(plan, registry, occupants, protected, budget):
             if name in {"small_table","feast_table"} and len(already)%2:
                 w,h=h,w
             flat = name in {"bedside_runner","hall_carpet","hearth_rug"}
+            if name == "lamp_stand":
+                from .illumination import lamp_style
+                flat = lamp_style(plan.function,plan.floor_index) in ("sconce","torch_post","chandelier")
             fixture = InteriorFurniture(uid,piece,0,0,w,h,plan.owner_uid,"",not flat)
             target = _target(room,i,w,h)
             if name in {"market_stall","tavern_counter"}:

@@ -261,9 +261,28 @@ def place_source_fixture(plan, piece_id: str, uid: str, owner_uid: str = "", sou
     return None
 
 
+def door_aprons(plan):
+    """Use the real jambs even when an alcove opens off-centre.
+
+    On a north-facing partition the raised door leaf projects into the room
+    above it. Leave room for the entire painting as well as the floor sill.
+    """
+    from .trade_interiors import doorway
+    for room in plan.rooms:
+        gap = doorway(plan, room)
+        if not gap:
+            continue
+        x,y,right,bottom = gap
+        if right-x > bottom-y:
+            yield InteriorRect(x-180, y-1550, right-x+360, bottom-y+2450)
+        else:
+            yield InteriorRect(x-950, y-250, right-x+1900, bottom-y+500)
+
+
 def _protected_routes(plan) -> list[InteriorRect]:
     """Reserve portals and a spine in narrow shared circulation galleries."""
     protected = [InteriorRect(plan.entry_x - 800, plan.entry_y - 1200, 1600, 2000)]
+    protected.extend(door_aprons(plan))
     for stair in getattr(plan, "stairs", ()):
         rect = getattr(stair, "rect", stair)
         protected.append(InteriorRect(rect.x - 350, rect.y - 350, rect.w + 700, rect.h + 700))

@@ -174,6 +174,8 @@ def _places(ui,sim,state,box):
         size = min(row.height-6,36)
         if m.kind in ('note','bandit_camp','bounty'):
             ui.icon(m.kind,(row.x+5+size//2,row.centery),size-4,GOLD)
+        elif m.kind in ('landmark','board'):
+            ui.icon("building" if m.kind=="landmark" else "board",(row.x+5+size//2,row.centery),size-4,INK)
         elif m.kind in REPORT_SYMBOLS:
             ui.label(REPORT_SYMBOLS[m.kind],
                      (row.x+5+size//2,row.centery), 22, GOLD, True, 'center')

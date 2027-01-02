@@ -504,7 +504,7 @@ class PropertySecuritySystem:
     trespass and security-response state.
     """
 
-    PUBLIC_ENTRANCES={"inn","meeting_hall","mayoral_manor","prison","guardhouse","scout_lodge","market","clinic","shrine","school"}
+    PUBLIC_ENTRANCES={"inn","pottery","brewery","meeting_hall","mayoral_manor","prison","guardhouse","scout_lodge","market","clinic","shrine","school"}
     WORK_ENTRANCES={"smithy","workshop","shipyard","mill","fishery","barn","mine_site","logging_camp"}
     SECURE_FUNCTIONS={"treasury","armory","command_post","residence","watchhouse","archive"}
     # Exact local opening hours only exist for active physical workplaces.
@@ -515,7 +515,7 @@ class PropertySecuritySystem:
         "logging_camp":(5,18),"mine_site":(6,19),
     }
     PUBLIC_OPEN_HOURS={
-        "inn":(0,24),
+        "inn":(0,24),"pottery":(7,19),"brewery":(7,19),
         "market":(7,20),"clinic":(7,20),"shrine":(6,22),"school":(8,16),
     }
 

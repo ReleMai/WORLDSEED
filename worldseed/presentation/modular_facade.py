@@ -247,7 +247,11 @@ def paint(pg,shell,width,height,variant_id='',*,windows=None):
     if job=='log_cabin' and len(shell.footprint)>9:
         sections=[(x,y,x+3,y+3) for x,y in shell.footprint
                   if (x-left)%3==0 and (y-top)%3==0]
-    for x,y,u,v in sorted(sections,key=lambda r:(r[0]-r[2],-r[3],r)):
+    # Paint the main elevation last so its towers, signs and roof edges
+    # occlude the attached lower returns. Select the sign bay on it first.
+    elevations = sorted(sections,key=lambda r:(r[0]-r[2],-r[3],r))
+    layers = []
+    for x,y,u,v in elevations:
         x0,y0=round((x-left)*dx),round((y-top)*dy)
         w=round((u-left)*dx)-x0
         h=round((v-top)*dy)-y0
@@ -261,19 +265,28 @@ def paint(pg,shell,width,height,variant_id='',*,windows=None):
         if job=='log_cabin' and (x,y-1) in shell.footprint:
             # A shared valley joins the next bay beneath its sloping hips.
             _shingles(pg,root,(x0,y0,w,max(2,h//2)),shade(base,-26),seed)
-        if variant_id and u-x==1 and job!='log_cabin':
-            # Join narrow wings only across shared edges, never across an empty lot.
-            for side in (-1,1):
-                for cy in range(y+1,v):
-                    if (x+side,cy) in shell.footprint:
-                        ax=x0 if side<0 else x0+w
-                        start=round((cy-top)*dy)
-                        block(pg,root,(ax-w//2,start,w,round((cy+1-top)*dy)-start),WOOD[1])
         from .regional_art import wing
         glass = windows.subsurface((x0,y0,w,h)) if windows is not None else None
         regional = wing(pg, variant_id.partition("|")[0], job, (w,h), u-x, occupied, sign,
                         uid=shell.uid, windows=glass)
-        root.blit(regional or _wing(pg,w,h,u-x,base,job,seed+x+y,occupied,sign,glass),(x0,y0))
+        image=regional or _wing(pg,w,h,u-x,base,job,seed+x+y,occupied,sign,glass)
+        if regional and u-x==1 and not occupied:
+            # Continue actual siding into the shared joint, beneath the main
+            # elevation. A solid filler block used to cover windows and signs.
+            for side in (-1,1):
+                for cy in range(y,v):
+                    if (x+side,cy) not in shell.footprint:
+                        continue
+                    start=max(height//2,round((cy-top)*dy))
+                    end=round((cy+1-top)*dy)
+                    if end <= start or w < 4:
+                        continue
+                    strip = image.subsurface((w//2,start-y0,2,end-start))
+                    offset = x0-w//2 if side<0 else x0+w
+                    root.blit(pg.transform.scale(strip,(w//2,end-start)),(offset,start))
+        layers.append((image,(x0,y0)))
+    for image,pos in reversed(layers):
+        root.blit(image,pos)
 
     # An unobserved threshold has a neutral facade. Only an admitted door
     # command overlays the current (or remembered) state of the physical leaf.

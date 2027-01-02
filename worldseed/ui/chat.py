@@ -42,6 +42,9 @@ def choices(sim, target, route):
         if target.uid not in sim.state.introduced_npcs:
             return [("introduce","Introduce yourself"), ("confront","Confront")]
         rows = list(PURPOSES.items()) + lessons
+        if target.occupation == "potter":
+            level = target.skills.get("pottery",1)
+            rows.insert(0, ("wheel_advice",f"Can you teach me to throw clay? · Potter {level}"))
         if target.occupation == "innkeeper":
             rows[0:0] = [("tavern", "Do you have a room for the night?"), ("inn_food", "What’s on the menu?")]
         if target.workplace_id:
@@ -49,6 +52,9 @@ def choices(sim, target, route):
             if board := supervisor(sim, target):
                 rows.append(("foreman", f"Foreman · Any work at the {board.title.lower()}?"))
         return rows
+    if key=="wheel_advice":
+        from worldseed.systems.potters import TIPS
+        return [(f"wheel_tip:{i}",question) for i,(question,_) in enumerate(TIPS)]
     if key=="languages":
         return [("tongue:"+code,f"{language.name(sim.state,code)} · {language.level(sim.state,code)}%")
                 for code in language_talk.study_codes(sim.state,target)
@@ -300,6 +306,15 @@ def speak(ctx, term, target):
             nav.back()
             continue
         line = dict(rows)[choice]
+        if choice=="wheel_advice":
+            nav.push(RouteState(choice, line, payload=dict(question=line,
+                     reply="Sit beside the wheel and watch my hands. What gives you trouble?")))
+            continue
+        if choice.startswith("wheel_tip:"):
+            from worldseed.systems.potters import TIPS
+            payload.update(question=line, reply=TIPS[int(choice.partition(":")[2])][1], links=[])
+            route.scroll = 0
+            continue
         if choice == "places":
             branch = town_directions.script()["places"]
             nav.push(RouteState("places", line, payload=dict(reply=branch["text"],question=branch["label"])))

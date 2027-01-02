@@ -237,7 +237,8 @@ class GPUExteriorContracts(TestCase):
         depth=building_sort_keys((row,))['building:house'][1]
         self.assertLess(depth,4.5)
         self.assertGreater(depth,3.)
-        self.assertEqual(building_sort_keys((row,))['building:house'][0],29)
+        self.assertEqual(building_sort_keys((row,))['building:house'][0],41)
+        self.assertGreater(depth,3.9)
 
     def test_real_authored_building_sources_are_bounded_cached_and_not_world_frames(self):
         try:

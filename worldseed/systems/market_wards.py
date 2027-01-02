@@ -14,6 +14,11 @@ def place_stalls(districts, roads, parcels, structures, pieces):
     street = {cell: road.uid for road in roads for cell in road.polyline}
     busy = set(street) | {cell for parcel in parcels for cell in parcel.cells}
     busy.update((p.x, p.y) for p in pieces)
+    if plan.version >= 26:
+        # Replacement pitches found after street trimming need the same
+        # one-cell separation from walls as the surveyed market rows.
+        busy.update((x+dx,y+dy) for s in structures if s.enclosed for x,y in s.footprint
+                    for dx,dy in ((0,1),(0,-1),(1,0),(-1,0)))
     anchors = [s.entrance for s in structures if s.function == "market" and s.entrance]
     anchors = anchors or [districts.center]
     left, top, right, bottom = districts.bounds

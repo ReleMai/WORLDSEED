@@ -80,7 +80,8 @@ class Figure:
         self.sleeve = CREAM if self.binding and self.style == 'hearth' else self.cloth
         material = look.material('body')
         base = FABRIC[self.body] if self.body in CHESTS else swatch(pg,self.body,FABRIC.get(self.body, dye))
-        self.jacket = ramp(color(material, base))
+        self.service = look.uniform and look.uniform.cut in ("tapster","doctor","nurse")
+        self.jacket = ramp(look.uniform.body if self.service else color(material, base))
         self.skin = ramp(look.skin)
         self.sides = (1, -1) if self.x > 0 else (-1, 1)
         self.hip, self.neck, self.chin = self.spine()
@@ -128,6 +129,8 @@ class Figure:
             bend, drop = 8 + 3*self.wave, 5 + 7*max(0, self.swing)
         elif self.moving:
             drop += round(abs(self.wave)*(4 if self.sprint else 2))
+        if self.pose.seated or action=="sit":
+            drop,bend = 18, min(6,bend)
         self.hip_z = 43 - drop
         if not self.armed:
             self.balance = -bend*.42
@@ -167,6 +170,8 @@ class Figure:
         if action == 'downed':
             advance = -11 if side < 0 else 15
             lift = 0
+        if self.pose.seated or action=="sit":
+            advance, lift, out = 15 + side*2, 0, 8
         toe = self.point(side*out, advance, lift)
         ankle = self.point(side*out, advance, lift+6)
         hip = self.point(self.sway + side*width, self.balance, self.hip_z)
@@ -200,7 +205,7 @@ class Figure:
         def at(dx, dy):
             x,y = mid(self.neck, self.hip, min(1, dy/27))
             return x+dx, y+max(0,dy-27)
-        if not self.shirt and not self.body:
+        if not self.shirt and not self.body and not self.service:
             undershirt(self,waist,w,at)
             if self.gear.get('abdomen'):
                 self._sash(waist, at)
