@@ -644,8 +644,17 @@ class ResourceSystem:
         ok, _, _, outputs = result
         if ok:
             if deliver:
+                from . import meal_quality, ore_quality
                 for iid, amount in outputs.items():
                     inv.add(iid, amount)
+                    # Direct harvest has no delayed work phase. Engine commands
+                    # defer both the items and these marks until work completes.
+                    if iid in ore_quality.MINED or iid == ore_quality.WOOD:
+                        wood = iid == ore_quality.WOOD
+                        grade = ore_quality.assay(None, self.seed, pos, iid,
+                                                  effective(self.state, "woodcutting" if wood else "mining"),
+                                                  0, self.tool_power(inv, "axe" if wood else "pick"))
+                        meal_quality.mark(self.state, "player", iid, amount, grade)
             if feature:
                 self.state.resource_depletion[pos_key(pos.x, pos.y, pos.z)] = minute
                 self.revision += 1

@@ -1,4 +1,4 @@
-"""Sparse grade counts beside physical food and ore stacks. Quantities live in inventory.
+"""Sparse grade counts beside physical food, ore and fuel. Quantities live in inventory.
 
 Take marked portions first, highest grade first. A mixture of two batches never
 turns a single masterwork into a whole sack of masterworks. An unmarked unit
@@ -95,6 +95,30 @@ def move(state, goods, source, destination=None):
         del ledger[source]
 
 
+def carried_materials(state, inv):
+    """Capture only marked fuels and scraps, never the entire pack or ledger."""
+    from .ore_quality import MATERIALS
+    stacks = state.meal_grades["player"]
+    return {iid: (inv.count(iid), sum(stacks[iid].values()))
+            for iid in MATERIALS if iid in stacks}
+
+
+def retire_spent_materials(state, inv, before):
+    """Cover plain pack debits such as construction and firewood.
+
+    Trade, storage, crafts and nested commands move their own grades. Deduct
+    those marked units from the physical spend so nothing is retired twice.
+    """
+    stacks = state.meal_grades.get("player", {})
+    for iid, (old_count, old_marked) in before.items():
+        if iid not in stacks:
+            continue
+        spent = old_count - inv.count(iid)
+        moved = old_marked - sum(stacks[iid].values())
+        if spent > 0 and spent > moved:
+            move(state, {iid: spent - max(0, moved)}, "player")
+
+
 def _inventory_index(raw, ledger, player_inventory):
     """Resolve only marked holders. This runs during verification, never on a frame."""
     stocks = {} if player_inventory is None else {"player": player_inventory}
@@ -139,7 +163,7 @@ def validate(raw, player_inventory=None):
         return ["invalid meal grade ledger"]
     if not ledger:
         return []
-    from .ore_quality import FEED
+    from .ore_quality import FEED, GRADED
     stocks = _inventory_index(raw, ledger, player_inventory)
     for holder, items in ledger.items():
         if not isinstance(holder, str) or not holder or not isinstance(items, dict) or not items:
@@ -148,14 +172,14 @@ def validate(raw, player_inventory=None):
             if (not isinstance(item, str) or ":" not in item or not isinstance(grades, dict)
                     or not 1 <= len(grades) <= 101):
                 return ["invalid meal grade stack"]
-            kind = "ore" if item in FEED else "meal"
+            kind = "ore" if item in FEED else "material" if item in GRADED else "meal"
             for key, qty in grades.items():
                 if (not isinstance(key, str) or len(key) > 3 or not key.isdecimal()
                         or not 0 <= int(key) <= 100 or key != str(int(key))
                         or type(qty) is not int or qty <= 0):
                     return [f"invalid {kind} grade or quantity"]
-            if item in FEED and holder != "player" and holder not in stocks:
-                return [f"unknown ore grade holder: {holder}"]
+            if item in GRADED and holder != "player" and holder not in stocks:
+                return [f"unknown {kind} grade holder: {holder}"]
             if holder in stocks:
                 stock = stocks[holder]
                 quantity = stock.get(item, 0) if isinstance(stock, dict) else 0

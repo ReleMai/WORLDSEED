@@ -1075,6 +1075,7 @@
     "core:loom": "assets/sprites/structures/loom.png",
     "core:masonry_bench": "assets/sprites/structures/masonry_bench.png",
     "core:pottery_wheel": "assets/sprites/structures/pottery_wheel.png",
+    "core:charcoal_stack": "assets/sprites/structures/charcoal_stack.png",
     "core:smoke_rack": "assets/sprites/structures/smoke_rack.png"
   },
   "settlement_pieces": {

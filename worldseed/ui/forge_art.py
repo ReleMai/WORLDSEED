@@ -104,6 +104,32 @@ def anvil(pg):
     return surf
 
 
+def fractured(pg,job,section):
+    """Keep the struck profile and shear it along the final cold blow."""
+    scene=anvil(pg).copy()
+    billet=pg.Surface((420,142),pg.SRCALPHA)
+    model(pg,billet,(0,0,420,142),job["rid"],job["shape"],job["heat"])
+    cut=round((section+.5)*420/SECTIONS)
+    edges=[cut+round(5*sin(y*.18)+3*sin(y*.5)) for y in range(142)]
+    for side in (-1,1):
+        piece=billet.copy()
+        for y,x in enumerate(edges):
+            if piece.get_at((x,y)).a:
+                pg.draw.line(piece,(212,200,171) if side<0 else (52,45,44),(x,y),(x+side*3,y))
+            pg.draw.line(piece,(0,0,0,0),(x-side,y),(419 if side<0 else 0,y))
+        piece=pg.transform.rotate(piece,side*4)
+        place=piece.get_rect(center=(328+side*22,108+side*7))
+        shade=pg.mask.from_surface(piece).to_surface(setcolor=(10,9,13,151),unsetcolor=(0,0,0,0))
+        scene.blit(shade,place.move(3,7))
+        scene.blit(piece,place)
+    for i in range(24):
+        x,y=cut+118+(i*13%29)-14,64+i*37%84
+        size=2+i%5
+        pg.draw.polygon(scene,(38,42,48),[(x,y),(x+size,y+2),(x-1,y+size)])
+        pg.draw.line(scene,(217,194,154),(x,y),(x+size,y+1))
+    return scene
+
+
 def station_scene(b,kind,level):
     pg=b.pg
     d=pg.draw

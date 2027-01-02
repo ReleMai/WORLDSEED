@@ -87,6 +87,8 @@ class TimberVillageTests(unittest.TestCase):
             if f.town.stocks.get('core:wood',0):break
         self.assertIn(pos_key(5,0,0),f.state.resource_depletion)
         self.assertGreater(f.town.stocks.get('core:wood',0),0)
+        grades = f.state.meal_grades[f.town.uid]['core:wood']
+        self.assertEqual(sum(grades.values()), f.town.stocks['core:wood'])
         self.assertEqual(f.town.wealth+f.npc.wealth,cash)
         transfers=list(f.state.physical_goods_transfers.values())
         self.assertTrue(any(t.direction=='deposit' and t.container_uid==f.home.uid for t in transfers))
@@ -116,4 +118,5 @@ class TimberVillageTests(unittest.TestCase):
         self.assertNotIn('core:wood',f.npc.inventory)
         restored=LivingWorldState.from_dict(f.state.to_dict())
         self.assertEqual(Counter(restored.ground_piles[key].items),Counter(pile.items))
+        self.assertEqual(sum(restored.meal_grades['ground:'+key]['core:wood'].values()), pile.items['core:wood'])
         self.assertEqual(restored.resource_depletion,{pos_key(5,0,0):660})

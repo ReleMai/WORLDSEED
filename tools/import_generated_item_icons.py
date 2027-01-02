@@ -523,8 +523,8 @@ def verify(provenance: Path, require_complete: bool) -> dict[str, Any]:
             if not recomputed.getchannel("A").getbbox():
                 raise ValueError(f"{iid}: empty atlas cell")
             metadata = {"rgba_sha256": sha256_bytes(recomputed.tobytes())}
-        elif sheet.get("generator") == "deterministic_pillow_authoring":
-            # Three legacy icons are authored at native resolution. Their
+        elif sheet.get("generator") in ("deterministic_pillow_authoring","deterministic_pygame_authoring"):
+            # Individually authored icons use native resolution. Their
             # pinned source is the final PNG, without a crop or resampling.
             if (sheet["item_ids"] != [iid] or (sheet["columns"], sheet["rows"]) != (1, 1)
                     or ROOT / sheet["source"] != path or sheet["source_size"] != [64, 64]

@@ -505,6 +505,12 @@ class Simulation:
         held = pack.count(item) if pack else 0
         log=getattr(self,'log',None)
         previous=log[-1] if log else None
+        materials = None
+        if getattr(self.state, "meal_grades", {}).get("player"):
+            from worldseed.systems import meal_quality
+            carried = self.entities.try_get(self.player_id, Inventory)
+            if carried:
+                materials = meal_quality.carried_materials(self.state, carried)
         # Compound jobs finish adjusting the queue after their inner action.
         # Never save the half-committed state in between those two steps.
         checkpoint = getattr(self, "_checkpoint_after_action", None)
@@ -515,6 +521,8 @@ class Simulation:
         finally:
             if checkpoint:
                 self._checkpoint_after_action = checkpoint
+        if materials:
+            meal_quality.retire_spent_materials(self.state, carried, materials)
         if getattr(self.state, "player_stolen_goods", {}).get("player"):
             from worldseed.systems.stolen_goods import reconcile
             reconcile(self.state, self.entities.get(self.player_id, Inventory))
@@ -911,6 +919,11 @@ class Simulation:
             self._message(msg+(f" Construction time: {minutes} game minutes." if ok else ""))
         elif isinstance(command,CancelBlueprintCommand):
             ok,msg=self.homestead.cancel(command.uid,self.entities.get(command.actor,Inventory));self._message(msg)
+        elif isinstance(command,CharcoalCommand):
+            from worldseed.systems.charcoal import tend
+            result.chat_reply,minutes=tend(self,command)
+            self._message(result.chat_reply)
+            if not minutes:return result
         elif isinstance(command,TendFireCommand):
             from worldseed.systems.hearth import tend
             ok,msg=tend(self,command)
@@ -2611,14 +2624,18 @@ class Simulation:
             inv = self.entities.get(command.actor, Inventory)
             from worldseed.systems import meal_quality, ore_quality
             for iid, amount in outputs.items():
-                if command.actor == self.player_id and iid in ore_quality.RAW:
+                if command.actor == self.player_id and (iid in ore_quality.MINED or iid == ore_quality.WOOD):
                     face = source
                     grade = ore_quality.mined_grade(self, inv, face, iid)
-                    if (face.z < 0 and amount >= 3 and hash_u64(self.seed, "ore-boulder", face.x, face.y, face.z) % 2 == 0
+                    if (iid in ore_quality.RAW and face.z < 0 and amount >= 3
+                            and hash_u64(self.seed, "ore-boulder", face.x, face.y, face.z) % 2 == 0
                             and hauling.bulky_yield(self, "boulder", iid, amount-1, face, grade=grade)):
                         amount = 1
                     meal_quality.mark(self.state, "player", iid, amount, grade)
-                    self._message(f"{ore_quality.label(grade)} {self.registry.items[iid].name} · {grade}% purity.")
+                    if iid in ore_quality.RAW:
+                        self._message(f"{ore_quality.label(grade)} {self.registry.items[iid].name} · {grade}% purity.")
+                    elif iid == ore_quality.COAL:
+                        self._message(f"{meal_quality.label(grade)} coal · q{grade}/100.")
                 inv.add(iid, amount)
                 # Bulky ore can remain at the face. Report only the packed portion.
                 result.events.append(GatheredEvent(command.actor,source,iid,amount))
@@ -2681,7 +2698,7 @@ class Simulation:
             ore_quality.associated_tin(self.seed,below,debris)
             for item,count in debris.items():
                 inv.add(item,count)
-                if item in ore_quality.RAW:
+                if item in ore_quality.MINED:
                     meal_quality.mark(self.state,"player",item,count,ore_quality.mined_grade(self,inv,below,item))
         self.world.set_terrain(pos,'core:cave_mouth' if pos.z==0 else 'core:shaft')
         self.world.set_terrain(below,'core:shaft')

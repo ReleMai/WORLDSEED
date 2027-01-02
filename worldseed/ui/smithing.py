@@ -35,6 +35,7 @@ class Forge(Bench):
         self.selected=self.notice=""
         self.patterns=smith_patterns.patterns(self.sim)
         self.stock=next((iid for iid in shop.STOCK if self.inv.count(iid)),next(iter(shop.STOCK)))
+        self.fuel=next((i for i,f in enumerate(shop.FUELS) if self.inv.count(f)),0)
         self.hammer=ARMOR_HAMMER if self.pattern and self.pattern.tab=="Armor" else HAMMER
         self.result=None
 
@@ -64,12 +65,14 @@ class Forge(Bench):
                 self.hammer=value
             elif kind=="stock":
                 self.stock=value
+            elif kind=="fuel":
+                self.fuel=value
             elif kind=="strike":
                 self.hold,self.striking=0,value
         elif key=="pour":
             self.hold,self.striking=0,"pour"
         elif key=="heat":
-            self.apply(key,self.stock)
+            self.apply(key,self.stock,(self.fuel,))
         elif key=="pattern":
             self.apply(key,self.selected)
             if self.pattern:
@@ -95,6 +98,8 @@ class Forge(Bench):
         self.notice=response.chat_reply
         if not self.job and previous and action in ("finish","strike"):
             self.result=(pattern,job)
+            if action=="strike":
+                self.fracture=art.fractured(self.pg,job,data[0])
         if previous!=self.job.get("stage"):
             self.patterns=smith_patterns.patterns(self.sim)
         self.buttons={}
@@ -246,15 +251,16 @@ class Forge(Bench):
                 if n:
                     batch=self.sim.metallurgy._peek_or_generic(iid,"player")
                     self.text(f"Q{batch.quality}",933,y+29,14,TEAL,"midright")
-            self.button("heat",(648,478,302,52),"Fire furnace  ·  1 coal",bool(self.inv.count(self.stock)),True)
+            self.button("heat",(648,478,302,52),"Fire furnace  ·  1 fuel",bool(self.inv.count(self.stock)),True)
         elif stage in shop.WAIT:
-            left=max(0,w["last"]+shop.WAIT[stage]-self.sim.clock.minute)
-            self.gauge(648,308,302,100-100*left//shop.WAIT[stage],CORAL)
+            duration=w.get("fire_minutes",shop.WAIT[stage])
+            left=max(0,w["last"]+duration-self.sim.clock.minute)
+            self.gauge(648,308,302,100-100*left//duration,CORAL)
             self.text(f"{left} min remaining" if left else "Ready",648,346,18,TEAL)
             self.button("wait",(648,393,302,48),"Wait until ready",left>0)
             self.button("lift" if furnace else "collect",(648,460,302,48),"Lift with tongs" if furnace else "Collect ingots",left==0,True)
         elif furnace and stage in (*shop.IN_HAND,"rest"):
-            self.button("heat",(648,388,302,52),"Reheat  ·  1 coal",primary=True)
+            self.button("heat",(648,388,302,52),"Reheat  ·  1 fuel",primary=True)
             if stage=="crucible":
                 self.button("rest",(648,452,302,52),"Set down crucible")
         elif stage=="crucible" and self.station==MOLD:
@@ -271,12 +277,22 @@ class Forge(Bench):
                 self.text("Reheat first" if heat.formed(w) else "Finish the shape first",647,524,15,CORAL)
         else:
             self.lines("Bring hot metal here in tongs.",648,302,33)
-        guide=("Feed one coal each heat. Leave the metal on the coals for six minutes. Use tongs to take it to the anvil." if furnace else
+        guide=("Choose a fuel. Higher grades bring the metal to heat sooner." if furnace else
                "Quench fully formed work while every section is at least 45 heat. This rolls its quality, name and stats." if trough else
                "Bring a crucible from the smelter. Leave the casting four minutes to set before collecting your stock.")
         self.lines(guide,44,437,62,CREAM,17)
-        if furnace:
-            self.text(f"Coal in pack   {self.inv.count('core:coal')}",44,525,16,GOLD)
+        if furnace and stage!="fire":
+            for i,iid in enumerate(shop.FUELS):
+                n=self.inv.count(iid)
+                grade=shop.fuel_grade(self.sim.state,iid)
+                x=40+i*277
+                caption=f"{iid[5:].title()} ×{n}"
+                if n:
+                    caption+=f"   Q{grade} · {heat.firing_time(grade)} min"
+                self.button(("fuel",i),(x,476,270,52),"      "+caption,n>0,self.fuel==i)
+                self.icon(iid[5:],x+26,502,38)
+        elif furnace:
+            self.text("Use tongs to carry the hot metal to the anvil.",44,500,16,GOLD)
 
     def draw(self):
         self.buttons={}
@@ -297,8 +313,14 @@ class Forge(Bench):
         if self.result:
             p,job=self.result
             success=self.station==TROUGH
-            self.icon(p.icon,316,255,197)
-            self.text("Final quench" if success else "Metal fractured",316,402,28,GOLD,"center",title=True)
+            if success:
+                self.icon(p.icon,316,255,197)
+                self.text("Final quench",316,402,28,GOLD,"center",title=True)
+            else:
+                self.canvas.blit(self.fracture,(19,108))
+                self.text("Metal fractured",316,440,28,GOLD,"center",title=True)
+                self.text("Reheat before striking a section below 45.",316,491,18,CREAM,"center")
+                self.icon("component_metal_scraps",792,380,115)
             self.lines(p.name,650,140,25,GOLD,21)
             self.lines(self.notice,650,216,32)
             self.button("close",(650,468,300,54),"Leave station",primary=True)

@@ -10,6 +10,10 @@ The [ABANA Controlled Hand Forging study guide](https://www.metalsmith.org/wp-co
 
 [Historic England’s Archaeometallurgy guidelines](https://old.historicalmetallurgy.org/wp-content/uploads/2020/01/HEAG003-Archaeometallurgy-Guidelines.pdf#page=47) discuss copper alloys and their production. The Copper Development Association lists [C90700 tin bronze](https://alloys.copper.org/alloy/C90700) with 88–90% copper and 10–12% tin. The game rewards a charge near 10% tin by recoverable metal. An ore parcel is a measure of feed. Two copper portions and a small tin parcel of the same purity yield the target ratio. A rich tin parcel can push that charge above target.
 
+## Who keeps the fire going
+
+The National Park Service describes [the colliers at Hopewell Furnace](https://www.nps.gov/articles/hopewell-furnace-a-pennsylvania-iron-making-plantation-teaching-with-historic-places.htm) and [the charcoal shed and storage house](https://www.nps.gov/places/hopewell-s-charcoal-shed-and-house.htm). Making charcoal, gathering it and keeping furnace fuel in reserve took separate labor. In WORLDSEED the Coal Man commits real wood to a yard stack. A finished burn supplies no usable stock until a worker returns with a spade and transfers the fuel. Six game hours and three units per burn are pacing choices.
+
 ## Game references
 
 [Vintage Story casting](https://wiki.vintagestory.at/Crafting) and [smithing](https://wiki.vintagestory.at/Smithing) separate handling liquid metal from working a heated solid. The useful decision is when to move between stations. WORLDSEED follows the player's actual stock through those transfers and uses the existing pack, metal batches and equipment slots.

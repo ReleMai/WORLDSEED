@@ -4,7 +4,7 @@
 
 ## Playtests
 
-[From ore to edge · 2027-01-02](Updates/2027-01-02-Smithing.md) · [Two clips and thirteen stills](Gallery/smithing.md) · [Smithing references](research/BLACKSMITHING.md) · [Build notes](handoffs/2027-01-02-smithing.md)
+[From ore to edge · 2027-01-02](Updates/2027-01-02-Smithing.md) · [Three clips and nineteen stills](Gallery/smithing.md) · [Smithing references](research/BLACKSMITHING.md) · [Forge notes](handoffs/2027-01-02-smithing.md) · [Coal Man and scrap recovery](handoffs/2027-01-02-charcoal.md)
 
 [The potter’s touch · 2027-01-02](Updates/2027-01-02-Pottery.md) · [Four clips and sixteen stills](Gallery/throwing.md) · [Studio and game references](research/THROWING_CLAY.md) · [Wheel controls](handoffs/2027-01-02-moving-band.md) · [Kiln and lighting](handoffs/2027-01-02-throwing.md)
 

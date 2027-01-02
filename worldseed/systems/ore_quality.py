@@ -10,6 +10,12 @@ from . import industry, meal_quality
 RAW = frozenset(("core:copper_ore", "core:iron_ore", "core:tin_ore"))
 REFINED = frozenset(("core:washed_ore_fragments", "core:copper_granules"))
 FEED = RAW | REFINED
+COAL = "core:coal"
+FUELS = (COAL, "core:charcoal")
+WOOD = "core:wood"
+MINED = RAW | {COAL}
+MATERIALS = frozenset((COAL, WOOD, "core:charcoal", "core:metal_scraps"))
+GRADED = FEED | MATERIALS
 
 
 def label(grade):
@@ -18,8 +24,11 @@ def label(grade):
 
 def assay(native, seed, face, item, skill, water, pick=0):
     """Nearby faces share a mineral signal. A sharper pick separates more gangue."""
-    rich = hash_u64(seed, "ore-lode", item, face.x//4, face.y//4, face.z) % 101
-    speck = hash_u64(seed, "ore-face", item, face.x, face.y, face.z) % 101
+    # Timber uses the same bounded selection curve with a separate stand/tree
+    # signal. The source is the harvested tile, never the current pack or time.
+    area, unit = ("wood-stand", "wood-tree") if item == WOOD else ("ore-lode", "ore-face")
+    rich = hash_u64(seed, area, item, face.x//4, face.y//4, face.z) % 101
+    speck = hash_u64(seed, unit, item, face.x, face.y, face.z) % 101
     node = (3*rich + speck)//4
     selection = min(100,node+3*max(0,min(9,pick)))
     row = [0, selection, min(12, max(0, -face.z)),
@@ -29,8 +38,17 @@ def assay(native, seed, face, item, skill, water, pick=0):
 
 def mined_grade(sim, inv, face, item):
     from . import mine_water
+    if item == WOOD:
+        return assay(sim.economy.industry, sim.seed, face, item, sim.player_skill("woodcutting"),
+                     0, sim.resources.tool_power(inv, "axe"))
     return assay(sim.economy.industry, sim.seed, face, item, sim.player_skill("mining"),
                  mine_water.depth_at(sim.state, sim.player_pos), sim.resources.tool_power(inv,"pick"))
+
+
+def worker_tool(registry, npc, role):
+    """NPC jobs can use only the implements physically in this worker's pack."""
+    return max((registry.items[iid].quality(role) for iid, qty in npc.inventory.items()
+                if qty > 0 and iid in registry.items), default=0)
 
 
 def associated_tin(seed, face, outputs):
@@ -60,6 +78,18 @@ def feed_grade(state, holder, costs):
                 total += grade*count
                 amount += count
     return total//amount if amount else None
+
+
+def workshop_grade(state, holder, costs):
+    """Apply the smelter's draft adjustment only to paid ore and fuel charges."""
+    grade = feed_grade(state, holder, costs)
+    marks = state.meal_grades.get(holder, {})
+    if not FEED.intersection(costs) or not any(costs.get(k) and k in marks for k in FUELS):
+        return grade
+    count = sum(costs.get(k, 0) for k in FUELS)
+    fuel = sum(q * n for k in FUELS for q, n in runs(state, holder, k, costs.get(k, 0))) // count
+    draft = (fuel + 5) // 10 - 5
+    return max(0, min(100, (50 if grade is None else grade) + draft))
 
 
 def open_boulder(sim, inv, load, op):
@@ -93,8 +123,16 @@ def open_boulder(sim, inv, load, op):
 
 def details(state, holder, item, count):
     """A compact description of each physical grade, highest withdrawn first."""
-    if item not in FEED or count < 1:
+    if item not in GRADED or count < 1:
         return []
+    if item in MATERIALS:
+        rows = ["Material quality · Highest grades used first"]
+        rows.extend(f"{meal_quality.label(q)} · q{q}/100 × {n}" for q,n in runs(state, holder, item, count))
+        if item == WOOD:
+            rows.append("Timber quality follows the source tree, axe and woodcutting skill.")
+        elif item == COAL:
+            rows.append("Coal quality follows the seam, pick and mining skill.")
+        return rows
     rows = ["Ore purity · Best marked pieces used first"]
     left = count
     for grade, amount in meal_quality.portions(state, holder, item, count):
@@ -125,17 +163,20 @@ def workshop_output(system, holder, item, count, grade, minute):
 
 def aggregate_charge(state, holder, costs, batches):
     """Pool only charges containing assayed pieces. The generic tail stays generic."""
-    if not batches or holder not in state.meal_grades:
+    if not batches or holder not in state.meal_grades or not FEED.intersection(costs):
         return None, 0
+    used = 0
     for item, quantity in costs.items():
-        if item not in FEED or not quantity:
+        if (item not in FEED and item not in FUELS) or not quantity:
             continue
         marked = sum(n for _, n in meal_quality.portions(state, holder, item, quantity))
         if marked:
             per_charge = max(1, quantity//batches)
-            used = min(batches, (marked+per_charge-1)//per_charge)
-            return feed_grade(state, holder, {item:min(quantity, used*per_charge)}), used
-    return None, 0
+            used = max(used, min(batches, (marked+per_charge-1)//per_charge))
+    if not used:
+        return None, 0
+    sample = {item: min(qty, used * max(1, qty // batches)) for item, qty in costs.items()}
+    return workshop_grade(state, holder, sample), used
 
 
 def consume_metal(state, owner, costs):

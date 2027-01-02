@@ -118,6 +118,28 @@ class CraftedArtifactQualityTests(unittest.TestCase):
         effects=crafting_effects(self.registry.items['core:short_bow'],80)
         self.assertEqual(effects['damage_multiplier'],1.6)
 
+    def test_broken_metal_returns_a_partial_graded_stack_exactly_once(self):
+        from worldseed.systems import meal_quality
+        for base,material in (("core:iron_sword","core:iron"),("core:short_bow","core:wood")):
+            state,system,piece=self.make(75,base)
+            piece.condition=1
+            piece.material=material
+            state.player_readied_weapon=base
+            combat=CombatSystem(state,self.registry,b"broken-stock",system)
+            inv=Inventory({base:1})
+            item=self.registry.items[base]
+            for turn in (1,2):
+                combat.wear_player_weapon(inv,item,turn,10)
+            self.assertEqual(inv.count(base),0)
+            self.assertEqual(state.player_readied_weapon,"")
+            scrap="core:metal_scraps"
+            if material=="core:wood":
+                self.assertEqual(inv.count(scrap),0)
+            else:
+                self.assertGreater(inv.count(scrap),0)
+                self.assertLess(inv.count(scrap)*self.registry.items[scrap].mass_g,item.mass_g)
+                self.assertEqual(list(meal_quality.portions(state,"player",scrap,99)),[(65,inv.count(scrap))])
+
     def test_marked_bow_wears_on_fired_misses_better_quality_lasts_longer_and_legacy_does_not_wear(self):
         shot_counts=[]
         for quality in (20,80):

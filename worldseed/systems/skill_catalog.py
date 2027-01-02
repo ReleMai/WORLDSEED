@@ -164,7 +164,7 @@ def _catalog():
     yield row("naturalism","insight","Read living resources while gathering. Improve your efficiency collecting wild plants.")
     yield row("foraging","perception","Harvest edible plants and useful wild materials. Improve harvest speed.")
     yield row("woodcutting","strength","Fell trees and prepare forestry tools. Work through wood more quickly.")
-    yield row("forestry","endurance","Fell trees and process sound timber and brush.","craft_split_sound_wood craft_sort_brush_offcuts craft_hardwood_blank")
+    yield row("forestry","endurance","Process timber and burn charcoal. Shovel finished stacks for better fuel.","craft_split_sound_wood craft_sort_brush_offcuts craft_hardwood_blank")
     yield row("lumber_tools","strength","Make edged logging tools.","craft_timber_wedge craft_splitting_maul craft_felling_axe craft_timber_hook")
     yield row("sawing","dexterity","Prepare saws, borers and heavy cutting tools.","craft_wood_boring_auger craft_loggers_mattock craft_tensioned_timber_saw")
     yield row("barkcraft","creativity","Process bark, pitch and forest fibers.","craft_collect_bark_pitch craft_pitch_binder craft_bark_lined_forester_hood craft_bark_felt pack_scrap_tinder")

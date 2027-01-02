@@ -1421,6 +1421,7 @@ class LivingWorldState:
     craft_expertise: dict[str,int] = field(default_factory=dict)
     unfired_vessel: dict = field(default_factory=dict)
     smith_work: dict = field(default_factory=dict)
+    charcoal_stacks: dict[str,dict] = field(default_factory=dict)
     kiln_loads: dict[str, list[dict | None]] = field(default_factory=dict)
     player_party: list[str] = field(default_factory=list)
     party_order: str = "follow"
@@ -1588,6 +1589,7 @@ class LivingWorldState:
             "craft_expertise": dict(self.craft_expertise),
             "unfired_vessel": deepcopy(self.unfired_vessel),
             "smith_work": deepcopy(self.smith_work),
+            "charcoal_stacks": deepcopy(self.charcoal_stacks),
             "kiln_loads": deepcopy(self.kiln_loads),
             "player_party": list(self.player_party), "party_order": self.party_order,
             "party_target": self.party_target, "combat_forms": {k:dict(v) for k,v in self.combat_forms.items()},
@@ -1745,6 +1747,10 @@ class LivingWorldState:
         if not valid_smith(raw):
             raise ValueError("Invalid smithing work")
         s.smith_work = deepcopy(raw.get("smith_work",{}))
+        from .charcoal import valid as valid_stacks
+        if not valid_stacks(raw):
+            raise ValueError("Invalid charcoal stack")
+        s.charcoal_stacks = deepcopy(raw.get("charcoal_stacks",{}))
         from .kilns import valid as valid_kilns
         if not valid_kilns(raw):
             raise ValueError("Invalid kiln loads")

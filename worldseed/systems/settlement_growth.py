@@ -231,6 +231,8 @@ def develop_town(sim, town, minute):
     result.fingerprint = _fingerprint(result)
     town.development.append(row)
     fund_project(town, supplies, COST, CREW, "construction")
+    from .meal_quality import move
+    move(sim.state, supplies, town.uid)
     physical.extend_active(result, addition)
     sim.settlement_population.reconcile_active([town])
     sim.settlement_population.bind_settlement(town, reposition_unbound=False)

@@ -40,7 +40,7 @@
             64
           ]
         },
-        "core:clay_lump": {
+        "core:charcoal": {
           "cell": [
             3,
             0
@@ -52,7 +52,7 @@
             64
           ]
         },
-        "core:coal": {
+        "core:clay_lump": {
           "cell": [
             4,
             0
@@ -64,7 +64,7 @@
             64
           ]
         },
-        "core:copper_ore": {
+        "core:coal": {
           "cell": [
             5,
             0
@@ -76,7 +76,7 @@
             64
           ]
         },
-        "core:fiber": {
+        "core:copper_ore": {
           "cell": [
             6,
             0
@@ -88,7 +88,7 @@
             64
           ]
         },
-        "core:iron_ore": {
+        "core:fiber": {
           "cell": [
             7,
             0
@@ -100,7 +100,7 @@
             64
           ]
         },
-        "core:pine_bough": {
+        "core:iron_ore": {
           "cell": [
             8,
             0
@@ -112,7 +112,7 @@
             64
           ]
         },
-        "core:reed_bundle": {
+        "core:pine_bough": {
           "cell": [
             9,
             0
@@ -124,7 +124,7 @@
             64
           ]
         },
-        "core:stone": {
+        "core:reed_bundle": {
           "cell": [
             10,
             0
@@ -136,7 +136,7 @@
             64
           ]
         },
-        "core:tin_ore": {
+        "core:stone": {
           "cell": [
             11,
             0
@@ -148,13 +148,25 @@
             64
           ]
         },
-        "core:wood": {
+        "core:tin_ore": {
           "cell": [
             12,
             0
           ],
           "rect": [
             768,
+            0,
+            64,
+            64
+          ]
+        },
+        "core:wood": {
+          "cell": [
+            13,
+            0
+          ],
+          "rect": [
+            832,
             0,
             64,
             64
@@ -9832,7 +9844,7 @@
           "subcategory": "",
           "label": "Resources",
           "start_row": 0,
-          "count": 13,
+          "count": 14,
           "rows": 1
         },
         {

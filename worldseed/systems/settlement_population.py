@@ -34,6 +34,7 @@ class SettlementPopulationBinder:
         "herder": ("animal_pen", "barn"),
         "miner": ("mine_site", "smithy"),
         "smith": ("smithy",),
+        "coal_man": ("smithy",),
         "lumberjack": ("logging_camp", "workshop"),
         "carpenter": ("workshop", "logging_camp", "shipyard"),
         "sailor": ("dock",),
@@ -468,6 +469,9 @@ class SettlementPopulationBinder:
                 if kitchens and not any(t.get("reservation_uid") or t.get("storage_task")
                                         for t in npc.tasks):
                     workplace_candidates = kitchens
+            if npc.occupation == "coal_man":
+                workplace_candidates = [row for row in workplace_candidates
+                                        if self._structure_has_role(site_pieces,row.uid,npc.occupation)]
             if npc.occupation == "carpenter":
                 workplace_candidates = [row for row in workplace_candidates
                                         if row.function != "logging_camp"

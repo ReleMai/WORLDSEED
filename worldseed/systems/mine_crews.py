@@ -199,6 +199,8 @@ def perform(ai, npc, town, task, minute):
         npc.inventory[iid] -= qty
         if not npc.inventory[iid]:
             del npc.inventory[iid]
+    from . import meal_quality
+    meal_quality.move(state, needed, npc.uid)
     MetallurgySystem(state, ai.mining.goods.registry, ai.seed).consume_inputs(needed, npc.uid)
     service(pump, job)
     ai.mining._gain_xp(npc, "cavecraft", 3)

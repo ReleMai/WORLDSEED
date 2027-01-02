@@ -67,6 +67,7 @@ class LiveFire:
     torch_id: str = ""
     fuel: int | None = None
     spill_only: bool = False
+    embers: bool = False
 
 
 def resident_home(sim, uid, plan):
@@ -136,10 +137,20 @@ def facade_ports(sim,buildings,terrain,resources,current):
 def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=None):
     """Only live, exposed sources contribute. Keep the hot center separate."""
     from worldseed.systems.illumination import lamps_lit
+    from worldseed.systems import charcoal
+    from worldseed.systems.state import pos_key
     fires=list(fires)
     lit={f.cell for f in fires}
     for obj in objects:
         if obj.foot.cell in lit or obj.foot.cell not in current:continue
+        if obj.content_id in (charcoal.STACK,charcoal.BIN):
+            cell=obj.foot.cell
+            uid=("stack:"+pos_key(*cell) if obj.content_id==charcoal.STACK else
+                 charcoal.yard_uid(sim.settlement_physicalization.cell_at(WorldPos(*cell))))
+            if charcoal.glowing(sim.state,uid,sim.clock.minute):
+                fires.append(LiveFire(cell,30,structure=True,embers=True))
+                lit.add(cell)
+            continue
         if obj.kind=='settlement_piece' and obj.content_id=='core:street_lantern':
             if lamps_lit(sim.clock.minute):
                 fires.append(LiveFire(obj.foot.cell,86,structure=True,lantern=True))
@@ -175,7 +186,7 @@ def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=Non
     nearby={(x+i,y+j,z) for fire in sources[:MAX_LIGHTS] for x,y,z in (fire.cell,)
             for i in range(-2,3) for j in range(-2,3)}
     clear = light_ground(sim,nearby,terrain,resources,current)
-    return tuple(replace(f,spill=fire_spill(f.cell,clear)) if i<MAX_LIGHTS else f
+    return tuple(replace(f,spill=fire_spill(f.cell,clear,f.embers)) if i<MAX_LIGHTS else f
                  for i,f in enumerate(sources))
 
 
@@ -291,7 +302,7 @@ class LiveGpuSnapshot:
             lights.append(WorldLight(px, py, max(1., self.camera.scale*.48),
                                      min(1.5, fire.intensity/85.),spill=fire.spill,
                                      dawn_burn=fire.dawn_burn, lantern=fire.lantern,
-                                     torch_id=fire.torch_id,spill_only=fire.spill_only))
+                                     torch_id=fire.torch_id,spill_only=fire.spill_only,embers=fire.embers))
         weather = dict(self.weather)
         # The simulation uses rain 0..10 and v8 direction vectors +/-1024;
         # weather_frame accepts percent precipitation and a shader wind vector.

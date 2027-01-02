@@ -51,6 +51,7 @@ class WorldLight:
     torch_id: str = ""
     sprinting: bool = False
     spill_only: bool = False
+    embers: bool = False
 
     def __post_init__(self):
         if any(not _finite(v) for v in (self.x,self.y,self.radius,self.strength,*self.color)):
@@ -302,6 +303,8 @@ class GLAtmospherePass:
                                                    if light.spill_only)
             self.program['u_lanterns'].value=sum(1 << i for i, light in enumerate(fx.lights)
                                                  if light.lantern)
+            self.program['u_embers'].value=sum(1 << i for i, light in enumerate(fx.lights)
+                                              if light.embers)
             self.program['u_outdoors'].value=fx.outdoors
             self.program['u_interior_fade'].value=fx.interior_fade
             self.program['u_rain'].value=fx.rain

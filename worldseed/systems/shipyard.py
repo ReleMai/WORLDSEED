@@ -41,6 +41,8 @@ def finish(economy, minute, town, buyer, quote, ship=None):
     buyer.wealth -= cost
     town.wealth += cost
     state = economy.state
+    from .meal_quality import move
+    move(state, goods, town.uid)
     if buyer is not town:
         record_work_trade(state, buyer, minute, "ship_repair" if ship else "shipbuilding", cost, goods)
     if ship:

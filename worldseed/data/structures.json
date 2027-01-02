@@ -908,6 +908,17 @@
     ]
   },
   {
+    "id": "core:charcoal_stack",
+    "name": "Charcoal Stack",
+    "glyph": "C",
+    "passable": false,
+    "blocks_sight": false,
+    "cost": {"core:stone": 3, "core:clay_lump": 2},
+    "tags": ["station", "workshop", "charcoal"],
+    "uses": ["charcoal_burning"],
+    "description": "Build outside and right-click to cover four wood. After six hours shovel out three charcoal with a spade."
+  },
+  {
     "id": "core:ore_crusher",
     "name": "Ore Crusher",
     "glyph": "C",

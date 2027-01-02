@@ -101,5 +101,7 @@ def use(sim, cmd):
             return 0, 'Bring one wood to contribute.'
         inv.remove(WOOD,1)
         town.stocks[WOOD] = town.stocks.get(WOOD,0) + 1
+        from .meal_quality import move
+        move(sim.state, {WOOD:1}, "player", cell.settlement_id)
         return MINUTES_PER_ACTION, 'You leave one wood for the town.'
     return 0, 'That fixture has no store.'

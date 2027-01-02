@@ -733,6 +733,9 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
     from worldseed.systems.smithing import valid as valid_smith
     if not valid_smith(raw):
         issues.append("invalid smithing work")
+    from worldseed.systems.charcoal import valid as valid_stacks
+    if not valid_stacks(raw):
+        issues.append("invalid charcoal stack")
     from worldseed.systems.kilns import valid as valid_kilns
     if not valid_kilns(raw):
         issues.append("invalid kiln loads")

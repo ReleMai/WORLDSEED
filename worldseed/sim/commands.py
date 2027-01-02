@@ -170,6 +170,8 @@ class EatCommand: actor:int; item_id:str
 @dataclass(frozen=True,slots=True)
 class YardSupplyCommand: actor:int; target:WorldPos; piece_id:str
 @dataclass(frozen=True,slots=True)
+class CharcoalCommand: actor:int; target:WorldPos; action:str
+@dataclass(frozen=True,slots=True)
 class DrinkCommand: actor:int; target:WorldPos|None=None
 @dataclass(frozen=True,slots=True)
 class CollectWaterCommand: actor:int; target:WorldPos|None=None

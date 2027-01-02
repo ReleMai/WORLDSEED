@@ -2,6 +2,8 @@
 from functools import lru_cache
 from math import cos, pi, sin, sqrt
 
+from worldseed.systems.smelting import SCRAPS_PER_PORTION
+
 
 def tint(color, gain):
     return tuple(min(255,max(0,int(v*gain))) for v in color)
@@ -120,9 +122,17 @@ def hearth(bench, charge, phase):
             d.line(s,(255,244,185),(x,y),(x+i%4+1,y))
     else:
         chunks = [i for i,n in enumerate(bench.quantities[:5]) for _ in range(n)]
+        if len(bench.quantities)>7:
+            chunks.extend(7 for _ in range(0,bench.quantities[7],SCRAPS_PER_PORTION))
         for i,n in enumerate(chunks):
             size = max(10,23-len(chunks)-level)
             chunk = pg.transform.scale(bench.sprite(n),(size,size))
             x = 120+round((i-(len(chunks)-1)*.5)*min(16,58/max(1,len(chunks)-1)))
             s.blit(chunk,chunk.get_rect(center=(x,45-3*(i%2))))
+        for i,n in enumerate(bench.quantities[5:7]):
+            if n:
+                fuel = pg.transform.scale(bench.sprite(5+i),(15,15))
+                for j in range(min(5,n)):
+                    x = 42+j*6 if i==0 else 182-j*6
+                    s.blit(fuel,(x,89-2*(j%2)))
     return pg.transform.scale(s,(480,228))

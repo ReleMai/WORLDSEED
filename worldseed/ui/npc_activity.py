@@ -40,6 +40,7 @@ _ACTIONS = {
     'household_take_food': 'Taking food from the pantry', 'household_pickup': 'Collecting provisions',
     'household_dropoff': 'Putting away supplies',
     'smith_heat': 'Heating metal', 'smith_shape': 'Shaping metal',
+    'stack_wood': 'Covering the charcoal stack', 'shovel_charcoal': 'Shoveling charcoal',
     'salvage_materials': 'Salvaging', 'territory_guard': 'Patrolling',
     'answer_door': 'Answering door', 'guard': 'Guarding', 'socialize': 'Talking',
     'eat': 'Eating', 'heal': 'Recovering', 'learn': 'Studying', 'rest': 'Resting',

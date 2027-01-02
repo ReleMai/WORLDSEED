@@ -558,15 +558,10 @@ def save():
     for filename, additions in [('items.json',new_items),('recipes.json',new_recipes)]:
         original=json.loads((DATA/filename).read_text(encoding="utf-8"))
         original_order={row['id']:index for index,row in enumerate(original)}
-        if filename=='items.json':
-            # Remove only definitions owned by this generator, not every
-            # manually authored item borrowing an existing salvage sprite.
-            # In particular, tree-harvested pine boughs use the juniper
-            # bough sprite temporarily, but they are a persistent core item.
-            generated_ids={row['id'] for row in new_items}
-            original=[x for x in original if x['id'] not in generated_ids]
-        else:
-            original=[x for x in original if not x['id'].startswith('core:craft_')]
+        # Workshop recipes also use core:craft_. Replace only this generator's
+        # own definitions, just as for hand-authored items sharing its assets.
+        generated_ids={row['id'] for row in additions}
+        original=[x for x in original if x['id'] not in generated_ids]
         original.extend(additions)
         if filename=='items.json':
             source_tags={}

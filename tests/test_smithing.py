@@ -114,8 +114,13 @@ class SmithyTests(TestCase):
         self.assertEqual(self.work["shape"][2],0)
         self.assertIn("fractured",self.act(ANVIL,"strike",HAMMER,(4,550)))
         self.assertFalse(self.work)
-        self.assertEqual(self.inv.count("core:metal_scraps"),1)
+        self.assertEqual(self.inv.count("core:metal_scraps"),16)
         self.assertEqual(self.inv.count(TONGS),1)
+        self.inv.add("core:iron_ore",1)
+        self.act(SMELTER,"smelt",data=(1,0,0,0,0,2,0,16)+(1,)*80)
+        self.assertEqual(self.inv.count("core:metal_scraps"),0)
+        self.assertEqual(self.work["count"],1)
+        self.assertNotIn("core:metal_scraps",self.sim.state.meal_grades.get("player",{}))
 
     def test_access_inputs_and_shortcuts(self):
         inv=self.inv

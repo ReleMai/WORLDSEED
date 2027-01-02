@@ -27,7 +27,8 @@ class SettlementProfessionSystem:
     PROCESS_IDS = {
         "lumberjack": {"core:logging"},
         "farmer": {"core:field_wheat", "core:field_turnip", "core:field_beans", "core:field_corn", "core:field_pumpkin"},
-        "smith": {"core:iron_smelt"},
+        "smith": {"core:iron_smelt", "core:iron_smelt_charcoal"},
+        "coal_man": {"core:charcoal_burn"},
         "carpenter": {"core:woodcraft"},
         "cook": {"core:hearth_roast"},
         "miller": {"core:grain_milling"},
@@ -45,6 +46,7 @@ class SettlementProfessionSystem:
         "lumberjack": ("woodcutting", "forestry", "hauling"),
         "farmer": ("farming", "soilcraft", "hauling"),
         "smith": ("smithing", "metallurgy", "hauling"),
+        "coal_man": ("charcoal_burning", "woodcutting", "hauling"),
         "carpenter": ("carpentry", "joinery", "hauling"),
         "cook": ("cooking", "hearthcraft", "hauling"),
         "miller": ("milling", "graincraft", "hauling"),
@@ -66,6 +68,7 @@ class SettlementProfessionSystem:
         "lumberjack": {"core:wood", "core:bark", "core:stout_branch"},
         "farmer": {"core:wheat", "core:turnip", *outdoor_trades.PEN_GOODS},
         "smith": {"core:iron_bloom"},
+        "coal_man": {"core:charcoal"},
         "carpenter": {"core:wooden_bowl"},
         "cook": {"core:cooked_meat"},
         "miller": {"core:flour"},
@@ -315,9 +318,9 @@ class SettlementProfessionSystem:
 
     def _output_storage(self,npc,town):
         proc=self.registry.settlement_processes.get(npc.assigned_process_id)
-        if getattr(proc,"named_only",False):
-            # Sell commercial oven batches from the bakery. Do not lock
-            # the first several products in the cook's private pantry.
+        if getattr(proc,"named_only",False) or npc.occupation == "coal_man":
+            # Commercial oven batches and the smith's fuel belong in the
+            # shared workshop store, outside the worker's household reserve.
             store=self._work_storage(npc,town)
             if store:return store
         home=self.storage_access.home_storage(npc,proc.outputs if proc else ()) if self.storage_access is not None else None
@@ -499,6 +502,8 @@ class SettlementProfessionSystem:
             site = lookup(npc.workplace_id) if callable(lookup) else None
             return int(bool(site and not site.destroyed and site.function == "logging_camp"
                             and any(self.goods.container_fit(c, "core:wood") for c in owned_containers)))
+        if proc.id == "core:charcoal_burn":
+            return int(bool(self._station_rows(npc,town,proc)))
         if (proc.occupation not in self.WORKSHOP_TAGS and proc.occupation != "smith"
                 and proc.id not in self.PROCESS_FIXTURES):
             return 0
@@ -706,7 +711,7 @@ class SettlementProfessionSystem:
         self._mark_production_completed(task)
         outputs={str(i):int(q) for i,q in (task.get("outputs") or {}).items()}
         from . import meal_quality, ore_quality
-        feed = ore_quality.feed_grade(self.state, npc.uid, inputs)
+        feed = ore_quality.workshop_grade(self.state, npc.uid, inputs)
         ore_quality.consume_metal(self.state, npc.uid, inputs)
         meal_quality.move(self.state, inputs, npc.uid)
         kitchen = None
@@ -737,7 +742,8 @@ class SettlementProfessionSystem:
             carried[iid] = made
             if feed is not None:
                 workshop_output(self, npc.uid, iid, made, feed, minute)
-            graded = meal_grade is not None and iid in self.registry.items and self.registry.items[iid].nutrition > 0
+            graded = meal_grade is not None and iid in self.registry.items and (
+                self.registry.items[iid].nutrition > 0 or iid in ("core:charcoal", "core:wood"))
             if graded:
                 from .meal_quality import mark
                 mark(self.state, npc.uid, iid, made, meal_grade)
@@ -949,7 +955,7 @@ class SettlementProfessionSystem:
             uid=f"affordance:tree:{pos.x}:{pos.y}:0",
             activity="woodcutting",settlement_id=town.uid,
             target_uid=f"natural-resource:{pos.x}:{pos.y}:0:{definition.id}",
-            target_kind="natural_resource",workplace_role="lumberjack",
+            target_kind="natural_resource",workplace_role=npc.occupation,
             x=pos.x,y=pos.y,z=0,use_x=use.x,use_y=use.y,use_z=0,
             work_bonus=skill,tags=("tree","woodcutting"),
         )
@@ -974,7 +980,8 @@ class SettlementProfessionSystem:
         pos=WorldPos(int(raw[0]),int(raw[1]),int(raw[2]))
         claim=self.state.activity_reservations.get(task.get("reservation_uid",""))
         if (not claim or claim.actor_uid!=npc.uid or claim.settlement_id!=town.uid
-                or npc.occupation!="lumberjack" or task.get("process_id")!="core:logging"
+                or (npc.occupation, task.get("process_id")) not in {
+                    ("lumberjack", "core:logging"), ("coal_man", "core:charcoal_burn")}
                 or claim.status=="cancelled" or claim.activity!="woodcutting"
                 or (claim.expires_minute>=0 and minute>claim.expires_minute)
                 or minute<max(claim.started_minute,claim.reserved_minute)+claim.duration_minutes
@@ -997,7 +1004,11 @@ class SettlementProfessionSystem:
             if qty>0:outputs[iid]=qty
         if not outputs:return False
         self._mark_production_completed(task)
-        self._place_outputs(npc,outputs)
+        from . import ore_quality
+        axe = ore_quality.worker_tool(self.registry, npc, "chop")
+        timber = ore_quality.assay(getattr(self, "industry", None), self.seed, pos,
+                                   ore_quality.WOOD, skill, 0, axe)
+        self._place_outputs(npc, outputs, meal_grade=timber)
         self.state.resource_depletion[pos_key(pos.x,pos.y,pos.z)]=int(minute)
         self.resources.revision+=1
         self._gain_xp(npc,"woodcutting",14)
@@ -1366,6 +1377,9 @@ class SettlementProfessionSystem:
             sale=self.commerce.plan_surplus(npc,town,outputs-set(proc.inputs),minute)
             if sale:return sale
         if field_work:return outdoor_trades.farm_help(self,npc,town,minute,storage)
+        if proc.id=="core:charcoal_burn":
+            from .coal_man import plan
+            return plan(self,npc,town,minute,proc)
         if proc.id in outdoor_trades.JOBS:
             return outdoor_trades.plan(self,npc,town,minute,proc,storage)
         if proc.id=="core:draw_settlement_water":return self._water_plan(npc,town,minute,proc)
@@ -1382,5 +1396,8 @@ class SettlementProfessionSystem:
         elif marker=="profession_farm":result=self.complete_farm(npc,town,task,minute)
         elif marker=="profession_water":result=self.complete_water(npc,town,task,minute)
         elif marker=="profession_outdoor":result=outdoor_trades.complete(self,npc,town,task,minute)
+        elif marker=="profession_charcoal":
+            from .coal_man import complete
+            result=complete(self,npc,town,task,minute)
         if result:self._mark_production_completed(task)
         return result

@@ -21,7 +21,7 @@ from worldseed.systems.pathfinding import HierarchicalPathfinder
 
 BASE_PRICE = {
     "core:wheat": 4, "core:turnip": 5, "core:meat": 9, "core:hide": 12,
-    "core:wood": 5, "core:stone": 4, "core:iron_ore": 14, "core:coal": 10,
+    "core:wood": 5, "core:stone": 4, "core:iron_ore": 14, "core:coal": 10, "core:charcoal": 12,
     "core:wooden_bowl": 7, "core:cooked_meat": 13,
     "core:wheat_seed": 3, "core:turnip_seed": 3, "core:relic": 120,
     "core:iron_bloom": 28, "core:steel_billet": 55,
@@ -238,6 +238,13 @@ class EconomySystem:
                 supplied = False
                 if not getattr(proc, "recipe_id", ""):
                     score //= 4
+        if proc.id == "core:iron_smelt_charcoal" and not town.stocks.get("core:charcoal"):
+            # A private bin can still make a named smith's offer viable.
+            score = 0
+        if proc.id == "core:charcoal_burn" and getattr(self.state, "charcoal_stacks", {}):
+            from .coal_man import yard_ids
+            if any(uid in self.state.charcoal_stacks for uid in yard_ids(self, town)):
+                gap, score = max(1, gap), max(1, score)
         return gap + bonus, score + bonus if score else 0, supplied
 
     def _labor_demand(self, town, processes, pressure):
@@ -376,6 +383,8 @@ class EconomySystem:
         self._supplied_labor_workers={}
         self._build_labor_pool(town)
         relief=self._food_relief(town,supply_context[0])
+        from .coal_man import reserve_shift
+        reserve_shift(self, town)
         by_occ: dict[str, list[SettlementProcessDef]] = defaultdict(list)
         specializations=set(getattr(town,"resource_specializations",()) or ())
         crops=set(getattr(town,"crop_ids",()) or ())
@@ -599,6 +608,9 @@ class EconomySystem:
         if day is not None and self.physical_labor_authorities:
             workers=max(0,int(workers)-self._physical_worker_claim(town,proc,int(workers),int(day)))
             if workers<=0:return 0
+        if proc.id == "core:charcoal_burn":
+            from .coal_man import aggregate
+            return aggregate(self, town, workers, minute)
         if self.workplace_logistics is not None and day is not None:
             return self.workplace_logistics.run_process(town,proc,workers,int(day),int(minute),bonus)
         batches = workers // max(1, proc.workers)

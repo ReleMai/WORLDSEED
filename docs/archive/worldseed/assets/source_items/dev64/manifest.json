@@ -7212,6 +7212,96 @@
         "core:instrument_tray",
         "core:nurse_bag"
       ]
+    },
+    {
+      "id": "smithy_charcoal",
+      "source": "worldseed/assets/sprites/items/charcoal.png",
+      "source_sha256": "4c2417ca16158de03549fea2ac33b9c0db21777482515bc4ff5bfe798fea79c0",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:charcoal"
+      ],
+      "generator": "deterministic_pygame_authoring"
+    },
+    {
+      "id": "smithy_tin_ore",
+      "source": "worldseed/assets/sprites/items/tin_ore.png",
+      "source_sha256": "deb67c2ad1bd5687585b954ac7410c61253944d0ff701caecc873eda6f162cf9",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:tin_ore"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "smithy_bronze_ingot",
+      "source": "worldseed/assets/sprites/items/bronze_ingot.png",
+      "source_sha256": "7a6ade8c47bf1029bf8ac8680b72074b1897176eee0ab4d2b8df582fbef57c2b",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:bronze_ingot"
+      ],
+      "generator": "deterministic_pillow_authoring"
+    },
+    {
+      "id": "smithy_armor_hammer",
+      "source": "worldseed/assets/sprites/items/armor_hammer.png",
+      "source_sha256": "159d8a63748c527106955c193a84eae709a1bc12c5f1c7f284cd3b53220a4b5d",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:armor_hammer"
+      ],
+      "generator": "deterministic_pygame_authoring"
+    },
+    {
+      "id": "smithy_smith_hammer",
+      "source": "worldseed/assets/sprites/items/smith_hammer.png",
+      "source_sha256": "83585e0de05a8df2b12231fd6ab41ee16a1e4021c44728f834afec993fb56f27",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:smith_hammer"
+      ],
+      "generator": "deterministic_pygame_authoring"
+    },
+    {
+      "id": "smithy_smith_tongs",
+      "source": "worldseed/assets/sprites/items/smith_tongs.png",
+      "source_sha256": "e303d79a704f3abeaa1e40c93a2f2e626f6088b0c29ee142d47366ef20f74e0e",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:smith_tongs"
+      ],
+      "generator": "deterministic_pygame_authoring"
     }
   ],
   "items": [
@@ -39549,6 +39639,54 @@
         "object_id": "014f46d2-3790-4bbd-a04b-71da9f14f027",
         "title": "nurse bag"
       }
+    },
+    {
+      "item_id": "core:charcoal",
+      "asset": "charcoal",
+      "sprite_tag": "charcoal",
+      "sheet_id": "smithy_charcoal",
+      "png_sha256": "4c2417ca16158de03549fea2ac33b9c0db21777482515bc4ff5bfe798fea79c0",
+      "rgba_sha256": "f06badd3290acfeb6ba1c0611ec483981fd249417d6044408f2436a94a1a2f22"
+    },
+    {
+      "item_id": "core:tin_ore",
+      "asset": "tin_ore",
+      "sprite_tag": "tin_ore",
+      "sheet_id": "smithy_tin_ore",
+      "png_sha256": "deb67c2ad1bd5687585b954ac7410c61253944d0ff701caecc873eda6f162cf9",
+      "rgba_sha256": "c5e4385287250f9b6c2b87365c3ed74a8d555c30e9579f85ac6162013ed3f4e0"
+    },
+    {
+      "item_id": "core:bronze_ingot",
+      "asset": "bronze_ingot",
+      "sprite_tag": "bronze_ingot",
+      "sheet_id": "smithy_bronze_ingot",
+      "png_sha256": "7a6ade8c47bf1029bf8ac8680b72074b1897176eee0ab4d2b8df582fbef57c2b",
+      "rgba_sha256": "90e253b4ee0363a8b2d1d35e5f63d19b8a7bc8f75686cc026cb76f818c044aef"
+    },
+    {
+      "item_id": "core:armor_hammer",
+      "asset": "armor_hammer",
+      "sprite_tag": "armor_hammer",
+      "sheet_id": "smithy_armor_hammer",
+      "png_sha256": "159d8a63748c527106955c193a84eae709a1bc12c5f1c7f284cd3b53220a4b5d",
+      "rgba_sha256": "b4ef67b6926840423a3cb35d2678f19980a7f1e3217bedf2b24e4e62d9d3c7a4"
+    },
+    {
+      "item_id": "core:smith_hammer",
+      "asset": "smith_hammer",
+      "sprite_tag": "smith_hammer",
+      "sheet_id": "smithy_smith_hammer",
+      "png_sha256": "83585e0de05a8df2b12231fd6ab41ee16a1e4021c44728f834afec993fb56f27",
+      "rgba_sha256": "c9a832caac093252827578cc308f5b9c6c46dc024474cc47d8cacea4759de991"
+    },
+    {
+      "item_id": "core:smith_tongs",
+      "asset": "smith_tongs",
+      "sprite_tag": "smith_tongs",
+      "sheet_id": "smithy_smith_tongs",
+      "png_sha256": "e303d79a704f3abeaa1e40c93a2f2e626f6088b0c29ee142d47366ef20f74e0e",
+      "rgba_sha256": "6a90dba56b7e86a8bde37727cb5d9efe81a02e608d308e7cc08d1005a5497925"
     }
   ]
 }

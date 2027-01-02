@@ -146,7 +146,7 @@ def _routine_phases(npc, seed, leisure_label):
         duty_duration, sleep_start = 180, 780
         duty_activity, duty_label = "school", "School"
     else:
-        if npc.occupation in {"farmer", "herder", "hunter", "lumberjack", "fisher", "baker", "cook"}:
+        if npc.occupation in {"farmer", "herder", "hunter", "lumberjack", "fisher", "baker", "cook", "coal_man"}:
             start_hour = 6
         elif npc.occupation in {"miner", "healer", "priest", "miller", "butcher"}:
             start_hour = 7
@@ -155,6 +155,8 @@ def _routine_phases(npc, seed, leisure_label):
         anchor = start_hour * 60 + offset
         duty_duration, sleep_start = 240, 900
         duty_activity, duty_label = "work", "Work"
+        if npc.occupation == "coal_man":
+            duty_label = "Tend the charcoal stack"
         if not npc.employment and npc.occupation in {"", "none", "unemployed", "retired", "child"}:
             duty_activity, duty_label = "leisure", leisure_label
 

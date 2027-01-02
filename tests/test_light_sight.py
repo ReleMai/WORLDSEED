@@ -64,6 +64,45 @@ class LightSightTests(TestCase):
         with patch.object(sim, 'visibility_radius', return_value=3):
             self.assertNotIn(pos_key(*self.edge), self.observe())
 
+    def test_charcoal_glows_one_ring_only_until_ready_in_both_yards(self):
+        from worldseed.systems import charcoal
+        sim=self.sim
+        camera=WorldCamera(player_foot(sim),640,480,28)
+        key=pos_key(*self.lamp)
+        near=pos_key(260,256,0)
+        for kind in ("player","fixture","structure"):
+            with self.subTest(kind=kind):
+                sim.state.structures.clear()
+                sim.state.charcoal_stacks.clear()
+                sim.settlement_physicalization._cells.pop(self.lamp[:2],None)
+                uid="stack:"+key if kind=="player" else "town:bin"
+                if kind=="player":
+                    sim.state.structures[key]=StructureInstance(charcoal.STACK,*self.lamp)
+                else:
+                    placement={kind+"_piece_id":charcoal.BIN,kind+"_piece_uid":uid}
+                    sim.settlement_physicalization._cells[self.lamp[:2]]=PhysicalizedSettlementCell(
+                        *self.lamp[:2],"town",**placement)
+                sim.clock.minute=sim.state.clock_minute=1300
+                self.assertNotIn(near,self.observe())
+                self.assertTrue(charcoal.load(sim.state,uid,"player" if kind=="player" else "town",70,941))
+                seen=self.observe()
+                self.assertIn(near,seen)
+                self.assertNotIn(pos_key(*self.edge),seen)
+                before=self.fixture.authority_fingerprint()
+                fires=capture_live_scene(sim,camera).fires
+                self.assertEqual(before,self.fixture.authority_fingerprint())
+                ember,=[f for f in fires if f.cell==self.lamp]
+                self.assertTrue(ember.embers and ember.structure)
+                self.assertTrue(0<ember.intensity<40)
+                self.assertTrue(ember.spill & (1<<13))
+                self.assertFalse(ember.spill & (1<<14))
+                sim.state.structures[near]=StructureInstance("core:wood_wall",260,256,0)
+                self.assertNotIn(near,self.observe())
+                del sim.state.structures[near]
+                sim.clock.minute=sim.state.clock_minute=1301
+                self.assertNotIn(near,self.observe())
+                self.assertNotIn(self.lamp,{f.cell for f in capture_live_scene(sim,camera).fires})
+
     def test_fire_extinction_retires_actor_but_keeps_static_memory(self):
         sim = self.sim
         fire = sim.state.fires['flame'] = FireCell(*self.lamp, 80, 55)

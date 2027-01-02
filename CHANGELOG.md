@@ -2,6 +2,8 @@
 
 ## In development · From ore to edge
 
+- [Recover a broken piece](docs/Updates/2027-01-02-Smithing.md#recover-metal). Charge the crucible with graded scrap and fresh ore. Compare the recovered fraction, fuel grade, purity and projected quality before you pour.
+- Mine coal or build a charcoal stack. The Coal Man buys wood or fells trees, tends a six-hour burn and shovels fuel into the smithy supply. Burning stacks light the ground immediately around them. Both fuels work in the smelter and furnace.
 - [Try the Blacksmith workshop](docs/Updates/2027-01-02-Smithing.md). Balance ore, tin and fuel, work the bellows, pour into the mold and heat stock in the furnace. Tongs occupy both hands during each transfer.
 - Choose from 81 illustrated patterns. Time each blow for the section under the hammer. Reheat cold metal to avoid fractures. The final quench sets quality and gear stats. Skilled weapon and armor smiths can learn the matching naming talent.
 - A lifted pottery rib now stops pressure while the green speed target keeps moving. [Watch both minigames](docs/Gallery/smithing.md).

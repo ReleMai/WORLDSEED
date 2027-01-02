@@ -19,6 +19,7 @@ JOB_TOOLS = {
     "dock_porter": ("core:stone_hammer", "core:stone_knife"),
     "miner": ("core:iron_pick", "core:stone_pick"),
     "lumberjack": ("core:stone_axe",),
+    "coal_man": ("core:root_lifting_spade",),
     "farmer": ("core:crude_hoe", "core:digging_stick"),
     "smith": ("core:stone_hammer",),
     "carpenter": ("core:stone_axe", "core:stone_hammer"),
@@ -106,7 +107,7 @@ def outfit(npc):
             result["offhand"] = ("core:wood_round_shield", "core:wicker_shield")
         elif job == "miner":
             result["head"] = ("core:padded_mining_cap",)
-        elif job in {"smith", "carpenter", "mason"}:
+        elif job in {"smith", "coal_man", "carpenter", "mason"}:
             result["hands"] = ("core:riveted_work_gloves",)
         elif job in {"hunter", "lumberjack"}:
             result["head"] = ("core:bark_lined_forester_hood",)
@@ -124,6 +125,9 @@ def starting_equipment_stock(npcs, registry) -> dict[str, int]:
         stock.update(options[0] for options in outfit(npc).values())
         if npc.occupation == "farmer":
             stock["core:waterskin"] += 1
+        if npc.occupation == "smith":
+            # A town-owned shovel for yard shifts, separate from personal kits.
+            stock["core:root_lifting_spade"] += 1
     return {iid: qty for iid, qty in sorted(stock.items()) if iid in registry.items}
 
 

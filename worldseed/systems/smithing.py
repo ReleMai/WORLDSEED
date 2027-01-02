@@ -1,6 +1,6 @@
 """A single commission moves between physical fixtures and the player's tongs."""
 from worldseed.entities.components import Inventory
-from . import pottery, skills, cargo_state, smith_heat as heat
+from . import pottery, skills, cargo_state, meal_quality, smith_heat as heat
 from .smith_shop import SMELTER, MOLD, FURNACE, ANVIL, TROUGH, TONGS, HAMMER, ARMOR_HAMMER
 from .crafting_quality import retire_consumed_artifacts
 from .artifacts import available_inventory_quantity
@@ -12,9 +12,10 @@ STATIONS["core:forge_piece"] = STATIONS[FURNACE]
 STOCK = {"core:iron_bloom":"core:iron","core:steel_billet":"core:steel",
          "core:copper_ingot":"core:copper","core:bronze_ingot":"core:bronze"}
 IN_HAND = ("crucible","carry")
+FUELS = ("core:coal","core:charcoal")
 WAIT = {"mold":heat.SET_MINUTES,"fire":heat.FIRE_MINUTES}
 GUIDE = {"crucible":"Carry the crucible to the ingot mold.",
-         "rest":"Retrieve your crucible at the furnace with tongs and one coal.",
+         "rest":"Retrieve your crucible at the furnace with tongs and one fuel.",
          "mold":"Return to your mold to take the set ingots.",
          "fire":"Return to the furnace to lift your work.",
          "carry":"Carry the piece to an anvil, furnace or trough.",
@@ -25,8 +26,11 @@ def valid(raw):
     w = raw.get("smith_work",{})
     if not isinstance(w,dict) or not w:
         return w=={}
-    if set(w)-{"fittings"} != {"item","material","purity","quality","count","stage","uid","last","heat","shape",
+    if set(w)-{"fittings","fire_minutes"} != {"item","material","purity","quality","count","stage","uid","last","heat","shape",
                   "rid","damage","dipped"}:
+        return False
+    if "fire_minutes" in w and (w["stage"]!="fire" or type(w["fire_minutes"]) is not int
+                               or not 4<=w["fire_minutes"]<=8):
         return False
     if not all(isinstance(w[k],str) and len(w[k])<=256 for k in ("item","material","uid","stage","rid")):
         return False
@@ -129,6 +133,30 @@ def costs(w,p):
     return req
 
 
+def fuel_grade(state,iid):
+    grade=meal_quality.next_grade(state,"player",iid)
+    return 50 if grade is None else grade
+
+
+def recover_scraps(state,registry,inv,mass_g,quality,purity):
+    """Round down to whole fragments. Never recover an entire charge."""
+    iid="core:metal_scraps"
+    count=mass_g*64//(100*registry.items[iid].mass_g)
+    grade=max(1,(purity+quality)//2-10)
+    if count:
+        inv.add(iid,count)
+        meal_quality.mark(state,"player",iid,count,grade)
+    return count,grade
+
+
+def salvage_fracture(sim,inv,w):
+    # Only the metal is recoverable. Handles, bindings and other fittings are lost.
+    stock_mass=sim.registry.items[w["item"]].mass_g*w["count"]
+    count,grade=recover_scraps(sim.state,sim.registry,inv,stock_mass,w["quality"],w["purity"])
+    sim.crafting.sync_discoveries(inv)
+    return f"The work fractured. Recovered {count} metal scraps · Q{grade}. Remelt at the smelter."
+
+
 def operate(sim,cmd):
     from . import smith_patterns
     s,minute=sim.state,sim.clock.minute
@@ -166,7 +194,7 @@ def operate(sim,cmd):
         w.update(stage="mold",uid=uid,last=minute,quality=max(1,w["quality"]-loss))
         return f"Cast {w['count']} ingot(s). Pour loss {loss} quality. Leave to set.",1
     if action=="wait" and stage in WAIT and piece=={"mold":MOLD,"fire":FURNACE}[stage]:
-        left=max(0,w["last"]+WAIT[stage]-minute)
+        left=max(0,w["last"]+w.get("fire_minutes",WAIT[stage])-minute)
         return "Ready to lift.",left
     if action=="collect" and stage=="mold" and piece==MOLD:
         if minute-w["last"]<heat.SET_MINUTES:
@@ -177,35 +205,41 @@ def operate(sim,cmd):
     if action=="rest" and piece==FURNACE and stage=="crucible":
         w.update(stage="rest",uid=uid,heat=heat.heat(w,minute),last=minute)
         sim.combat.clear_ready_weapon()
-        return "Crucible set down. Fetch coal for a fresh heat.",1
+        return "Crucible set down. Fetch coal or charcoal for a fresh heat.",1
     if action=="heat" and piece==FURNACE and stage in ("","carry","crucible","rest"):
         if stage=="rest" and (reason:=can_grip(sim,inv)):
             return reason,0
         if not w and (cmd.item not in STOCK or inv.count(cmd.item)<1):
             return "Choose an ingot from your pack.",0
-        if not inv.remove("core:coal",1):
-            return "One coal is needed to fire the furnace.",0
+        if args and args not in ((0,),(1,)):
+            return "Choose one furnace fuel.",0
+        fuel=FUELS[args[0]] if args else next((f for f in FUELS if inv.count(f)),FUELS[0])
+        duration=heat.firing_time(fuel_grade(s,fuel))
+        if not inv.remove(fuel,1):
+            return "Bring one coal or charcoal to fire the furnace.",0
+        meal_quality.move(s,{fuel:1},"player")
         if stage in ("crucible","rest"):
             sim.combat.ready_weapon(TONGS,inv)
-            w.update(stage="crucible",uid="",heat=[100]*heat.SECTIONS,last=minute+heat.FIRE_MINUTES)
-            return "Crucible molten again. Carry it to the mold.",6
+            w.update(stage="crucible",uid="",heat=[100]*heat.SECTIONS,last=minute+duration)
+            return "Crucible molten again. Carry it to the mold.",duration
         if not w:
             inv.remove(cmd.item,1)
             b=sim.metallurgy._take_batch(cmd.item,"player")
             w=_blank(dict(item=cmd.item,count=1,material=STOCK[cmd.item],purity=b.purity,
                           quality=b.quality),"fire",uid,minute)
             s.smith_work=w
-        w.update(stage="fire",uid=uid,heat=heat.heat(w,minute),last=minute)
+        w.update(stage="fire",uid=uid,heat=heat.heat(w,minute),last=minute,fire_minutes=duration)
         if stage=="carry":
             sim.combat.clear_ready_weapon()
-        return "Furnace lit. The charge will glow in six minutes.",1
+        return f"Furnace lit. The charge will glow in {duration} minutes.",1
     if action=="lift" and (stage,piece) in (("fire",FURNACE),("anvil",ANVIL)):
         if reason:=can_grip(sim,inv):
             return reason,0
-        if stage=="fire" and minute-w["last"]<heat.FIRE_MINUTES:
+        if stage=="fire" and minute-w["last"]<w.get("fire_minutes",heat.FIRE_MINUTES):
             return "Give the furnace more time.",0
         sim.combat.ready_weapon(TONGS,inv)
         w.update(heat=heat.heat(w,minute),last=minute,stage="carry",uid="")
+        w.pop("fire_minutes",None)
         return GUIDE["carry"],1
     if action=="place" and stage=="carry" and piece==ANVIL:
         w.update(heat=heat.heat(w,minute),last=minute,stage="anvil",uid=uid)
@@ -225,6 +259,7 @@ def operate(sim,cmd):
             req=costs(w,p)
             if not inv.consume(req):
                 return "Missing fittings.",0
+            meal_quality.move(s,req,"player")
             retire_consumed_artifacts(s,sim.registry,req,minute=minute,reason="Used at the anvil")
             batches=sim.metallurgy.consume_inputs(req)
             if batches:
@@ -246,8 +281,7 @@ def operate(sim,cmd):
             loss=heat.hit(w,minute,*args,cmd.item==ARMOR_HAMMER,p.tab=="Armor",skills.bonus(sim,p.skill))
             if w["damage"]>=100:
                 s.smith_work={}
-                inv.add("core:metal_scraps",1)
-                return "The work fractured. Recovered metal scraps.",1
+                return salvage_fracture(sim,inv,w),1
             return (f"Damage +{loss}. Lift with tongs and reheat." if loss else
                     "Profile formed. Carry to the trough." if heat.formed(w) else "Metal drawn."),1
     if piece==TROUGH and stage=="carry" and action in ("dip","finish"):

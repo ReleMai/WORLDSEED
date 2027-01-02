@@ -13,6 +13,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/bark.png" width="48" height="48"> | Bark | `core:bark` | `bark.png` |
 | <img src="sprites/items/branch.png" width="48" height="48"> | Branch | `core:stout_branch` | `branch.png` |
 | <img src="sprites/items/brush.png" width="48" height="48"> | Brush | `core:brush` | `brush.png` |
+| <img src="sprites/items/charcoal.png" width="48" height="48"> | Charcoal | `core:charcoal` | `charcoal.png` |
 | <img src="sprites/items/clay.png" width="48" height="48"> | Clay | `core:clay_lump` | `clay.png` |
 | <img src="sprites/items/coal.png" width="48" height="48"> | Coal | `core:coal` | `coal.png` |
 | <img src="sprites/items/copper_ore.png" width="48" height="48"> | Copper Ore | `core:copper_ore` | `copper_ore.png` |

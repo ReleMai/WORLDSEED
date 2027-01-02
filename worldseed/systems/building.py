@@ -218,6 +218,8 @@ class BuildingSystem:
         return bool(self.settlement_overlay and self.settlement_overlay.blocks_sight(pos))
     def place(self,structure_id:str,pos:WorldPos,inv:Inventory,owner:str="player", *, port=False)->tuple[bool,str]:
         if structure_id not in self.registry.structures:return False,"Unknown structure."
+        if structure_id=="core:charcoal_stack" and pos.z:
+            return False,"Build a charcoal stack on the surface."
         board_at=getattr(self.settlement_overlay,"board_at",None)
         if board_at and board_at(pos):
             return False,"The town board needs that space."
@@ -259,6 +261,8 @@ class BuildingSystem:
             self.state.roofs.pop(key,None);return True,f"You dismantle {rdef.name} and salvage part of it."
         s=self.state.structures.get(key)
         if not s:return False,"There is no structure here."
+        if s.structure_id=="core:charcoal_stack" and "stack:"+key in self.state.charcoal_stacks:
+            return False,"Shovel the charcoal before dismantling this stack."
         sdef=self.registry.structures[s.structure_id]
         c=self.state.containers.pop(key,None)
         if c and c.items:

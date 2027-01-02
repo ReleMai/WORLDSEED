@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 def supports_work_role(piece, occupation):
     """Only compatible stations can be shared across occupations."""
+    if occupation == "coal_man":
+        return piece.id == "core:coal_bin_piece"
     if occupation == "scholar":
         return bool({"writing","desk"}.intersection(getattr(piece,"tags",())))
     if occupation == "cook":

@@ -14,6 +14,7 @@ uniform vec3 u_sky_grade;
 uniform vec2 u_horizon;
 uniform float u_low_mist;
 uniform int u_lanterns;
+uniform int u_embers;
 uniform int u_spill_only;
 uniform sampler2D u_local_map;
 uniform sampler2D u_glass;
@@ -226,6 +227,7 @@ void main() {
         float attenuation=pow(clamp(1.0-d,0.0,1.0),2.0)*l.w;
         bool projected = (u_projected & (1 << i)) != 0;
         bool lantern = (u_lanterns & (1 << i)) != 0;
+        bool ember = (u_embers & (1 << i)) != 0;
         if (projected || lantern) {
             // Lantern glass sits 2.01 radii above the nominal cell center.
             vec4 wick = projected ? u_flame[i] : vec4(0.,-2.01,0.,.76);
@@ -247,7 +249,8 @@ void main() {
                         texture(u_local_map,(tile+clamp(uv,.003,.997))/vec2(4.,6.)).r : 0.;
                     float dist = length(delta-mix(wick.zw,wick.xy,.27));
                     pool = exp(-(lantern?.080:.118)*dist*dist)*(1.-smoothstep(3.65,5.2,d))*(1.-.96*shade);
-                    if (lantern) {
+                    if (ember) pool*=1.-smoothstep(1.25,1.5/.48,d);
+                    if (lantern || ember) {
                         // Feather the last admitted patch of road, without
                         // bleeding through a wall or into remembered terrain.
                         int mask = u_light_spill[i] | (fringe ? 0 : (1<<12));
@@ -272,7 +275,8 @@ void main() {
             int bit=(cell.y+2)*5+cell.x+2;
             if (bit==12 || (u_light_spill[i] & (1<<bit))!=0) {
                 float pulse=.94+.04*sin(u_clock*5.6+float(i))+.02*sin(u_clock*12.1);
-                float pool=1.-smoothstep(.0,5.,d);
+                // Fade at the outer edge of the one-cell ring around a low stack.
+                float pool=1.-smoothstep(.0,ember ? 1.5/.48 : 5.,d);
                 attenuation+=pool*pool*pulse*l.w*(.20+night*.87);
             }
         }

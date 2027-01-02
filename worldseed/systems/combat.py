@@ -23,6 +23,21 @@ class CombatSystem:
             timing = {} if minute is None else {"minute": minute}
             callback(direction,int(amount),str(source),str(target),str(kind),str(part),**timing)
 
+    def wear_player_weapon(self,inv,weapon,turn,amount=1,reason="combat use"):
+        worn=self.artifact_system.wear(weapon.id,"player",amount,turn,reason)
+        if not worn or worn.condition>0 or not inv.remove(weapon.id,1):
+            return
+        if not inv.count(weapon.id):
+            self.state.player_readied_weapon=""
+        from .smithing import STOCK, recover_scraps
+        for iid,material in STOCK.items():
+            if worn.material==material:
+                # A heavy haft cannot return more metal than a bar of stock.
+                mass=min(weapon.mass_g,self.registry.items[iid].mass_g)
+                grade=worn.components.get("crafting",{}).get("material_quality",worn.quality)
+                recover_scraps(self.state,self.registry,inv,mass,worn.quality,grade)
+                break
+
     def readied_weapon(self,inv:Inventory):
         if getattr(self.state,"carried_carcass",None):return None
         iid=self.state.player_readied_weapon
@@ -421,10 +436,7 @@ class CombatSystem:
         creature.blood=max(0,creature.blood-bleeding);creature.pain=min(100,creature.pain+severity//3)
         creature.wounds.append({"part":part,"tissue":tissue,"organ":organ or "","organ_damage":organ_damage,"type":dtype,"severity":severity,"bleeding":bleeding,"fracture":fracture,"turn":turn,"weapon":weapon.id if weapon else "unarmed"})
         if weapon is not None and self.artifact_system and inv is not None:
-            worn=self.artifact_system.wear(weapon.id,"player",1+(1 if dtype=="blunt" else 0),turn,"combat use")
-            if worn and worn.condition<=0:
-                inv.remove(weapon.id,1)
-                if inv.count(weapon.id)<=0:self.state.player_readied_weapon=""
+            self.wear_player_weapon(inv,weapon,turn,1+(1 if dtype=="blunt" else 0))
         if len(creature.wounds)>64:del creature.wounds[:-64]
         if creature.hp<=0 or creature.blood<=0:
             self._reconcile_population_death(creature);self._make_carcass(creature,sp);self.state.creatures.pop(creature.uid,None)
@@ -470,10 +482,7 @@ class CombatSystem:
         if artifact is not None and self.artifact_system.material_quality_enabled(artifact):
             base=max(1,base*self.artifact_system.damage_percent(weapon.id)//100)
             if weapon.ammo_item:
-                worn=self.artifact_system.wear(weapon.id,'player',1,turn,'ranged shot')
-                if worn and worn.condition<=0:
-                    inv.remove(weapon.id,1)
-                    if inv.count(weapon.id)<=0:self.state.player_readied_weapon=''
+                self.wear_player_weapon(inv,weapon,turn,reason="ranged shot")
 
         sp=self.registry.species[creature.species_id];zone=aim_zone if aim_zone in self.AIM_ZONES else "center"
         rng=PCG32(derive_seed(self.seed,"ranged-attack",turn,creature.uid,distance,weapon.id,creature.hp,creature.blood,zone,aim_quality))

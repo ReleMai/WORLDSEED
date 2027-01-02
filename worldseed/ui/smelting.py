@@ -7,8 +7,11 @@ from .pottery import Bench, SIZE, TEAL, MUTED, CORAL, PANEL, sound
 from .smelter_art import hearth
 
 
-NAMES = ("Iron ore", "Washed iron", "Copper ore", "Copper granules", "Tin ore", "Coal")
-ICONS = ("iron_ore","craft_washed_ore_fragments","copper_ore","craft_copper_granules","tin_ore","coal")
+NAMES = ("Iron ore", "Washed iron", "Copper ore", "Copper granules", "Tin ore", "Coal",
+         "Charcoal", "Metal scraps")
+ICONS = ("iron_ore","craft_washed_ore_fragments","copper_ore","craft_copper_granules","tin_ore",
+         "coal","charcoal","component_metal_scraps")
+SCRAP = mix.INPUTS.index("core:metal_scraps")
 
 
 class Smelter(Bench):
@@ -16,7 +19,7 @@ class Smelter(Bench):
         self.ctx,self.t,self.pg,self.sim = ctx,t,t.pg,ctx.sim
         self.canvas = t.pg.Surface(SIZE)
         inv = ctx.sim.entities.get(ctx.player_id,Inventory)
-        self.available = tuple(inv.count(iid) for iid in mix.FEED)
+        self.available = tuple(inv.count(iid) for iid in mix.INPUTS)
         self.sprites = {}
         self.point = (-1,-1)
         self.phase = 0
@@ -24,7 +27,7 @@ class Smelter(Bench):
         self.reset()
 
     def reset(self):
-        self.quantities = [0]*len(mix.FEED)
+        self.quantities = [0]*len(mix.INPUTS)
         self.samples = []
         self.firing = False
         self.held = set()
@@ -52,9 +55,15 @@ class Smelter(Bench):
         ticks = min(mix.STEPS,self.elapsed//mix.TICK)
         self.samples.extend([pressure]*(ticks-len(self.samples)))
 
-    def add(self, i, delta):
+    def add(self, i, delta, *, single=False):
         if not self.firing:
+            if len(self.quantities)==len(mix.FEED):
+                self.quantities = [*self.quantities,0,0]
             limit = min(mix.LIMITS[i],self.available[i])
+            if i==SCRAP and not single:
+                # Left click snaps to whole portions. Right click trims by one.
+                offset = self.quantities[i] % mix.SCRAPS_PER_PORTION
+                delta = mix.SCRAPS_PER_PORTION-offset if delta>0 else -(offset or mix.SCRAPS_PER_PORTION)
             self.quantities[i] = max(0,min(limit,self.quantities[i]+delta))
 
     def activate(self, key):
@@ -69,7 +78,9 @@ class Smelter(Bench):
         elif key=="commit":
             q = mix.preview(self.sim,self.quantities,self.samples)
             if self.done and q.molten:
-                return (*self.quantities,*self.samples)
+                base = len(mix.FEED)
+                inputs = self.quantities if any(self.quantities[base:]) else self.quantities[:base]
+                return (*inputs,*self.samples)
             if not q.reason and (not self.firing or self.done):
                 self.samples.clear()
                 self.elapsed = 0
@@ -81,21 +92,22 @@ class Smelter(Bench):
         self.text("FROM PACK",43,91,15,GOLD,bold=True)
         self.text("LEFT",225,91,14,MUTED,"center")
         self.text("CHARGE",324,91,15,GOLD,"center",True)
-        for i,(item,n,stock) in enumerate(zip(mix.FEED,self.quantities,self.available)):
-            y = 137+52*i
+        for i,(item,stock) in enumerate(zip(mix.INPUTS,self.available)):
+            n = self.quantities[i] if i<len(self.quantities) else 0
+            y = 128+40*i
             left = stock-n
-            row = self.rect((33,y-25,352,49),PANEL if n else INK)
-            self.canvas.blit(self.pg.transform.scale(self.sprite(i),(40,40)),(38,y-20))
-            self.text(NAMES[i],84,y-9,15,CREAM if stock else MUTED)
-            info = "Fuel" if i==5 else "None left"
-            if i<5 and left:
+            row = self.rect((33,y-19,352,38),PANEL if n else INK)
+            self.canvas.blit(self.pg.transform.scale(self.sprite(i),(36,36)),(38,y-18))
+            self.text(NAMES[i],82,y-8,15,CREAM if stock else MUTED)
+            info = "None left"
+            if left:
                 skip = n
                 for grade,qty in ore_quality.runs(self.sim.state,"player",item,stock):
                     if skip<qty:
-                        info = f"Next  {grade}% pure"
+                        info = f"Next  {grade}% pure" if i<5 else f"Next  Q{grade}"
                         break
                     skip -= qty
-            self.text(info,84,y+10,13,MUTED)
+            self.text(info,82,y+9,13,MUTED)
             self.text(str(left),225,y,16,MUTED,"center")
             self.button((i,-1),(268,y-17,34,34),"−",not self.firing and n>0)
             self.text(str(n),325,y,18,GOLD if n else MUTED,"center",True)
@@ -103,8 +115,11 @@ class Smelter(Bench):
             self.button((i,1),(347,y-17,34,34),"+",enabled)
             if enabled:
                 self.buttons[i] = self.pg.Rect(row.left,row.top,230,row.height)
-        self.text("Ore purity",43,447,16,MUTED)
-        self.text(f"{charge.grade}%" if charge.grade else "—",371,447,18,TEAL,"midright",True)
+        self.text("Purity",43,447,15,MUTED)
+        self.text(f"{charge.grade}%" if charge.grade else "—",163,447,17,TEAL,"midright",True)
+        self.text("Fuel",227,447,15,MUTED)
+        fuel = f"Q{charge.fuel_grade}" if charge.fuel_grade is not None else "—"
+        self.text(fuel,371,447,17,GOLD,"midright",True)
 
     def readout(self,q):
         self.rect((403,69,503,401),DEEP,GOLD if self.drag is not None else RULE)
@@ -112,15 +127,20 @@ class Smelter(Bench):
         label = f"{q.name.title()}   × {q.count}" if q.name else "Load the crucible"
         self.text(label,425,332,21,GOLD,bold=True)
         if q.name:
-            note = f"{100-q.tin}% Cu   ·   {q.tin}% Sn" if q.name in ("bronze","copper") else f"{self.quantities[-1]/q.count:g} coal per bar"
+            note = (f"{100-q.tin}% Cu   ·   {q.tin}% Sn" if q.name in ("bronze","copper")
+                    else f"{sum(self.quantities[5:7])/q.count:g} fuel per bar")
+            if q.scrap_pct:
+                note = f"{q.scrap_pct}% scrap   ·   " + note
             self.text(note,882,332,16,CREAM,"midright")
         if not self.firing:
             self.rect((424,355,459,1),RULE)
-            for i,line in enumerate(("Iron   ·   2 ore or 1 washed lot + 2 coal",
-                                     "Steel   ·   Use 4 coal per iron bar",
-                                     "Copper   ·   2 copper portions + 1 coal",
-                                     "Bronze   ·   Add tin to reach 10% Sn")):
-                self.text(line,425,374+i*25,16,TEAL if q.name and line.lower().startswith(q.name) else MUTED)
+            for i,line in enumerate(("Iron   ·   2 ore or 1 washed lot + 2 fuel",
+                                     "Steel   ·   Use 4 fuel per iron bar",
+                                     "Copper   ·   2 copper portions + 1 fuel",
+                                     "Bronze   ·   Add tin to reach 10% Sn",
+                                     f"{mix.SCRAPS_PER_PORTION} scraps replace 1 ore. Impurities lower quality.")):
+                bright = (q.name and line.lower().startswith(q.name)) or (i==4 and q.scrap_pct)
+                self.text(line,425,370+i*21,15,TEAL if bright else MUTED)
             return
         near = abs(q.heat-q.target)<=mix.WINDOW
         self.text(f"{q.heat}°C",425,366,19,TEAL if near else CORAL,bold=True)
@@ -151,8 +171,10 @@ class Smelter(Bench):
         active = self.firing and not self.done
         hint = q.reason or "Hold E to heat. Ease off near the green band and vent with Q if needed."
         hint_color = CREAM
-        if not any(self.quantities):
-            hint = "Drag ore into the crucible or use + and −. Look for tin in copper veins."
+        if not self.firing and self.pg.Rect(33,389,352,38).collidepoint(self.point):
+            hint = f"Click + or − for {mix.SCRAPS_PER_PORTION} scraps. Right-click for one. A full bar takes {mix.SCRAPS_PER_PORTION*2} scraps."
+        elif not any(self.quantities):
+            hint = "Drag ore into the crucible or use + and −. Mix coal and charcoal for fuel."
         elif self.done:
             hint = ("Lift with tongs and carry the hot crucible to the ingot mold." if q.molten
                     else "Too cool to pour. Stoke the bellows longer on the next firing.")
@@ -163,6 +185,8 @@ class Smelter(Bench):
         elif active and q.molten:
             hint = "In range. Tap E to keep the heat steady. Vent with Q if it rises too far."
             hint_color = TEAL
+        elif not self.firing and not q.reason:
+            hint = "Better fuel burns hotter and cleaner. Hold E for heat and vent with Q."
         self.text(hint,466,497,17,hint_color,"center")
         self.button("reset",(26,529,126,47),"Clear",any(self.quantities))
         for i,(key,caption,code) in enumerate((("vent","Q   Vent",self.pg.K_q),("pump","E   Bellows",self.pg.K_e))):
@@ -203,18 +227,22 @@ def play(ctx,t):
                     (bench.held.add if event.type==pg.KEYDOWN else bench.held.discard)(event.key)
                 if event.type not in (pg.MOUSEBUTTONDOWN,pg.MOUSEMOTION,pg.MOUSEBUTTONUP):
                     continue
-                if event.type!=pg.MOUSEMOTION and event.button!=1:
+                if event.type!=pg.MOUSEMOTION and event.button not in (1,3):
                     continue
                 point = tuple(round((v-o)*d/w) for v,o,d,w in zip(event.pos,box.topleft,SIZE,box.size))
                 bench.point = point
                 if event.type==pg.MOUSEBUTTONDOWN:
                     key = next((k for k,r in bench.buttons.items() if r.collidepoint(point)),None)
+                    if event.button==3:
+                        if isinstance(key,tuple) and key[0]==SCRAP:
+                            bench.add(*key,single=True)
+                        continue
                     if key=="close":
                         return None
                     payload = bench.activate(key)
                     if payload:
                         return payload
-                elif event.type==pg.MOUSEBUTTONUP:
+                elif event.type==pg.MOUSEBUTTONUP and event.button==1:
                     if bench.drag is not None and pg.Rect(403,69,503,240).collidepoint(point):
                         bench.add(bench.drag,1)
                     bench.drag = bench.press = None

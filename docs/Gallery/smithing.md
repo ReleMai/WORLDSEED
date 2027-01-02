@@ -2,6 +2,26 @@
 
 [Gallery](README.md) · [How to play](../Updates/2027-01-02-Smithing.md) · [Bench notes](../handoffs/2027-01-02-smithing.md)
 
+## What a broken bar is worth
+
+[Watch the burn, fracture and second melt · 37 seconds](../evidence/charcoal/recovery.mp4) · [Test conditions](../handoffs/2027-01-02-charcoal.md)
+
+![[evidence/charcoal/recovery.mp4]]
+
+The first scene follows a player’s charcoal stack with two time skips. The second uses a prepared workshop with the same fuel grade. Both scenes use scripted input in the 1440 × 900 game client.
+
+![A warm circle of ember light around the stack at 10.17 pm](../evidence/charcoal/embers.png)
+
+![The stack is 66 percent through a burn with Q70 wood](../evidence/charcoal/burn.png)
+
+![The finished stack needs a spade before the player can collect fuel](../evidence/charcoal/shovel.png)
+
+![The bar breaks at the final cold strike and returns 16 Q28 scraps](../evidence/charcoal/fracture.png)
+
+![One iron ore and 16 scraps heated by a mix of coal and charcoal](../evidence/charcoal/smelting.png)
+
+![The furnace offers a five-minute coal heat or a six-minute charcoal heat for the recovered iron](../evidence/charcoal/fuel.png)
+
 ## An iron sword in two heats
 
 [Watch the forge run · 47 seconds](../evidence/smithing/forge.mp4)

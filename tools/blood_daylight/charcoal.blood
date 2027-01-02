@@ -1,0 +1,18 @@
+namespace ws_daylight
+
+@export("ws_charcoal_v1")
+pub fn charcoal(v: [i32], mut out: [i32]) -> i32 {
+    if v.len() != 3 || out.len() != 1 { return 1 }
+    if v[0] < 0 || v[0] > 100 || v[1] < 1 || v[1] > 10 || v[2] < 0 || v[2] > 10 { return 2 }
+    out[0] = (5*v[0] + 25*v[1] + 25*v[2] + 5)/10
+    0
+}
+
+test "wood and clean shovel recovery both matter" {
+    let out: [i32;1] = [0;1]
+    assert charcoal([50,4,6], mut out) == 0
+    assert out[0] == 50
+    assert charcoal([100,10,10], mut out) == 0
+    assert out[0] == 100
+    assert charcoal([40,0,6], mut out) == 2
+}

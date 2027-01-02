@@ -2876,6 +2876,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if yard_id in yard_work.LABELS:
             yard = yard_work.exposed(sim,target)
             fixture_piece = yard
+        elif yard_id=="core:coal_bin_piece":
+            fixture_piece=sim.registry.settlement_pieces.get(yard_id)
     entrance=target
     landing=None
     entry_door=door
@@ -2934,6 +2936,12 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             rows.append(('use_yard',('Walk over · ' if distance>1 else '')+yard_work.LABELS[yard.id]))
         if fixture_station in WORKSHOP_PROFILES:
             rows.append(('use_fixture',f'Use {WORKSHOP_PROFILES[fixture_station].title.title()}'))
+    stack=getattr(sim.state,"structures",{}).get(key)
+    if stack and stack.structure_id=="core:charcoal_stack" and distance<=1 and not shell and not building_part:
+        from worldseed.systems import charcoal
+        uid="stack:"+key
+        action="load" if uid not in sim.state.charcoal_stacks else "shovel" if charcoal.ready(sim.state,uid,sim.clock.minute) else "check"
+        rows.insert(0,("charcoal:"+action,charcoal.progress(sim.state,uid,sim.clock.minute)))
     if planned is not None:
         building_label=str(planned.function).replace('_',' ').title()
         if shell is not None and door is None:
@@ -3079,6 +3087,8 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         if not choice or choice not in dict(rows):return UI_BACK
         if check_sight and key not in sim.visible_tiles_set:return 'That target is no longer in sight.'
         if sim.interiors.player_presence() is not None or sim.player_pos!=p:return 'Your position changed. Select the target again.'
+        if choice.startswith('charcoal:'):
+            return sim.execute(CharcoalCommand(ctx.player_id,target,choice.split(':')[1])).chat_reply
         if choice.startswith('self:'):
             result=_personal_action(ctx,term,choice)
             if not result or result==UI_BACK:continue
@@ -3229,6 +3239,15 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             fixture_piece.name,
             f'Type: {str(fixture_piece.category).replace("_"," ").title()}',
         ]
+        if fixture_piece.id=="core:coal_bin_piece":
+            from worldseed.systems import charcoal
+            uid=charcoal.yard_uid(physical)
+            if uid in sim.state.charcoal_stacks:
+                phase=("Ready for shovelling" if charcoal.ready(sim.state,uid,sim.clock.minute)
+                       else charcoal.progress(sim.state,uid,sim.clock.minute))
+                lines.append(f"Coal Man · {phase}")
+            elif planned and planned.function=="smithy":
+                lines.append("Coal Man · No wood burning")
         if yard:
             lines.extend(yard_work.details(yard))
         elif fixture_piece.workplace_role:
@@ -3492,7 +3511,7 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         comparison=compare_equipped(item,reg,sim.state)
         if comparison:detail.append(comparison)
         ore_grade = None
-        if iid in ore_quality.FEED:
+        if iid in ore_quality.GRADED:
             detail.extend(ore_quality.details(sim.state, book_owner, iid, n))
             ore_grade = meal_quality.next_grade(sim.state, book_owner, iid)
             if ore_grade is None:
@@ -3587,7 +3606,8 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
         items[iid]={
             'name':item.name,'count':n,'category':cat,
             'quality':ore_grade if ore_grade is not None else (durable[0].quality if durable else item.crafting_quality if item.crafting_source else None),
-            'ore_label':ore_quality.label(ore_grade) if ore_grade is not None else "",
+            'ore_label':(ore_quality.label(ore_grade) if iid in ore_quality.FEED else
+                         meal_quality.label(ore_grade)) if ore_grade is not None else "",
             'condition':durable[0].condition if durable else None,
             'mass_kg':item.mass_g*n/1000.0,'unit_mass_kg':item.mass_g/1000.0,
             'volume_l':item.volume_ml*n/1000.0,'unit_volume_l':item.volume_ml/1000.0,

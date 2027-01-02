@@ -4,6 +4,24 @@ namespace ws_daylight
 @export("ws_charge_v1")
 pub fn charge(row: [i32], mut out: [i32]) -> i32 {
     if row.len() < 7 || row.len() > 87 || out.len() != 5 { return 1 }
+    replay_charge(row, false, mut out)
+}
+
+// Two additional assay cells follow the pressure trace. Only inventory-backed
+// grades reach this interface, never a player-selected heat or quality value.
+@export("ws_charge_v2")
+pub fn graded_charge(row: [i32], mut out: [i32]) -> i32 {
+    if row.len() < 9 || row.len() > 89 || out.len() != 5 { return 1 }
+    replay_charge(row, true, mut out)
+}
+
+fn replay_charge(row: [i32], graded: bool, mut out: [i32]) -> i32 {
+    let end = if graded { row.len()-2 } else { row.len() }
+    let burn = if graded { row[end] } else { 50 }
+    let scrap = if graded { row[end+1] } else { 0 }
+    if burn < 0 || burn > 100 || scrap < 0 || scrap > 100 { return 2 }
+    let draft = (burn+5)/10-5
+    let residue = (scrap+9)/10
     let metal = row[0]
     let grade = row[1]
     let tin = row[2]
@@ -23,19 +41,22 @@ pub fn charge(row: [i32], mut out: [i32]) -> i32 {
     let heat = 350i32
     let steady = 0i32
     let scale = 0i32
-    for i in 0..(row.len()-7) {
+    for i in 0..(end-7) {
         let p = row[i+7]
         if p < -1 || p > 1 { return 2 }
-        heat = heat + 42*p + (if heat < target-100 { 6 } else { -8 }) + (i.to_i32()/10%3-1)*4
+        heat = heat + 42*p + (if p > 0 { draft } else { 0 }) +
+               (if heat < target-100 { 6 } else { -8 }) + (i.to_i32()/10%3-1)*4
         if heat < 250 { heat = 250 }
         if heat > target+190 { heat = target+190 }
         if heat >= target-65 && heat <= target+65 { steady = steady+1 }
         if heat > target+110 { scale = scale+1 }
     }
-    let purity = 30 + skim + grade*3/5 + (if steady > 40 { 40 } else { steady })/4 - penalty/2 - scale/3
+    let purity = 30 + skim + draft - residue + grade*3/5 +
+                 (if steady > 40 { 40 } else { steady })/4 - penalty/2 - scale/3
     if purity < 1 { purity = 1 }
     if purity > 100 { purity = 100 }
-    let quality = (purity*2+grade)/3 + skill - penalty/2 - (if steady < 36 { 36-steady } else { 0 })/2
+    let quality = (purity*2+grade)/3 + skill - residue - penalty/2 -
+                  (if steady < 36 { 36-steady } else { 0 })/2
     out[0] = target
     out[1] = heat
     out[2] = steady
@@ -50,4 +71,7 @@ test "charge keeps different melts separate" {
     assert out[0] == 1080 && out[1] == 394 && out[3] == 74
     assert charge([1,80,0,4,1,1,0,2], mut out) == 2
     assert charge([1,80,0,4,1,1,0], mut out) == 0 && out[0] == 1510
+    assert graded_charge([3,70,10,1,1,0,2,1,90,50], mut out) == 0
+    assert out[1] == 398 && out[3] == 73
+    assert graded_charge([3,70,10,1,1,0,2,1,101,0], mut out) == 2
 }

@@ -36,6 +36,11 @@ def _work_opportunities(town, skeleton, registry):
     for industry, site, role in (('logging','logging_camp','lumberjack'), ('mining','mine_site','miner')):
         if industry in town.resource_specializations and site in functions:
             priority.append(role)
+    # A built-in coal bin in the smith's yard is the actual stack. Staff one
+    # only when the plan provides both a consumer and a place to burn wood.
+    if any(piece.piece_id == "core:coal_bin_piece" and live.get(piece.structure_plan_id) == "smithy"
+           for piece in skeleton.pieces):
+        priority.extend(("smith", "coal_man"))
 
     supplied = set()
     for proc in registry.settlement_processes.values():
@@ -85,7 +90,7 @@ def staff_local_vacancies(town, skeleton, residents, newcomers, registry, seed):
     roles, functions = _work_opportunities(town, skeleton, registry)
     local = SettlementPopulationBinder.WORK_FUNCTIONS
     preferred = [role for role in ("herder", "merchant", "cook", *roles, *local)
-                 if functions.intersection(local.get(role, ()))]
+                 if functions.intersection(local.get(role, ())) and (role != "coal_man" or role in roles)]
     taken = {n.occupation for n in residents if n.alive and n.age >= 16}
     free = list(newcomers)
     for role in preferred:

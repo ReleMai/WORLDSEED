@@ -24,7 +24,8 @@ GEAR = starting_gear(ORIGIN)
 # Carry one ready charge and store spare metal and fuel in the household chest.
 SMITH_RESERVES = {
     "core:iron_ore": 4, "core:copper_ore": 6, "core:tin_ore": 3, "core:coal": 8,
-    "core:steel_billet": 2, "core:iron_bloom": 2, "core:wood": 3, "core:hide": 3,
+    "core:steel_billet": 2, "core:iron_bloom": 2, "core:wood": 7, "core:hide": 3,
+    "core:root_lifting_spade": 1, "core:stone": 3, "core:clay_lump": 2,
     "core:leather": 3, "core:tool_handles": 2, "core:iron_pick": 1, "core:fiber": 3,
 }
 

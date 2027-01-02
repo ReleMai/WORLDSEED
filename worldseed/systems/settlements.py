@@ -68,6 +68,8 @@ class SettlementLifecycleSystem:
             child.founding_population = population
             child.founding_prosperity = min(40, town.founding_prosperity // 2)
         fund_project(town, cargo, child.wealth, workers, "foundation")
+        from .meal_quality import move
+        move(self.state, cargo, town.uid, child.uid)
         town.population -= population
         self.state.settlements[uid] = child
         self.history.record("foundation", f"{population} settlers from {town.name} founded {child.name}.",

@@ -157,11 +157,7 @@ def _impact(sim,actor,weapon,move,target,part,power,rng,mods=None):
         sim.combat._damage_event('dealt',before-target.hp,source,label(sim,target),move.kind,part)
         dead=not target.alive
         if weapon and player and not move.projectile and sim.combat.artifact_system:
-            worn=sim.artifacts.wear(weapon.id,'player',1,sim.turn,'combat use')
-            if worn and worn.condition<=0:
-                inv=sim.entities.get(sim.player_id,Inventory)
-                inv.remove(weapon.id,1)
-                if not inv.count(weapon.id):state.player_readied_weapon=''
+            sim.combat.wear_player_weapon(sim.entities.get(sim.player_id,Inventory),weapon,sim.turn)
     extra=""
     if not dead and mods:
         extra=combat_perks.afflict(sim,target,mods,controlled)

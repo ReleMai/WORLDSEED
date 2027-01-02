@@ -45,13 +45,13 @@ def held_quality(state, inv, registry, key):
     return tool_rating(state, registry, item, item.quality(key)) if item else 0
 
 
-def tool_rating(state, registry, item, base):
+def tool_rating(state, registry, item, base, *, owner='player'):
     """Scale an existing capability. A bonus cannot create a missing skill."""
     if base <= 0 or item.category != 'tool' or not getattr(state, 'artifacts', None):
         return base
     from .artifacts import ArtifactSystem
     artifacts = ArtifactSystem(state, registry, b'')
-    instance = artifacts.best_owned(item.id)
+    instance = artifacts.best_owned(item.id, owner)
     if instance is None or 'gear' not in instance.components:
         return base
     percent = artifacts.describe_effects(instance)['tool_percent']

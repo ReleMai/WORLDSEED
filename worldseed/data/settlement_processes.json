@@ -67,6 +67,37 @@
     "priority_good": "core:coal"
   },
   {
+    "id": "core:charcoal_burn",
+    "name": "Burn and shovel charcoal",
+    "occupation": "coal_man",
+    "workers": 1,
+    "inputs": {
+      "core:wood": 4
+    },
+    "outputs": {
+      "core:charcoal": 3
+    },
+    "priority_good": "core:charcoal",
+    "skill": "charcoal_burning",
+    "minutes": 400,
+    "market_target": 12
+  },
+  {
+    "id": "core:iron_smelt_charcoal",
+    "name": "Charcoal bloomery smelting",
+    "occupation": "smith",
+    "workers": 2,
+    "inputs": {
+      "core:iron_ore": 2,
+      "core:charcoal": 1
+    },
+    "outputs": {
+      "core:iron_bloom": 1
+    },
+    "priority_good": "core:iron_bloom",
+    "knowledge": "tech:smelting"
+  },
+  {
     "id": "core:iron_smelt",
     "name": "Bloomery smelting",
     "occupation": "smith",

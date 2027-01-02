@@ -86,6 +86,27 @@
     "sprite_tag": "brush"
   },
   {
+    "id": "core:charcoal",
+    "name": "Charcoal",
+    "asset": "charcoal",
+    "category": "resource",
+    "material": "core:wood",
+    "mass_g": 850,
+    "volume_ml": 2800,
+    "base_value": 9,
+    "tags": [
+      "fuel",
+      "refined"
+    ],
+    "description": "Wood burned in a covered stack and shovelled clear. Use it in the smelter or furnace in place of coal.",
+    "flavor": "Light in the hand, black in the grain.",
+    "utility_roles": [
+      "fuel",
+      "smelting"
+    ],
+    "sprite_tag": "charcoal"
+  },
+  {
     "id": "core:clay_lump",
     "name": "Clay",
     "asset": "clay",
@@ -117,8 +138,8 @@
       "fuel",
       "raw"
     ],
-    "description": "Coal has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Coal: ordinary in isolation, important when the right need appears.\"",
+    "description": "Mine cave seams with a pick. Better coal burns hotter in a smelter and brings metal to working heat sooner.",
+    "flavor": "The best seams leave a glassy fracture and very little ash.",
     "utility_roles": [
       "fuel",
       "smelting"
@@ -279,11 +300,17 @@
     "material": "core:stone",
     "mass_g": 350,
     "volume_ml": 95,
-    "tags": ["ore", "raw"],
+    "tags": [
+      "ore",
+      "raw"
+    ],
     "base_value": 6,
     "description": "A small parcel of heavy cassiterite crystals from a copper vein. Charge it with copper to cast bronze.",
     "flavor": "Brown-black prisms flash silver along their edges.",
-    "utility_roles": ["smelting", "trade"]
+    "utility_roles": [
+      "smelting",
+      "trade"
+    ]
   },
   {
     "id": "core:wood",
@@ -6815,11 +6842,16 @@
     "material": "core:bronze",
     "mass_g": 1800,
     "volume_ml": 215,
-    "tags": ["metal"],
+    "tags": [
+      "metal"
+    ],
     "base_value": 23,
     "description": "A cast bar of copper and tin. Reheat it at the furnace before shaping it on the anvil.",
     "flavor": "Its warm gold face still bears the seam of the mold.",
-    "utility_roles": ["metalworking", "trade"]
+    "utility_roles": [
+      "metalworking",
+      "trade"
+    ]
   },
   {
     "id": "core:canvas_panel",
@@ -9248,7 +9280,7 @@
   },
   {
     "id": "core:armor_hammer",
-    "name": "Delicate Armorsmith’s Hammer",
+    "name": "Delicate Armorsmith\u2019s Hammer",
     "asset": "armor_hammer",
     "sprite_tag": "armor_hammer",
     "category": "tool",

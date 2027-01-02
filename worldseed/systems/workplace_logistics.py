@@ -109,7 +109,7 @@ class WorkplaceLogisticsSystem:
         costs=self._batch_costs(proc,container.items)
         if costs is None:return
         holder = "container:" + container.uid
-        grade = ore_quality.feed_grade(self.state, holder, costs)
+        grade = ore_quality.workshop_grade(self.state, holder, costs)
         ore_quality.consume_metal(self.state, holder, costs)
         meal_quality.move(self.state, costs, holder)
         for iid,qty in costs.items():
