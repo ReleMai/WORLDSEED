@@ -670,7 +670,7 @@ class Simulation:
             self._message(self.interiors.exit());return result
         if isinstance(command,UseInteriorStairsCommand):
             self._message(self.interiors.use_stairs(command.stair_uid));return result
-        if isinstance(command,UseInteriorFurnitureCommand) and command.action in ("throw","fire"):
+        if isinstance(command,UseInteriorFurnitureCommand) and command.action in ("throw","fire","collect"):
             from worldseed.systems import pottery
             result.chat_reply, duration = pottery.operate(self,command)
             if duration:
@@ -1360,6 +1360,9 @@ class Simulation:
         night_visitors.update(self,offline=True)
         self.processing.decay(end)
         self.processing.complete_due(end)
+        if getattr(self.state, "kiln_loads", None):
+            from worldseed.systems import kilns
+            kilns.complete_due(self)
         # Player vitals intentionally do not advance while absent in SAFE mode.
         if policy=="full":
             self._update_vitals(minutes, effects=prior_effects)
@@ -1378,6 +1381,9 @@ class Simulation:
     def _advance_time(self,minutes:int,*,timed=False,coarse=False)->None:
         advance_started=time.perf_counter()
         old=self.clock.minute;self.clock.advance(minutes);self.state.clock_minute=self.clock.minute
+        if getattr(self.state, "kiln_loads", None):
+            from worldseed.systems import kilns
+            kilns.complete_due(self)
         if getattr(self.state, "frontier", None) and "player" in self.state.interior_actors:
             from worldseed.systems.custody import finish_sentence
             finish_sentence(self,self.clock.minute)
@@ -1850,6 +1856,13 @@ class Simulation:
                 visible.add(key)
                 observed.append((x,y,pos.z))
                 if key not in self._discovered_tile_set:newly.add(key)
+        from worldseed.systems.light_sight import attached_sight
+        for cell in attached_sight(self, pos, radius, observed, opaque_cache):
+            key = pos_key(*cell)
+            visible.add(key)
+            observed.append(cell)
+            if key not in self._discovered_tile_set:
+                newly.add(key)
         faces = getattr(getattr(self, "settlement_physicalization", None), "exposed_wall_faces", None)
         if faces and not pos.z:
             def clear_face(x, y):
@@ -1941,7 +1954,7 @@ class Simulation:
         # An adjacent person remains a Stranger until you actually speak;
         # proximity alone is not knowledge of identity.
         nearby = getattr(self.state.creatures, "near_rect", None)
-        reach = max(10, radius)
+        reach = max(10, radius+2)
         creatures = (nearby(pos.x-reach,pos.y-reach,pos.x+reach,pos.y+reach,pos.z)
                      if callable(nearby) else self.state.creatures.values())
         for c in creatures:

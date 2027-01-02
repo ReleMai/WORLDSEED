@@ -7,7 +7,7 @@ from tests.test_dev85_party import training_ground
 from worldseed.entities.components import Inventory
 from worldseed.persistence.validation import validate_sim_state
 from worldseed.sim.commands import UseInteriorFurnitureCommand as Use
-from worldseed.systems import pottery as clay, potters
+from worldseed.systems import pottery as clay, potters, kilns
 from worldseed.systems.interior_state import InteriorActor, InteriorFurniture, InteriorPlan
 from worldseed.systems.state import LivingWorldState, SettlementState
 
@@ -82,6 +82,9 @@ class PotteryTests(TestCase):
             sim.execute(Use(1,"kiln","fire"))
         sim.execute(lift)
         self.assertFalse(inv.projects)
+        self.assertEqual(inv.count(clay.POT),0)
+        sim._advance_time(kilns.CYCLE)
+        sim.execute(Use(1,"kiln","collect","0"))
         self.assertEqual(inv.count(clay.POT),1)
         self.assertEqual(inv.count(clay.CLAY),0)
 
@@ -150,6 +153,10 @@ class PotteryTests(TestCase):
                     mock.patch.object(clay,"crack_risk",return_value=0):
                 unfinished.resume(sim,unfinished.BAT,ctx,term)
             self.assertNotIn(unfinished.BAT,app._inventory_ui_data(sim.registry,inv,sim)["items"])
+            self.assertEqual(inv.count(clay.POT),int(tab=="workshops"))
+            sim._advance_time(kilns.CYCLE)
+            with mock.patch.object(pg.display,"flip"), mock.patch.object(pg.event,"get",side_effect=[[click(175,214)]]):
+                pottery.play_nearby(ctx,term,"fire")
         self.assertEqual(inv.count(clay.POT),2)
         self.assertEqual(inv.count(clay.CLAY),0)
 
@@ -248,8 +255,17 @@ class PotteryTests(TestCase):
         with mock.patch.object(clay,"crack_risk",return_value=0):
             sim.execute(fire)
         sim.execute(fire)
+        self.assertEqual(sim.clock.minute,t+15+kilns.LOAD)
+        self.assertEqual(inv.count(iid),0)
+        collect = Use(1,"kiln","collect","0")
+        sim._advance_time(kilns.CYCLE-kilns.LOAD-1)
+        sim.execute(collect)
+        self.assertEqual(inv.count(iid),0)
+        sim._advance_time(1)
+        sim.execute(collect)
+        sim.execute(collect)
         self.assertEqual(inv.count(iid),1)
-        self.assertEqual(sim.clock.minute,t+50)
+        self.assertEqual(sim.clock.minute,t+15+kilns.CYCLE+kilns.COLLECT)
         result = next(a for a in sim.state.artifacts.values() if a.base_item==iid)
         self.assertEqual(result.quality,work.quality)
         self.assertGreater(sim.state.player_skill_xp["kiln_firing"],0)
@@ -257,6 +273,11 @@ class PotteryTests(TestCase):
         sim.execute(lift)
         with mock.patch.object(clay,"crack_risk",return_value=100):
             sim.execute(fire)
+        self.assertEqual(inv.count("core:ceramic_shards"),0)
+        sim._advance_time(kilns.CYCLE)
+        self.assertEqual(kilns.slots(sim,"kiln")[0]["stage"],"Cracked")
+        sim.execute(collect)
+        sim.execute(collect)
         self.assertEqual(inv.count(iid),1)
         self.assertEqual(inv.count("core:ceramic_shards"),1)
         self.assertEqual(sim.state.unfired_vessel,{})

@@ -730,6 +730,9 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
     from worldseed.systems.pottery import valid as valid_expertise
     if not valid_expertise(raw):
         issues.append("invalid craft expertise or unfired vessel")
+    from worldseed.systems.kilns import valid as valid_kilns
+    if not valid_kilns(raw):
+        issues.append("invalid kiln loads")
     if not valid_projects(raw.get("player_unfinished_crafts", {})):
         issues.append("invalid unfinished crafting projects")
     from worldseed.systems.work_queue import valid_queue

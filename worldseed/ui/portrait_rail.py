@@ -14,6 +14,8 @@ TITLES = {
     "fish": ("Still Water","Reed Beds"), "cave": ("Deep Earth","Under Slate","Hollows"),
     "fight": ("Draw Steel","The Watch","To Arms","Unbroken"), "harbor": ("Safe Harbor",)}
 ICONS = dict(ale="small_ale",coin="copper_coin",clay="clay_pot",sword="iron_sword",heart="red_wine",bread="rustic_bread",key="key",
+             slip="clay",shards="component_ceramic_shards",vase="wheel_petal_vase",
+             cup="wheel_reed_cup",chalice="wheel_spiral_chalice",
              water="waterskin",boot="leather_bracers",wound="bandage",eye="lockpick",
              moon="moonmint_cooler",snow="water_flask",fire="flame_arrow")
 
@@ -98,7 +100,7 @@ def draw(t,sim,vitals,status,clock):
         label(t,pg.Rect(x+121,area.y+15+29*i,area.w-159,29),title,19 if not i else 15,GOLD if not i else CREAM,title=not i,left=True)
     info=[(town.name+f"    ·    Notoriety {notoriety(sim.state,town.uid)}/100") if town else "Outside town jurisdiction",
           f"Health {vitals.hp}/{vitals.max_hp}     Stamina {vitals.stamina}     Pain {vitals.pain}",
-          f"Wellbeing     Vigor {moodlets.bonus(moods,'vigor'):+d}     Charm {moodlets.bonus(moods,'charm'):+d}"]
+          f"Impressions     Vigor {moodlets.bonus(moods,'vigor'):+d}     Charm {moodlets.bonus(moods,'charm'):+d}"]
     for i,text in enumerate(info):
         label(t,pg.Rect(x+14,area.y+117+25*i,area.w-28,24),text,15,GOLD if i==2 else CREAM,left=True)
     count=max(1,(h-238)//42)

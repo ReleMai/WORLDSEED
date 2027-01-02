@@ -281,6 +281,7 @@ def update_npcs_free(sim, dt: float, *, redraw_cells: set[str] | None = None) ->
         return False
     interiors=getattr(sim.state,"interior_actors",{})
     changed=False
+    moved_light=False
     local_query=getattr(sim.npcs,"continuous_movement_npcs",None)
     # Production always uses the simulation-owned locator. The small controller
     # compatibility path keeps standalone locomotion callers without a player
@@ -293,11 +294,21 @@ def update_npcs_free(sim, dt: float, *, redraw_cells: set[str] | None = None) ->
         old = npc.x, npc.y, npc.z
         hauling = bool(npc.tasks and npc.tasks[0].get("cart_uid"))
         moved = _advance_npc_one_step(sim, npc, dt, WALK_SPEED)
-        if changed or not moved:
+        if not moved:
+            continue
+        if not moved_light and redraw_cells is not None and old != (npc.x, npc.y, npc.z):
+            from .watch_duty import carries_torch
+            moved_light = (carries_torch(npc, sim.clock.minute) and
+                           (pos_key(*old) in redraw_cells or pos_key(npc.x,npc.y,npc.z) in redraw_cells))
+        if changed:
             continue
         # Clear a walker leaving sight as well as admitting one entering it.
         # A trailing cart can still be visible when its hauler is hidden.
         if (redraw_cells is None or hauling or pos_key(*old) in redraw_cells
                 or pos_key(npc.x, npc.y, npc.z) in redraw_cells):
             changed = True
+    if moved_light:
+        # Refresh once after all tile crossings, never for a bobbing wick or
+        # a fractional step. This also retires a departing patrol's pool.
+        sim._discover(sim.player_pos)
     return changed

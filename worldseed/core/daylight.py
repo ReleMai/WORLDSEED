@@ -19,11 +19,14 @@ def native():
         for fn, count in ((lib.ws_rays_v1, 3), (lib.ws_watch_v1, 2)):
             fn.argtypes = [ct.c_void_p, ct.c_size_t] * count
             fn.restype = ct.c_int32
-        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2)):
+        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2),('ws_pull_v1',2)):
             fn = getattr(lib,symbol,None)
             if fn:
                 fn.argtypes = [ct.c_void_p,ct.c_size_t]*count
                 fn.restype = ct.c_int32
+        if hasattr(lib, 'ws_kiln_v1'):
+            lib.ws_kiln_v1.argtypes = [ct.c_void_p, ct.c_size_t]*3
+            lib.ws_kiln_v1.restype = ct.c_int32
         if hasattr(lib, 'ws_hearing_v1'):
             lib.ws_hearing_v1.argtypes = [ct.c_void_p, ct.c_size_t]*2
             lib.ws_hearing_v1.restype = ct.c_int32
@@ -72,6 +75,19 @@ def responses(rows, reference_decisions):
     return _batch(lib.ws_watch_v1, len(rows), array('i', (v for row in rows for v in row)))
 
 
+def kiln_reference(hot, end, rows):
+    return tuple(0 if elapsed < hot else 1 if elapsed < end else 2 + (roll < risk)
+                 for elapsed, risk, roll in rows)
+
+
+def kiln_phases(hot, end, rows):
+    fn = getattr(native(), 'ws_kiln_v1', None)
+    if not rows or not fn:
+        return kiln_reference(hot, end, rows)
+    return tuple(_batch(fn, len(rows), array('i', (hot,end)),
+                        array('i', (v for row in rows for v in row))))
+
+
 def fuel_reference(rows):
     out = array('i')
     for j in range(0,len(rows),3):
@@ -99,6 +115,20 @@ def hearing(rows):
     if not rows or not hasattr(lib, 'ws_hearing_v1') or len(rows)>64:
         return hearing_reference(rows)
     return _batch(lib.ws_hearing_v1, len(rows), array('i', (n for pair in rows for n in pair)))
+
+
+def pull_reference(speed, angle, skill):
+    return (speed+5,angle-5,59, speed,angle,55, speed-10,angle+8,50, max(0,13-3*skill//2))
+
+
+def pull_settings(speed, angle, skill):
+    """Return foot, wall and rim targets plus the residual grip error."""
+    if not (10 <= speed <= 95 and 5 <= angle <= 82 and 0 <= skill <= 12):
+        raise ValueError("Invalid throwing parameters")
+    fn = getattr(native(), "ws_pull_v1", None)
+    if fn:
+        return tuple(_batch(fn,10,array("i",(speed,angle,skill))))
+    return pull_reference(speed,angle,skill)
 
 
 def mood_reference(rows):

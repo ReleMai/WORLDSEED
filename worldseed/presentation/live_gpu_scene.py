@@ -15,6 +15,7 @@ from math import isfinite
 from worldseed.core.coords import WorldPos
 from worldseed.core.clock import SEASONS, DAYS_PER_SEASON
 from worldseed.systems.resources import FeatureView
+from worldseed.systems.light_sight import fire_spill
 from worldseed.systems.building_shells import BuildingShell
 from worldseed.systems.state import pos_key
 from .gl_atmosphere import MAX_LIGHTS, WorldLight, weather_frame
@@ -66,22 +67,6 @@ class LiveFire:
     torch_id: str = ""
     fuel: int | None = None
     spill_only: bool = False
-
-
-def fire_spill(source, open_cells):
-    """Five-by-five light stencil. Require both sides at diagonal corners."""
-    x,y,z=source
-    result=0
-    for dy in range(-2,3):
-        for dx in range(-2,3):
-            if (dx,dy)==(0,0) or dx*dx+dy*dy>5:continue
-            # Every intermediate tile of the small bounding rectangle must
-            # be visible, prepared and open. Never look across a missing wall.
-            if all((x+i,y+j,z) in open_cells
-                   for i in range(min(0,dx),max(0,dx)+1)
-                   for j in range(min(0,dy),max(0,dy)+1) if i or j):
-                result |= 1 << (5*(dy+2)+dx+2)
-    return result
 
 
 def resident_home(sim, uid, plan):

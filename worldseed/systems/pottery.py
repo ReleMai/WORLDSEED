@@ -1,9 +1,10 @@
 """Throwing is a replayable sequence of tool contacts, independent of display rate."""
 from dataclasses import dataclass
 
+from worldseed.core.daylight import pull_settings
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
-from . import skills
+from . import moodlets, skills
 
 WHEEL = "core:pottery_wheel_piece"
 KILN = "core:kiln_piece"
@@ -13,7 +14,14 @@ POT = "core:clay_pot"
 POT_RECIPES = ("core:throw_clay_pot", POT)
 MANUAL = "Shape the pot at a pottery wheel, then fire it in a kiln."
 BANDS = 25
+MIN_RINGS = (BANDS+1)//2
 MAX_CONTACTS = 1500
+TOLERANCE = 5
+PULLS = ("Set the foot", "Pull the wall", "Compress the rim")
+
+
+def zone(band):
+    return 0 if band >= 18 else 1 if band >= 6 else 2
 
 
 @dataclass(frozen=True)
@@ -83,16 +91,45 @@ class Throw:
         self.dexterity = skills.score(sim,"dexterity")
         self.crafting = skills.bonus(sim,"crafting")
         self.control = min(40,2*self.pottery+self.dexterity+self.crafting)
+        self.settings = pull_settings(self.pattern.speed,self.pattern.angle,self.pottery)
         self.seed = hash_u64(sim.seed,"wheel.grip",sim.clock.minute,iid)
         self.contacts = []
         self.digs = self.strain = self.jitter = 0
         self.touched = set()
+        self.steady = set()
+        self.travel = 0
+
+    def targets(self, band):
+        i = 3*zone(band)
+        return self.settings[i:i+3]
+
+    def drift(self):
+        """Slip dries, and pressure knocks the treadle or rib off its mark.
+
+        Count crossed rings, not mouse events. Contacts record the controls
+        actually used, so a command replay needs no display clock or cursor.
+        """
+        amount = self.settings[9]
+        interval = 5 + self.pottery//2
+        if not amount or not self.travel or self.travel % interval:
+            return (0,0,0)
+        roll = hash_u64(self.seed.to_bytes(8,"little"),"wheel.drag",self.travel)
+        shift = amount if roll & 1 else -amount
+        return (shift,0,-amount) if roll & 2 else (0,shift,-amount)
 
     def touch(self, band, radius, speed, angle, wet):
         if len(self.contacts)>=MAX_CONTACTS or speed==0:
             return
+        if not self.contacts or band != self.contacts[-1][0]:
+            self.travel += 1
         self.contacts.append((band,radius,speed,angle,wet))
-        error = (abs(speed-self.pattern.speed)+abs(angle-self.pattern.angle)+abs(wet-55))//3
+        rpm,tilt,water = self.targets(band)
+        deviations = abs(speed-rpm),abs(angle-tilt),abs(wet-water)
+        error = sum(deviations)//3
+        if max(deviations) <= TOLERANCE:
+            self.steady.add(band)
+        else:
+            self.steady.discard(band)
         risk = max(0,4+error-self.control//2)
         roll = hash_u64(self.seed.to_bytes(8,"little"),"wheel.cut",len(self.contacts))
         self.jitter = round(((roll%201)-100)*max(0,36-self.control+error)/460)
@@ -101,7 +138,7 @@ class Throw:
         self.strain += error
         for k in range(max(0,band-2),min(BANDS,band+3)):
             pressure = 70-abs(k-band)*26
-            cut = radius + self.jitter + (k-band)*(angle-self.pattern.angle)//6 - 22*dig
+            cut = radius + self.jitter + (k-band)*(angle-tilt)//6 - 22*dig
             self.widths[k] = min(156,max(14,round(self.widths[k]+(cut-self.widths[k])*pressure/100)))
         self.touched.add(band)
 
@@ -113,11 +150,18 @@ class Throw:
     def quality(self):
         finish = (self.fit*3+len(self.touched)*4)//4
         finish += self.expertise*4 - max(0,32-self.control)//2
+        finish -= (len(self.touched)-len(self.steady))//2
         return min(100,max(1,finish-self.strain//max(1,len(self.contacts))-min(20,self.digs*3)))
 
 
 def crack_risk(quality, firing):
     return max(1, 72-quality*7//10-firing)
+
+
+def on_collection(sim, quality, cracked):
+    # The potter learns the outcome when unloading, even after a long absence.
+    outcome = "cracked" if cracked else "masterpiece" if quality >= 85 else "fired"
+    moodlets.impression(sim.state, outcome, sim.clock.minute)
 
 
 def stations(sim, piece):
@@ -144,7 +188,9 @@ def stations(sim, piece):
 
 
 def fixture_uid(cell, piece):
-    return f"{cell.structure_id}:{cell.x}:{cell.y}:{piece}"
+    # The same placement may first be exposed in the yard, then in its room.
+    field = "fixture_piece_uid" if getattr(cell,"fixture_piece_id","") == piece else "structure_piece_uid"
+    return getattr(cell,field,"") or f"{cell.structure_id}:{cell.x}:{cell.y}:{piece}"
 
 
 def distinct_patterns(recipes, known):
@@ -194,14 +240,14 @@ def _spend_clay(sim, iid, inv):
 def operate(sim, command):
     """Validate at commit. Keep one unfired piece on a carrying bat between stations."""
     state = sim.state
-    station = KILN if command.action=="fire" else WHEEL
+    station = KILN if command.action in ("fire","collect") else WHEEL
     if command.actor != sim.player_id or command.furniture_uid not in stations(sim, station):
         return "Stand beside the kiln." if station==KILN else "Stand beside the potter’s wheel.", 0
     inv = sim.entities.get(sim.player_id,Inventory)
     if station==WHEEL:
         iid = command.vessel
         if state.unfired_vessel:
-            return "Fire your previous piece first.", 0
+            return "Load your previous piece into a kiln first.", 0
         if (not isinstance(iid,str) or iid not in PATTERNS
                 or not isinstance(command.contacts,tuple) or not 1<=len(command.contacts)<=MAX_CONTACTS):
             return "Choose a wheel pattern.", 0
@@ -209,13 +255,14 @@ def operate(sim, command):
         for contact in command.contacts:
             if (not isinstance(contact,tuple) or len(contact)!=5 or any(type(v) is not int or not 0<=v<=limit
                     for v,limit in zip(contact,(BANDS-1,156,100,90,100)))):
-                return "Invalid cutter position.", 0
+                return "Invalid rib position.", 0
             work.touch(*contact)
-        if len(work.touched)<BANDS//2:
+        if len(work.touched)<MIN_RINGS:
             return "Shape at least half the vessel before lifting it.", 0
         if not _spend_clay(sim,iid,inv):
             return "You need more clay.", 0
         state.unfired_vessel = dict(id=iid,quality=work.quality,profile=work.widths[:])
+        moodlets.impression(state, "centred" if len(work.steady)>=18 else "clay_hands", sim.clock.minute)
         if iid == POT:
             for rid in POT_RECIPES:
                 if rid in state.player_unseen_recipes:
@@ -225,24 +272,7 @@ def operate(sim, command):
         skills.practice(sim,"crafting",3)
         name = sim.registry.items[iid].name
         return f"Unfired {name} · quality {work.quality}/100. Take it to the kiln. +1 expertise.", 15
-    if not state.unfired_vessel:
-        return "Throw a vessel at a wheel first.", 0
-    iid, quality = state.unfired_vessel["id"], state.unfired_vessel["quality"]
-    risk = crack_risk(quality,skills.bonus(sim,"kiln_firing"))
-    cracked = hash_u64(sim.seed,"wheel.firing",sim.clock.minute,iid,quality)%100 < risk
-    name = sim.registry.items[iid].name
-    state.unfired_vessel = {}
-    if cracked:
-        inv.add("core:ceramic_shards",1)
-        message = f"{name} cracked in the kiln ({risk}% risk). You salvaged the shards."
-    else:
-        inv.add(iid,1)
-        sim.artifacts.create(iid,"player",sim.clock.minute,quality_hint=quality,
-                             components_override={"body":{"material":"core:clay","quality":quality,
-                             "condition":100},"crafting":{"quality_version":1,"recipe_id":iid,
-                             "material_quality":quality}})
-        message = f"Fired {name} · quality {quality}/100."
-    sim.crafting.sync_discoveries(inv)
-    skills.practice(sim,"kiln_firing",4 if cracked else 9)
-    skills.practice(sim,"pottery",3)
-    return message, 35
+    from . import kilns
+    if command.action == "collect":
+        return kilns.collect(sim, command.furniture_uid, command.vessel, inv)
+    return kilns.load(sim, command.furniture_uid)

@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[The potter’s touch · 2027-01-02](Updates/2027-01-02-Pottery.md) · [Two clips and ten stills](Gallery/throwing.md) · [Studio and game references](research/THROWING_CLAY.md) · [Validation](handoffs/2027-01-02-throwing.md)
+
 [First Light · 2027-01-01](Gallery/winter.md) · [Moodlet report](research/MOODLETS.md) · [540 moodlets](research/MOODLET_ATLAS.md) · [Art decisions](reference/ART_REVIEW.md) · [Build notes](handoffs/2027-01-01-Winter.md)
 
 [Hearthlight and night hunters](handoffs/HEARTHLIGHT.md) · [Watch the gameplay](evidence/hearthlight/nightfall.mp4) · [Browse the clips](Gallery/hearthlight.md)

@@ -8,13 +8,14 @@ BAT = "work:unfired_vessel"
 
 def pack(registry, inv, vessel=None):
     if vessel:
+        from worldseed.systems.kilns import FIRING, COOLING
         item = registry.items[vessel["id"]]
         yield BAT, dict(
             iid=vessel["id"], project=BAT, name="Unfired " + item.name,
             count=1, category="unfinished", mass_kg=item.mass_g/1000, unit_mass_kg=item.mass_g/1000,
             volume_l=item.volume_ml/1000, unit_volume_l=item.volume_ml/1000, can_use=True,
-            use_label="Fire at kiln", description="On your carrying bat. Take it to a kiln before use.",
-            detail_lines=[f"Finish {vessel['quality']}/100", "Firing takes 35 minutes."])
+            use_label="Load kiln", description="On your carrying bat. Load it into a free kiln slot.",
+            detail_lines=[f"Finish {vessel['quality']}/100", f"Fire {FIRING} min · cool {COOLING} min."])
     for rid, job in inv.projects.items():
         product = arrows.product(craft_projects.product(registry, rid), job.get("preference"))
         if product not in registry.items:

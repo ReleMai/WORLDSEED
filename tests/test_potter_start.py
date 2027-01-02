@@ -8,7 +8,7 @@ from tests.test_homestead_safety import prepared_engine
 from tests.test_wheel import trace
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import StoreCommand, UseInteriorFurnitureCommand
-from worldseed.systems import pottery, workshop_home, workshop_start
+from worldseed.systems import kilns, pottery, workshop_home, workshop_start
 from worldseed.systems.interiors import exit_reachable, placement_clear
 
 
@@ -30,7 +30,7 @@ class PotterStartTests(unittest.TestCase):
             self.assertTrue(exit_reachable(rotated, 2850, 2950))
             for fixture in rotated.furniture:
                 self.assertTrue(placement_clear(rotated, fixture.rect, fixture.uid), fixture)
-        saved, _ = reload_engine(self, sim, db)
+        saved, db = reload_engine(self, sim, db)
         self.assertEqual(saved.state.player_origin, "potter")
         self.assertIn(town.uid, saved.state.visited_settlements)
         self.assertIn(town.uid, saved.state.discovered_settlements)
@@ -48,12 +48,20 @@ class PotterStartTests(unittest.TestCase):
         self.assertEqual(chest.owner, "player")
         iid = "core:wheel_salt_dish"
         contacts = tuple(trace(saved, iid).contacts)
-        with patch.object(saved, "_advance_time"), patch.object(saved, "_post_action"), \
+        with patch.object(saved, "_post_action"), \
                 patch.object(pottery, "crack_risk", return_value=0):
             saved.execute(UseInteriorFurnitureCommand(saved.player_id, ids[pottery.WHEEL], "throw", iid, contacts))
             self.assertEqual(saved.state.unfired_vessel["id"], iid)
             self.assertEqual(inv.count(pottery.CLAY), 5)
             saved.execute(UseInteriorFurnitureCommand(saved.player_id, ids[pottery.KILN], "fire"))
+            self.assertEqual(inv.count(iid), 0)
+        saved, _ = reload_engine(self, saved, db)
+        inv = saved.entities.get(saved.player_id, Inventory)
+        chest = saved.interiors.container_for_furniture(ids["core:house_chest_piece"])
+        saved.advance_offline(kilns.CYCLE)
+        self.assertEqual(kilns.slots(saved, ids[pottery.KILN])[0]["stage"], "Ready")
+        with patch.object(saved, "_post_action"):
+            saved.execute(UseInteriorFurnitureCommand(saved.player_id, ids[pottery.KILN], "collect", "0"))
             self.assertEqual(inv.count(iid), 1)
             saved.execute(StoreCommand(saved.player_id, iid, 1, chest.uid))
             self.assertEqual(chest.items, {iid: 1})

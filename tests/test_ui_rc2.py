@@ -32,6 +32,13 @@ def setUpModule():
 
 
 class GatehouseHudTests(unittest.TestCase):
+    def test_pottery_impressions_have_renderable_portrait_icons(self):
+        from worldseed.systems import moodlets
+        from worldseed.ui.portrait_rail import _icon
+        for key in ("clay_hands","centred","fired","cracked","masterpiece"):
+            mood = moodlets.STORIES[key][1]
+            self.assertTrue(_icon(mood.icon,26).get_bounding_rect().width)
+
     def test_relationship_projections_and_portrait_do_not_rewrite_state(self):
         from worldseed.ui.journal_badges import rank
         from worldseed.systems import moodlets

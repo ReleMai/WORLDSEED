@@ -1,5 +1,12 @@
 # WORLDSEED changes
 
+## In development · The potter’s touch
+
+- [Watch the wheel, kiln and night patrol](docs/Gallery/throwing.md). Work the foot, wall and rim with a wooden rib. Moisture, speed and angle need attention as the clay turns. Practice steadies the controls.
+- Each kiln holds six independent pieces. Load one, leave and return to collect the fired pot or its shards. The two-hour game cycle includes 45 minutes of cooling. Unfinished work survives a save and reload.
+- The character sheet now calls temporary effects **Impressions**. Five new ones reflect throwing and firing outcomes.
+- Visible outdoor lamps, flames and watch torches extend sight over open ground in their lit area. A second lamp revealed this way cannot extend sight again.
+
 ## In development · Hearthlight and night hunters
 
 - [Watch the nighttime playtest](docs/handoffs/HEARTHLIGHT.md). Window and door beams cast moving shadows. Running makes a torch flicker harder. Fire beds change with fuel and working stations animate.

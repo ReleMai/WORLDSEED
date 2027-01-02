@@ -49,6 +49,31 @@ test "noon and twilight" {
     assert hit[2] < 0 && hit[4] == 0
 }
 
+// Each occupied shelf has its own elapsed minutes, risk and percentile.
+// Only the simulation supplies a roll, at the end of cooling.
+@export("ws_kiln_v1")
+pub fn kiln(times: [i32], rows: [i32], mut out: [i32]) -> i32 {
+    if times.len() != 2 || rows.len() != out.len()*3 || out.len() > 6 { return 1 }
+    let hot = times[0]
+    let end = times[1]
+    if hot < 1 || end <= hot { return 2 }
+    for i in 0..out.len() {
+        let elapsed = rows[3*i]
+        let risk = rows[3*i+1]
+        let roll = rows[3*i+2]
+        if elapsed < 0 || risk < 0 || risk > 100 || roll < 0 || roll > 99 { return 3 }
+        out[i] = if elapsed < hot { 0 } else if elapsed < end { 1 }
+                 else if roll < risk { 3 } else { 2 }
+    }
+    0
+}
+
+test "kiln phases and threshold" {
+    let out: [i32; 4] = [0; 4]
+    assert kiln([75,120], [74,50,0,75,50,0,120,50,50,120,50,49], mut out) == 0
+    assert out[0] == 0 && out[1] == 1 && out[2] == 2 && out[3] == 3
+}
+
 // Signed time remaining in minutes. An expired flame never supplies usable
 // heat. Negative values produce fading light only during the ember interval.
 @export("ws_fuel_v1")
@@ -205,4 +230,32 @@ test "sight and mood bounds" {
     assert out[0] > 0 && out[1] == 0
     assert mood([5,6,7,0,-9,-6,-5,-4], mut out) == 0
     assert out[0] == 15 && out[1] == -20
+}
+
+// Foot, wall and rim. Remaining grip error is measured in slider units.
+@export("ws_pull_v1")
+pub fn pull(settings: [i32], mut out: [i32]) -> i32 {
+    if settings.len() != 3 || out.len() != 10 { return 1 }
+    let speed = settings[0]
+    let angle = settings[1]
+    let skill = settings[2]
+    if speed < 10 || speed > 95 || angle < 5 || angle > 82 || skill < 0 || skill > 12 { return 2 }
+    out[0] = speed+5
+    out[1] = angle-5
+    out[2] = 59
+    out[3] = speed
+    out[4] = angle
+    out[5] = 55
+    out[6] = speed-10
+    out[7] = angle+8
+    out[8] = 50
+    out[9] = if skill < 9 { 13 - (3*skill)/2 } else { 0 }
+    0
+}
+
+test "slow the rim and steady the rib" {
+    let out: [i32; 10] = [0; 10]
+    assert pull([48,35,0], mut out) == 0
+    assert out[0] == 53 && out[6] == 38 && out[9] == 13
+    assert pull([48,35,10], mut out) == 0 && out[9] == 0
 }

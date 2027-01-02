@@ -5342,7 +5342,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         if furniture.piece_id == pottery.WHEEL:
             rows.insert(0, ("throw","Throw clay · choose a pattern"))
         elif furniture.piece_id == pottery.KILN:
-            rows.insert(0, ("fire","Fire an unfired vessel"))
+            rows.insert(0, ("fire","Open kiln · load, check or collect pottery"))
         if sim.interiors.can_rearrange(furniture):rows.append(('move',f'Reposition {label} freely'))
     from worldseed.systems import remains, aftermath
     from worldseed.ui import combat_result

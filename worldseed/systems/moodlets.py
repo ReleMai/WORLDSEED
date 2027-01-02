@@ -31,7 +31,23 @@ STORIES = {
     'fond': (120,Mood("Butterflies","heart","A mutual spark",0,6)),
     'theft': (60,Mood("Caught red-handed","eye","Spotted stealing",-2,-6)),
     'grime': (240,Mood("Covered in grime","boot","Dirty work · use a washbasin",-1,-5)),
+    'centred': (90,Mood("In the groove","chalice","Steady on 18 or more rings",5,1)),
+    'clay_hands': (60,Mood("Clay under my nails","slip","Shaped a vessel by hand",2)),
+    'fired': (120,Mood("Sound as a bell","cup","Unloaded a sound pot",3,3)),
+    'masterpiece': (180,Mood("Potter’s pride","vase","Fired a piece of 85+ quality",5,6)),
+    'cracked': (60,Mood("A shelf of shards","shards","Found a crack after cooling",-3,-2)),
 }
+
+
+def impression(state, key, now):
+    # A new pull or unloading replaces the previous impression of that action.
+    for group in (("centred","clay_hands"), ("fired","masterpiece","cracked")):
+        if key in group:
+            for old in group:
+                state.mood_until.pop(old,None)
+            remember(state,key,now)
+            return
+    raise ValueError("Unknown pottery impression")
 
 
 def remember(state, key, now):

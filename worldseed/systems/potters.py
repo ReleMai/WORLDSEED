@@ -2,17 +2,17 @@
 from worldseed.core.rng import hash_u64
 
 TIPS = (
-    ("Where should I start?", "Make a salt dish. Take one lump of clay to the wheel. Trace the green line on one side. The wheel turns both sides for you."),
-    ("Why does the tool catch?", "Match the wheel speed and the cutter angle to the green marks. A dry wall drags the blade. Fifty-five percent moisture gives a clean cut."),
+    ("Where should I start?", "Try a salt dish with one lump. Pull up one side from the foot. Slow down and compress the rim at the top."),
+    ("Why does the tool catch?", "Clay dries as you pull. Stop to wet the wall and bring the rib angle and speed back into the green. Watch the marks change near the lip."),
     ("How do I save a thin spot?", "Bring the tool back out to the line and work gently over that ring. I check the lip and foot again before lifting."),
-    ("How do I fire a pot?", "Lift the finished shape onto your bat, then bring it to the kiln. A smoother finish means fewer cracks. Keep the shards for grog."),
-    ("How do I steady my hands?", "Practise the same shape. Expertise helps the finish. Pottery, dexterity and general crafting all steady the blade."),
+    ("How do I fire a pot?", "Load your bat into one of the six kiln slots. Go back to work. Collect the piece when it cools, and save any shards for grog."),
+    ("How do I steady my hands?", "Practise the same shape. Expertise helps the finish. The more you throw, the less your grip slips."),
 )
 
 CALLS = (
-    "Keep the clay damp. Dry lips catch the cutter.",
-    "Slow the wheel for a grain urn. Thirty-nine turns a minute.",
-    "Follow one side from lip to foot. The wheel does the rest.",
+    "Keep the clay damp. A dry wall catches the rib.",
+    "A grain urn wants thirty-nine turns a minute at the wall. Slower at the lip.",
+    "Pull from the foot. Ease off the treadle at the rim.",
     "See that thin spot? Pull the clay back out before lifting.",
     "Smooth the wall before you fire. Rough spots crack first.",
     "Save every broken pot. We crush the shards for grog.",
