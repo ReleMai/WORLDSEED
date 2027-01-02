@@ -232,7 +232,7 @@ test "sight and mood bounds" {
     assert out[0] == 15 && out[1] == -20
 }
 
-// Foot, wall and rim. Remaining grip error is measured in slider units.
+// Foot, wall and rim. Keep the original ten-value interface for older clients.
 @export("ws_pull_v1")
 pub fn pull(settings: [i32], mut out: [i32]) -> i32 {
     if settings.len() != 3 || out.len() != 10 { return 1 }
@@ -251,6 +251,28 @@ pub fn pull(settings: [i32], mut out: [i32]) -> i32 {
     out[8] = 50
     out[9] = if skill < 9 { 13 - (3*skill)/2 } else { 0 }
     0
+}
+
+// Compute resistance once per throw. Units are thousandths of an rpm per
+// crossed ring and per millisecond of pressure respectively.
+@export("ws_pull_v2")
+pub fn wheel(settings: [i32], mut out: [i32]) -> i32 {
+    if out.len() != 11 { return 1 }
+    let base: [i32; 10] = [0; 10]
+    let error = pull(settings, mut base)
+    if error != 0 { return error }
+    for i in 0..9 { out[i] = base[i] }
+    out[9] = 100*base[9]
+    out[10] = 1 + base[9]/4
+    0
+}
+
+test "wheel pressure eases with practice" {
+    let out: [i32; 11] = [0; 11]
+    assert wheel([48,35,0], mut out) == 0
+    assert out[0] == 53 && out[6] == 38 && out[9] == 1300 && out[10] == 4
+    assert wheel([48,35,10], mut out) == 0 && out[9] == 0 && out[10] == 1
+    assert wheel([48,35,13], mut out) == 2
 }
 
 test "slow the rim and steady the rib" {

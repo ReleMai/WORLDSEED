@@ -240,5 +240,5 @@ def draw_wheel(bench):
     for extra, color in ((15, (155, 108, 78)), (10, (126, 80, 57)), (4, (74, 42, 29))):
         w, h = foot+extra, _depth(foot)+extra//2
         pg.draw.ellipse(canvas, color, (AXIS-w+extra//2, BASE-h+2, 2*w, 2*h))
-    clay = vessel_surface(pg, widths, height, phase, bench.controls[2])
+    clay = vessel_surface(pg, widths, height, phase, bench.targets[2])
     canvas.blit(clay, clay.get_rect(midtop=(AXIS, BASE-height-_depth(widths[0]))))

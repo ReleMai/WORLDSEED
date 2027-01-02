@@ -192,7 +192,7 @@ class PotteryTests(TestCase):
             bench.begin(iid)
             self.assertEqual(bench.draw().get_size(),SIZE)
             self.assertNotIn("commit",bench.buttons)
-            bench.controls = bench.ideals
+            bench.speed_milli = bench.targets[0]*1000
             bench.grip = "clay"
             for i,r in enumerate(bench.work.target):
                 bench.contact((AXIS+r,round(bench.top+i*bench.pattern.height/24)))

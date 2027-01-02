@@ -19,7 +19,7 @@ def native():
         for fn, count in ((lib.ws_rays_v1, 3), (lib.ws_watch_v1, 2)):
             fn.argtypes = [ct.c_void_p, ct.c_size_t] * count
             fn.restype = ct.c_int32
-        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2),('ws_pull_v1',2)):
+        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2),('ws_pull_v2',2)):
             fn = getattr(lib,symbol,None)
             if fn:
                 fn.argtypes = [ct.c_void_p,ct.c_size_t]*count
@@ -118,16 +118,17 @@ def hearing(rows):
 
 
 def pull_reference(speed, angle, skill):
-    return (speed+5,angle-5,59, speed,angle,55, speed-10,angle+8,50, max(0,13-3*skill//2))
+    load = max(0,13-3*skill//2)
+    return (speed+5,angle-5,59, speed,angle,55, speed-10,angle+8,50, 100*load,1+load//4)
 
 
 def pull_settings(speed, angle, skill):
-    """Return foot, wall and rim targets plus the residual grip error."""
+    """Return three sets of targets and the drag in milli-rpm per ring and per ms."""
     if not (10 <= speed <= 95 and 5 <= angle <= 82 and 0 <= skill <= 12):
         raise ValueError("Invalid throwing parameters")
-    fn = getattr(native(), "ws_pull_v1", None)
+    fn = getattr(native(), "ws_pull_v2", None)
     if fn:
-        return tuple(_batch(fn,10,array("i",(speed,angle,skill))))
+        return tuple(_batch(fn,11,array("i",(speed,angle,skill))))
     return pull_reference(speed,angle,skill)
 
 

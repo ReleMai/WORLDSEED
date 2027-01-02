@@ -12,9 +12,9 @@ from .kiln_panel import draw_kiln
 SIZE = 932, 602
 TEAL, MUTED, CORAL = (110,218,182), (181,194,166), (243,145,104)
 PANEL = (22,45,38)
-SLIDERS = ("Wheel speed","Rib angle","Moisture")
-LIMITS = (100,90,100)
-UNITS = (" rpm","°","%")
+START_RPM = 36
+DRIVE_RPM_PER_SECOND = 24
+TAP_RPM = 2
 
 
 def sound(term, key):
@@ -36,7 +36,6 @@ class Bench:
         self.sprites = {}
         self.point = (-1,-1)
         self.phase = 0
-        self.controls = [36,30,48]
         self.grip = None
         if not fire:
             self.begin(self.items[0])
@@ -47,7 +46,8 @@ class Bench:
         self.pattern = self.work.pattern
         self.top = BASE-self.pattern.height
         self.band = clay.BANDS-1
-        self.controls = [36,30,48]
+        self.speed_milli = START_RPM*1000
+        self.held = set()
         self.last_point = None
         self.grip = None
 
@@ -80,8 +80,42 @@ class Bench:
             self.buttons[key] = rect
 
     @property
-    def ideals(self):
+    def targets(self):
         return self.work.targets(self.band)
+
+    @property
+    def rpm(self):
+        return (self.speed_milli+500)//1000
+
+    def change_speed(self, delta):
+        self.speed_milli = max(0,min(100000,self.speed_milli+delta))
+        if not self.rpm:
+            self.last_point = None
+
+    def drive_key(self, key, down):
+        pg = self.pg
+        if self.fire or key not in (pg.K_q,pg.K_e):
+            return
+        if not down:
+            self.held.discard(key)
+        elif key not in self.held:
+            self.held.add(key)
+            self.change_speed(TAP_RPM*1000*(1 if key==pg.K_e else -1))
+
+    def advance(self, milliseconds):
+        # Only input and animation use elapsed time. A lift replays the sampled
+        # rpm at each contact without advancing the world during a rehearsal.
+        rpm = START_RPM
+        if not self.fire:
+            direction = (self.pg.K_e in self.held) - (self.pg.K_q in self.held)
+            drag = self.work.pressure_drag if self.grip=="clay" and self.over_clay() else 0
+            self.change_speed(milliseconds*(DRIVE_RPM_PER_SECOND*direction-drag))
+            rpm = self.rpm
+        self.phase = (self.phase + milliseconds*rpm*pi/30000)%(2*pi)
+
+    @property
+    def on_speed(self):
+        return abs(self.rpm-self.targets[0]) <= clay.TOLERANCE
 
     def vessel(self):
         draw_wheel(self)
@@ -99,11 +133,11 @@ class Bench:
                     diamond(pg,wall,*xy,4,color)
                 else:
                     pg.draw.circle(wall,color,xy,2)
-        pg.draw.circle(wall,GOLD,points[self.band],5,2)
+        pg.draw.circle(wall,TEAL if self.on_speed else CORAL,points[self.band],6,2)
         if self.over_clay():
             x,y = self.point
             x += side*work.jitter if self.grip=="clay" else 0
-            angle = self.controls[1]*pi/180
+            angle = self.targets[1]*pi/180
             # A bevelled wooden rib follows the angle at the contact point.
             def edge(u,v):
                 return (x+round(side*(u*cos(angle)+v*sin(angle))),
@@ -114,15 +148,21 @@ class Bench:
             pg.draw.lines(wall,(245,199,130),False,rib[:4],2)
             pg.draw.circle(wall,(76,43,29),edge(33,0),5)
             pg.draw.circle(wall,CREAM,(x,y),3)
+            if self.grip=="clay" and not self.on_speed:
+                # Give the correction beside the tool so the player can follow the profile.
+                cue = max(119,min(493,x+side*66)),y+17
+                pg.draw.circle(wall,INK,cue,14)
+                pg.draw.circle(wall,CORAL,cue,14,2)
+                self.text("E" if self.rpm<self.targets[0] else "Q",*cue,16,CREAM,"center",True)
 
     def _pull(self,band,radius):
         work = self.work
         previous = work.travel
-        work.touch(band,radius,*self.controls)
-        self.band = band
+        # Assist the rib and slip for each ring, including interpolated rings.
+        _,angle,wet = work.targets(band)
+        work.touch(band,radius,self.rpm,angle,wet)
         if work.travel != previous:
-            self.controls = [min(limit,max(low,value+shift)) for value,shift,limit,low
-                             in zip(self.controls,work.drift(),LIMITS,(1,0,0))]
+            self.change_speed(-work.ring_drag)
 
     def over_clay(self):
         x,y = self.point
@@ -130,24 +170,63 @@ class Bench:
 
     def contact(self, point):
         self.point = point
-        if type(self.grip) is int:
-            i = self.grip
-            self.controls = list(self.controls)
-            self.controls[i] = min(LIMITS[i],max(0,round((point[0]-570)*LIMITS[i]/314)))
-        elif self.grip=="clay" and self.over_clay():
-            x,y = point
-            b = min(clay.BANDS-1,max(0,round((y-self.top)*(clay.BANDS-1)/self.pattern.height)))
-            radius = min(156,max(14,abs(x-AXIS)))
-            last = self.last_point
-            if last == (b,radius):
-                return
-            if last and abs(b-last[0])>1:
-                steps = abs(b-last[0])
-                for step in range(1,steps):
-                    self._pull(round(last[0]+(b-last[0])*step/steps),
-                               round(last[1]+(radius-last[1])*step/steps))
-            self._pull(b,radius)
-            self.last_point = b,radius
+        if self.fire or not self.over_clay():
+            self.last_point = None
+            if not self.fire:
+                self.band = self.work.contacts[-1][0] if self.work.contacts else clay.BANDS-1
+            return
+        x,y = point
+        self.band = min(clay.BANDS-1,max(0,round((y-self.top)*(clay.BANDS-1)/self.pattern.height)))
+        if self.grip!="clay" or not self.rpm:
+            return
+        b,radius = self.band,min(156,max(14,abs(x-AXIS)))
+        last = self.last_point
+        if last == (b,radius):
+            return
+        if last and abs(b-last[0])>1:
+            steps = abs(b-last[0])
+            for step in range(1,steps):
+                self._pull(round(last[0]+(b-last[0])*step/steps),
+                           round(last[1]+(radius-last[1])*step/steps))
+                if not self.rpm:
+                    return
+        self._pull(b,radius)
+        self.last_point = (b,radius) if self.rpm else None
+
+    def speed_gauge(self):
+        pg, text = self.pg, self.text
+        goal = self.targets[0]
+        color = TEAL if self.on_speed else CORAL
+        status = "Steady" if self.on_speed else "Too slow" if self.rpm < goal else "Too fast"
+        text("Wheel speed",554,98,18,CREAM,bold=True)
+        text(f"{self.rpm} rpm",884,98,24,GOLD,"midright",True)
+        text(status if self.rpm else "Stopped",554,134,16,color,bold=True)
+        text(f"Target   {goal-clay.TOLERANCE}–{goal+clay.TOLERANCE} rpm",884,134,16,TEAL,"midright")
+
+        def at(speed):
+            return 559+round(320*speed/100)
+        self.rect((559,173,320,12),TIDE)
+        low, high = at(goal-clay.TOLERANCE), at(goal+clay.TOLERANCE)
+        self.rect((low,167,high-low,24),(36,117,93),TEAL,3)
+        pg.draw.line(self.canvas,TEAL,(at(goal),163),(at(goal),194),2)
+        for n in range(0,101,5):
+            major = n%25==0
+            pg.draw.line(self.canvas,MUTED if major else RULE,(at(n),161 if major else 166),(at(n),169))
+            if major:
+                text(str(n),at(n),204,13,MUTED,"center")
+        diamond(pg,self.canvas,at(self.rpm),179,13,INK)
+        diamond(pg,self.canvas,at(self.rpm),179,10,GOLD)
+
+        for x,key,letter,label in ((555,pg.K_q,"Q","Slow down"),(743,pg.K_e,"E","Speed up")):
+            held = key in self.held
+            box = self.rect((x,227,36,34),GOLD if held else TIDE,GOLD,6)
+            text(letter,*box.center,18,INK if held else GOLD,"center",True)
+            text(label,x+46,244,16,GOLD if held else CREAM,bold=held)
+        self.rect((550,278,338,1),RULE)
+        for i,(label,speed) in enumerate(zip(("Foot","Wall","Rim"),self.work.settings[::3])):
+            active = i==clay.zone(self.band)
+            text(f"{label}  {speed}",604+115*i,306,16,
+                 GOLD if active else MUTED,"center",active)
 
     def draw(self):
         self.buttons = {}
@@ -179,19 +258,7 @@ class Bench:
         text(hover or clay.PULLS[clay.zone(self.band)],110,87,16,GOLD,bold=True)
         text(f"{len(work.steady)} steady rings",501,87,15,TEAL,"midright")
         self.vessel()
-        for i,label in enumerate(SLIDERS):
-            y = 96+i*85
-            goal = self.ideals[i]
-            text(label,559,y,16,CREAM,bold=True)
-            good = abs(self.controls[i]-goal) <= clay.TOLERANCE
-            text(f"{self.controls[i]}{UNITS[i]}   /   {goal}{UNITS[i]}",887,y,16,TEAL if good else CORAL,"midright")
-            self.rect((570,y+33,314,8),TIDE)
-            target = 570+round(goal*314/LIMITS[i])
-            span = round(clay.TOLERANCE*314/LIMITS[i])
-            self.rect((target-span,y+30,2*span,14),(42,148,119))
-            pg.draw.line(self.canvas,TEAL,(target,y+25),(target,y+49),2)
-            diamond(pg,self.canvas,570+round(self.controls[i]*314/LIMITS[i]),y+37,10,GOLD)
-            self.buttons[i] = pg.Rect(551,y+16,351,46)
+        self.speed_gauge()
         self.rect((550,334,338,1),RULE)
         tier = clay.rank(self.sim.state,work.iid)
         _,label,color = clay.TIERS[tier]
@@ -200,22 +267,21 @@ class Bench:
         text(f"Pottery {work.pottery}   ·   Dexterity {work.dexterity}   ·   Crafting {work.crafting}",
              554,393,15,MUTED)
         text(f"Shape {work.fit}%    ·    Digs {work.digs}    ·    Finish {work.quality}/100",554,425,16,TEAL)
-        tip = "Set the gold controls in the green bands. Drag up either side from the foot. Pause to adjust as you pull."
-        if work.contacts:
-            errors = [v-g for v,g in zip(self.controls,self.ideals)]
-            worst = max(range(3), key=lambda i:abs(errors[i]))
-            if abs(errors[worst]) > clay.TOLERANCE:
-                hints = (("Speed up the wheel","Slow the wheel"),("Tilt the rib up","Lower the rib"),
-                         ("Wet the clay","Sponge off water"))
-                tip = hints[worst][errors[worst]>0]+". Bring the controls back into green and smooth any orange rings."
-            else:
-                tip = "Steady grip. Pull the wall up slowly, then ease off at the rim. Retrace orange rings to smooth them."
-        if len(work.steady)==clay.BANDS:
-            tip = "All rings steady. Check the silhouette, smooth any bumps or lift the piece onto your bat."
-        if self.controls[0]==0:
-            tip = "Raise wheel speed to start shaping."
-        elif len(work.contacts)>=clay.MAX_CONTACTS:
+        if len(work.contacts)>=clay.MAX_CONTACTS:
             tip = "The surface has stiffened. Lift your piece or start again."
+        elif not self.rpm:
+            tip = "The wheel has stopped. Hold E to spin it up, then drag the clay again."
+        elif len(work.steady)==clay.BANDS:
+            tip = "All rings steady. Check the silhouette, smooth any bumps or lift the piece onto your bat."
+        elif not work.contacts:
+            tip = "Tap or hold Q or E to stay in the green. Drag up either side of the clay from the foot."
+        elif not self.on_speed:
+            key = "E to speed up" if self.rpm < self.targets[0] else "Q to slow down"
+            tip = f"Press {key}. Once in the green, retrace orange rings to steady them."
+        elif len(work.touched)==clay.BANDS:
+            tip = "All rings shaped. Retrace orange marks at the right speed to steady those rings, or lift now."
+        else:
+            tip = "Keep the gold marker in the green as you pull. Release the mouse to pause. Slow down at the rim."
         text(tip,31,482,16)
         text(f"Shaped {len(work.touched)} / {clay.BANDS} rings",32,542,16,MUTED)
         self.button("reset",(324,516,145,50),"Start again")
@@ -271,7 +337,7 @@ def play(ctx,t,furniture,action):
     saved, clock = t.screen.copy(),pg.time.Clock()
     try:
         while True:
-            bench.phase = (bench.phase + clock.tick(45)*bench.controls[0]*pi/30000)%(2*pi)
+            bench.advance(clock.tick(45))
             canvas = bench.draw()
             t.screen.blit(pg.transform.smoothscale(canvas,box.size),box)
             pg.display.flip()
@@ -283,11 +349,16 @@ def play(ctx,t,furniture,action):
                     return ""
                 if event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE:
                     return ""
+                if event.type in (pg.KEYDOWN,pg.KEYUP):
+                    bench.drive_key(event.key,event.type==pg.KEYDOWN)
+                    continue
                 if event.type not in (pg.MOUSEBUTTONDOWN,pg.MOUSEMOTION,pg.MOUSEBUTTONUP):
+                    continue
+                if event.type!=pg.MOUSEMOTION and event.button!=1:
                     continue
                 point = tuple(round((v-o)*d/w) for v,o,d,w in zip(event.pos,box.topleft,SIZE,box.size))
                 bench.point = point
-                if event.type==pg.MOUSEBUTTONDOWN and event.button==1:
+                if event.type==pg.MOUSEBUTTONDOWN:
                     key = next((k for k,r in bench.buttons.items() if r.collidepoint(point)),None)
                     if key=="close":
                         return ""
@@ -311,9 +382,7 @@ def play(ctx,t,furniture,action):
                         return sim.execute(command).chat_reply
                     if key=="reset" or key in clay.PATTERNS:
                         bench.begin(bench.work.iid if key=="reset" else key)
-                    elif type(key) is int:
-                        bench.grip = key
-                    elif not fire and bench.over_clay():
+                    elif bench.over_clay():
                         bench.last_point = None
                         bench.grip = "clay"
                         sound(t,"throw")

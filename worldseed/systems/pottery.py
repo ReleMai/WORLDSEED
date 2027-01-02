@@ -91,7 +91,9 @@ class Throw:
         self.dexterity = skills.score(sim,"dexterity")
         self.crafting = skills.bonus(sim,"crafting")
         self.control = min(40,2*self.pottery+self.dexterity+self.crafting)
-        self.settings = pull_settings(self.pattern.speed,self.pattern.angle,self.pottery)
+        settings = pull_settings(self.pattern.speed,self.pattern.angle,self.pottery)
+        self.settings = settings[:9]
+        self.ring_drag, self.pressure_drag = settings[9:]
         self.seed = hash_u64(sim.seed,"wheel.grip",sim.clock.minute,iid)
         self.contacts = []
         self.digs = self.strain = self.jitter = 0
@@ -102,20 +104,6 @@ class Throw:
     def targets(self, band):
         i = 3*zone(band)
         return self.settings[i:i+3]
-
-    def drift(self):
-        """Slip dries, and pressure knocks the treadle or rib off its mark.
-
-        Count crossed rings, not mouse events. Contacts record the controls
-        actually used, so a command replay needs no display clock or cursor.
-        """
-        amount = self.settings[9]
-        interval = 5 + self.pottery//2
-        if not amount or not self.travel or self.travel % interval:
-            return (0,0,0)
-        roll = hash_u64(self.seed.to_bytes(8,"little"),"wheel.drag",self.travel)
-        shift = amount if roll & 1 else -amount
-        return (shift,0,-amount) if roll & 2 else (0,shift,-amount)
 
     def touch(self, band, radius, speed, angle, wet):
         if len(self.contacts)>=MAX_CONTACTS or speed==0:

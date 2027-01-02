@@ -31,7 +31,7 @@ class WheelArtTests(unittest.TestCase):
         pg = self.pg
         canvas = pg.Surface((932, 602), pg.SRCALPHA)
         pattern = max(PATTERNS.values(), key=lambda p: p.height)
-        bench = SimpleNamespace(pg=pg, canvas=canvas, phase=0, controls=[42, 30, 55],
+        bench = SimpleNamespace(pg=pg, canvas=canvas, phase=0, targets=(42, 30, 55),
                                 pattern=pattern, work=SimpleNamespace(widths=[156]*BANDS))
         draw_wheel(bench)
         self.assertEqual(canvas.get_bounding_rect(), pg.Rect(100, 103, 412, 347))
