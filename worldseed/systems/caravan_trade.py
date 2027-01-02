@@ -117,6 +117,9 @@ def trade_caravan(sim, uid, item_id, quantity, buy, unit_price):
     inv = sim.entities.get(sim.player_id,Inventory)
     total = quantity*unit
     coin = 'core:copper_coin'
+    from .pack_load import trade_refusal
+    if reason := trade_refusal(sim, item_id, quantity, total, buy):
+        return reason
     if buy:
         if quantity > c.goods.get(item_id,0):
             return 'The wagon does not carry that many.'

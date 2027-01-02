@@ -5,6 +5,8 @@ from .field_style import ART, INK, DEEP, GOLD, CREAM, RULE, TIDE, diamond
 from .pointer import WindowCloseRequested
 from .pottery import Bench, SIZE, TEAL, MUTED, CORAL, PANEL, sound
 from .smelter_art import hearth
+from .smith_art import banner
+from worldseed.systems import draft
 
 
 NAMES = ("Iron ore", "Washed iron", "Copper ore", "Copper granules", "Tin ore", "Coal",
@@ -20,6 +22,7 @@ class Smelter(Bench):
         self.canvas = t.pg.Surface(SIZE)
         inv = ctx.sim.entities.get(ctx.player_id,Inventory)
         self.available = tuple(inv.count(iid) for iid in mix.INPUTS)
+        self.effort = draft.Effort(self.sim)
         self.sprites = {}
         self.point = (-1,-1)
         self.phase = 0
@@ -31,13 +34,18 @@ class Smelter(Bench):
         self.samples = []
         self.firing = False
         self.held = set()
-        self.press = None
+        self.pending = self.vent = False
+        self.pumped = -1.0
         self.drag = None
         self.elapsed = 0
 
     @property
     def done(self):
-        return len(self.samples)==mix.STEPS
+        return self.firing and self.charge.steady>=draft.HOLD
+
+    @property
+    def charge(self):
+        return draft.assess(self.sim,mix.preview(self.sim,self.quantities),self.samples)
 
     def sprite(self, index):
         if index not in self.sprites:
@@ -47,13 +55,20 @@ class Smelter(Bench):
 
     def advance(self, dt):
         self.phase += dt/1000
+        inv = self.sim.entities.get(self.ctx.player_id,Inventory)
+        self.available = tuple(inv.count(k) for k in mix.INPUTS)
+        if any(n>a for n,a in zip(self.quantities,self.available)):
+            self.reset()
+        self.effort.breathe(dt)
         if not self.firing or self.done:
             return
         self.elapsed += dt
-        pressure = int(self.pg.K_e in self.held or self.press=="pump")
-        pressure -= int(self.pg.K_q in self.held or self.press=="vent")
-        ticks = min(mix.STEPS,self.elapsed//mix.TICK)
-        self.samples.extend([pressure]*(ticks-len(self.samples)))
+        while self.elapsed>=mix.TICK and len(self.samples)<draft.MAX_TICKS:
+            self.elapsed -= mix.TICK
+            self.samples.append(int(self.pending)+2*int(self.vent))
+            self.pending = False
+            if self.done:
+                break
 
     def add(self, i, delta, *, single=False):
         if not self.firing:
@@ -69,19 +84,24 @@ class Smelter(Bench):
     def activate(self, key):
         if key=="reset":
             self.reset()
-        elif key in ("vent","pump"):
-            self.press = key
+        elif key=="vent" and self.firing and not self.done:
+            self.vent = not self.vent
+        elif key=="pump" and self.firing and not self.done:
+            if not self.pending and not self.charge.cooldown and self.effort.spend(7):
+                self.pending = True
+                self.pumped = self.phase
+                sound(self.t,"bellows")
         elif type(key) is int:
             self.drag = key
         elif isinstance(key,tuple):
             self.add(*key)
         elif key=="commit":
-            q = mix.preview(self.sim,self.quantities,self.samples)
+            q = self.charge
             if self.done and q.molten:
-                base = len(mix.FEED)
-                inputs = self.quantities if any(self.quantities[base:]) else self.quantities[:base]
-                return (*inputs,*self.samples)
-            if not q.reason and (not self.firing or self.done):
+                return (draft.MARK,*self.quantities,*self.samples)
+            if not q.reason and (not self.firing or len(self.samples)==draft.MAX_TICKS):
+                self.quantities += [0]*(len(mix.INPUTS)-len(self.quantities))
+                self.vent = self.pending = False
                 self.samples.clear()
                 self.elapsed = 0
                 self.firing = True
@@ -142,56 +162,65 @@ class Smelter(Bench):
                 bright = (q.name and line.lower().startswith(q.name)) or (i==4 and q.scrap_pct)
                 self.text(line,425,370+i*21,15,TEAL if bright else MUTED)
             return
-        near = abs(q.heat-q.target)<=mix.WINDOW
+        near = abs(q.heat-q.target)<=q.window
         self.text(f"{q.heat}°C",425,366,19,TEAL if near else CORAL,bold=True)
         self.text(f"Aim for {q.target}°C   ·   {q.steady/10:.1f} s in range",882,366,16,MUTED,"midright")
         self.rect((425,388,456,12),TIDE)
         def x(value):
-            return 425+round((value-200)*456/1600)
-        a,b = x(q.target-mix.WINDOW),x(q.target+mix.WINDOW)
+            return 425+round((value-200)*456/1650)
+        a,b = x(q.target-q.window),x(q.target+q.window)
         self.rect((a,388,b-a,12),TEAL)
         diamond(self.pg,self.canvas,x(q.heat),394,10,GOLD)
-        self.text(f"Firing   ·   {len(self.samples)/10:.1f} / {mix.STEPS/10:.0f} s",425,425,16,CREAM)
+        self.text(f"Melt   {q.steady*100//draft.HOLD}%   ·   Scale {q.scale_loss}%",425,425,16,CREAM)
         self.text(f"{q.purity}% pure   ·   Quality {q.quality}",882,425,16,TEAL,"midright")
         self.rect((425,445,456,5),TIDE)
-        self.rect((425,445,456*len(self.samples)//mix.STEPS,5),GOLD)
+        self.rect((425,445,456*q.steady//draft.HOLD,5),GOLD)
 
     def draw(self):
         self.buttons = {}
         self.rect((0,0,*SIZE),INK,GOLD)
-        self.text("Smelter",26,36,31,GOLD,title=True)
+        banner(self,"Smelter",36,224)
         for i,label in enumerate(("Charge","Fire","Lift")):
             color = TEAL if i==int(self.firing)+int(self.done) else MUTED
             diamond(self.pg,self.canvas,311+i*119,36,5,color)
             self.text(label,325+i*119,36,17,color,bold=True)
         self.button("close",(790,19,116,34),"Esc   Exit")
-        q = mix.preview(self.sim,self.quantities,self.samples)
+        q = self.charge
         self.contents(q)
         self.readout(q)
-        active = self.firing and not self.done
-        hint = q.reason or "Hold E to heat. Ease off near the green band and vent with Q if needed."
+        expired = len(self.samples)>=draft.MAX_TICKS and not self.done
+        active = self.firing and not self.done and not expired
+        hint = q.reason or "Tap E to pump. Hold the heat in green for 6 seconds total. Q toggles the vent."
         hint_color = CREAM
         if not self.firing and self.pg.Rect(33,389,352,38).collidepoint(self.point):
             hint = f"Click + or − for {mix.SCRAPS_PER_PORTION} scraps. Right-click for one. A full bar takes {mix.SCRAPS_PER_PORTION*2} scraps."
         elif not any(self.quantities):
             hint = "Drag ore into the crucible or use + and −. Mix coal and charcoal for fuel."
+        elif expired:
+            hint = "Fire spent. Light a fresh fire to try again."
+        elif self.effort.recovering:
+            hint = "Out of breath. Rest a second before pumping again."
         elif self.done:
             hint = ("Lift with tongs and carry the hot crucible to the ingot mold." if q.molten
                     else "Too cool to pour. Stoke the bellows longer on the next firing.")
             hint_color = TEAL if q.molten else CORAL
-        elif active and q.heat>q.target+mix.WINDOW:
+        elif active and q.heat>q.target+q.window:
             hint = "Too hot! Vent with Q. Prolonged overheating reduces purity."
             hint_color = CORAL
         elif active and q.molten:
             hint = "In range. Tap E to keep the heat steady. Vent with Q if it rises too far."
             hint_color = TEAL
         elif not self.firing and not q.reason:
-            hint = "Better fuel burns hotter and cleaner. Hold E for heat and vent with Q."
+            hint = "Better fuel burns hotter and cleaner. Tap E for heat. Q toggles the vent."
         self.text(hint,466,497,17,hint_color,"center")
         self.button("reset",(26,529,126,47),"Clear",any(self.quantities))
-        for i,(key,caption,code) in enumerate((("vent","Q   Vent",self.pg.K_q),("pump","E   Bellows",self.pg.K_e))):
-            held = self.press==key or code in self.held
-            self.button(key,(196+i*192,529,178,47),caption,active,held)
+        self.button("vent",(168,529,174,47),"Q  Close vent" if self.vent else "Q  Open vent",active,self.vent)
+        lock = q.cooldown or (draft.COOLDOWN if self.pending else 0)
+        label = f"Refill  {lock/10:.1f}s" if lock else "E   Bellows"
+        self.button("pump",(356,529,151,47),label,active and not lock and not self.effort.recovering)
+        self.text(f"STA {self.effort.stamina}",565,542,14,CREAM,"center")
+        self.rect((520,559,92,6),TIDE)
+        self.rect((520,559,92*self.effort.stamina//100,6),TEAL)
         caption = "Firing…" if active else "Light fire"
         if self.done:
             caption = "Lift crucible" if q.molten else "Fire again"
@@ -210,12 +239,15 @@ def play(ctx,t):
         box.size = (1165,753)
     box.center = t.screen.get_rect().center
     saved, clock = t.screen.copy(),pg.time.Clock()
+    from .live_panels import StationHud
+    hud = StationHud(t,saved)
     try:
         while True:
+            box = hud.fit(box,SIZE)
             bench.advance(clock.tick(45))
             t.screen.blit(pg.transform.smoothscale(bench.draw(),box.size),box)
             pg.display.flip()
-            for event in pg.event.get():
+            for event in hud.events(box,clock):
                 if event.type in (pg.WINDOWCLOSE,pg.QUIT):
                     raise WindowCloseRequested
                 if event.type in (pg.WINDOWFOCUSLOST,pg.WINDOWRESIZED,pg.VIDEORESIZE):
@@ -224,6 +256,8 @@ def play(ctx,t):
                 if event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE:
                     return None
                 if event.type in (pg.KEYDOWN,pg.KEYUP) and event.key in (pg.K_q,pg.K_e):
+                    if event.type==pg.KEYDOWN and event.key not in bench.held:
+                        bench.activate("vent" if event.key==pg.K_q else "pump")
                     (bench.held.add if event.type==pg.KEYDOWN else bench.held.discard)(event.key)
                 if event.type not in (pg.MOUSEBUTTONDOWN,pg.MOUSEMOTION,pg.MOUSEBUTTONUP):
                     continue
@@ -245,7 +279,7 @@ def play(ctx,t):
                 elif event.type==pg.MOUSEBUTTONUP and event.button==1:
                     if bench.drag is not None and pg.Rect(403,69,503,240).collidepoint(point):
                         bench.add(bench.drag,1)
-                    bench.drag = bench.press = None
+                    bench.drag = None
     finally:
         t.screen.blit(saved,(0,0))
         pg.display.flip()

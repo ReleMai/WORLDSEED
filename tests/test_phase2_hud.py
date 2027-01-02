@@ -72,7 +72,7 @@ class SidebarTests(unittest.TestCase):
                 with patch.object(gpu_hud, '_text', wraps=gpu_hud._text) as text:
                     gpu_hud.draw_hud(term, side, self.sim, vitals)
                 labels = [str(call.args[1]) for call in text.call_args_list]
-                self.assertTrue(any(label.endswith('12:17') for label in labels))
+                self.assertTrue(any(label.endswith('12:17 PM') for label in labels))
                 self.assertTrue(any(label.endswith('1×') for label in labels))
                 self.assertIn('LOW', labels)
                 self.assertIn('DANGER', labels)

@@ -23,6 +23,18 @@ ROWS = (
     MenuRow('update', 'Check for updates'),
 )
 NOTES = (
+    ('1.2.1   /   A steady hand',
+     'Tap Bellows or E and watch your stamina. Keep the crucible in the green band for six seconds. Toggle the vent with Q to protect purity.'),
+    ('1.2.1   /   Casting iron',
+     'Drag sideways to aim and down to tip. Release to stop. A full mold sets in 12 game minutes. Look for Iron Ingot in your pack.'),
+    ('1.2.1   /   Heat and repair',
+     'Use the hooded forge to heat ingots or damaged gear. Carry hot metal to the anvil with tongs. Broken pieces need matching replacement stock.'),
+    ('1.2.1   /   Keep your place',
+     'Open inventory, equip tools and change the time speed while working. Visible HUD controls stay active over workshop menus.'),
+    ('1.2.1   /   Pack light',
+     'Strength increases your limit and a heavy load slows you. Endurance saves stamina. New smiths keep spare supplies in the workshop chest.'),
+    ('1.2.1   /   Room to grow',
+     'Settlements on recent layouts can build along existing streets again. Larger towns keep working at surviving bakeries.'),
     ('1.2.0   /   Fire & Clay',
      'Follow the smoke. A burning charcoal pile casts a small glow. The smelter, furnace and kiln light the workshop while they work.'),
     ('1.2.0   /   From ore to edge',

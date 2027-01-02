@@ -1,5 +1,9 @@
 # WORLDSEED gallery
 
+[![Tipping a crucible over the ingot mold](../evidence/steady-hand/cast.png)](steady-hand.md)
+
+**[1.2.1 · A Steady Hand](steady-hand.md)**   ·   Follow the stream from the crucible to the mold, then heat and shape a sword.
+
 [![Smelting iron by firelight](../evidence/fire-clay/smelting.png)](fire-clay.md)
 
 **[1.2.0 · Fire & Clay](fire-clay.md)**   ·   Follow a charcoal burn, a crucible of iron and the last hot shelf in a kiln. Includes the Windows launcher.

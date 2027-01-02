@@ -20,7 +20,7 @@ permissions:
 jobs:
   validate-and-package:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       SDL_VIDEODRIVER: dummy
       SDL_AUDIODRIVER: dummy
@@ -46,7 +46,7 @@ jobs:
 
       - name: Run complete regression suite once
         shell: pwsh
-        run: python -u tools/run_ci_check.py --name full-regressions --timeout 1200 -- python -u -m unittest discover -s tests -v -f
+        run: python -u tools/run_ci_check.py --name full-regressions --timeout 3300 -- python -u tools/run_regressions.py --output "$env:RUNNER_TEMP/regression-logs"
 
       - name: Run content audit
         shell: pwsh

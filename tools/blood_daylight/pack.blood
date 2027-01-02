@@ -1,0 +1,15 @@
+namespace ws_daylight
+
+// Scale walking and exertion identically for indoor and outdoor locomotion.
+@export("ws_pack_v1")
+pub fn pack(row: [i32], mut out: [i32]) -> i32 {
+    if row.len() != 2 || out.len() != 2 { return 1 }
+    let percent = row[0]
+    let endurance = row[1]
+    if percent < 0 || percent > 200 || endurance < 0 || endurance > 20 { return 2 }
+    let drag = if percent < 50 { 0 } else { (percent - 50) * 6 }
+    let reduction = if endurance < 5 { 0 } else { (endurance - 5) * 4 }
+    out[0] = if drag > 680 { 320 } else { 1000 - drag }
+    out[1] = if reduction > 50 { 50 } else { 100 - reduction }
+    0
+}

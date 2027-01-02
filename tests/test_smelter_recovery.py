@@ -153,10 +153,12 @@ class RecoveryTests(TestCase):
         load.append(click((7,1),3))
         b.quantities = [1,0,0,0,0,1,1,17]
         b.draw()
-        light = [click((7,-1),3),click("commit"),pg.event.Event(pg.KEYDOWN,key=pg.K_e)]
-        events = [load,light,[click("commit")]]
+        from tests.forge_inputs import stoke
+        keys,payload=stoke(self.sim,(1,0,0,0,0,1,1,16),pg)
+        light = [click((7,-1),3),click("commit")]
+        events = [load,light+keys[0],*keys[1:],[click("commit")]]
         with mock.patch.object(pg.time,"Clock") as clock, mock.patch.object(pg.display,"flip"):
-            clock.return_value.tick.return_value = mix.STEPS*mix.TICK
+            clock.return_value.tick.return_value = mix.TICK
             with mock.patch.object(pg.event,"get",side_effect=events):
-                self.assertEqual(panel.play(ctx,t),(1,0,0,0,0,1,1,16)+HOT)
+                self.assertEqual(panel.play(ctx,t),payload)
         self.assertEqual(before,(self.sim.state.to_dict(),self.pack.items))

@@ -38,10 +38,13 @@ class Charge:
     quality: int = 0
     fuel_grade: int | None = None
     scrap_pct: int = 0
+    window: int = WINDOW
+    scale_loss: int = 0
+    cooldown: int = 0
 
     @property
     def molten(self):
-        return not self.reason and self.heat >= self.target-WINDOW
+        return not self.reason and self.heat >= self.target-self.window
 
 
 def reference(metal, grade, tin, fuel, count, skill, samples, skim=0, fuel_grade=50, scrap_pct=0):
@@ -153,10 +156,26 @@ def preview(sim, quantities, samples=()):
 
 def commit(sim,payload):
     """Called only after the station has verified free tongs, access and reach."""
-    if not isinstance(payload,tuple) or len(payload)-STEPS not in (len(FEED),len(INPUTS)):
+    from . import draft, moodlets
+    if not isinstance(payload,tuple):
         return None,"Complete the full melt first."
-    quantities = payload[:-STEPS]
-    charge = preview(sim,quantities,payload[-STEPS:])
+    if payload[:1]==(draft.MARK,):
+        quantities = payload[1:1+len(INPUTS)]
+        samples = payload[1+len(INPUTS):]
+        if not draft.HOLD<=len(samples)<=draft.MAX_TICKS or any(type(n)!=int or not 0<=n<=3 for n in samples):
+            return None,"Invalid bellows record."
+        try:
+            charge = draft.assess(sim,preview(sim,quantities),samples)
+        except ValueError:
+            return None,"Let the bellows refill between strokes."
+        if charge.reason or charge.steady<draft.HOLD or abs(charge.heat-charge.target)>charge.window:
+            return None,charge.reason or "Keep the melt in the green band for six seconds."
+    elif len(payload)-STEPS in (len(FEED),len(INPUTS)):
+        # Existing command replays use the original fixed-length pressure units.
+        quantities = payload[:-STEPS]
+        charge = preview(sim,quantities,payload[-STEPS:])
+    else:
+        return None,"Complete the full melt first."
     if not charge.molten:
         return None,charge.reason or "The charge is too cold to pour."
     inv = sim.entities.get(sim.player_id,Inventory)
@@ -166,6 +185,13 @@ def commit(sim,payload):
     meal_quality.move(sim.state,costs,"player")
     workshop_perks.after_order(sim,sim.registry.recipes[technique(quantities)])
     skills.practice(sim,"smelting",4+charge.count)
+    if hasattr(sim.state,"mood_until"):
+        if charge.scale_loss or charge.steady>=draft.HOLD:
+            moodlets.impression(sim.state, "scaled" if charge.scale_loss else "true_heat",sim.clock.minute)
+        if charge.scrap_pct:
+            moodlets.impression(sim.state,"second_life",sim.clock.minute)
+        elif charge.name=="bronze" and abs(charge.tin-10)<=1:
+            moodlets.impression(sim.state,"fine_alloy",sim.clock.minute)
     if charge.name=="steel":
         skills.practice(sim,"steelmaking",2+charge.count)
     result = dict(item=INGOTS[METALS.index(charge.name)],material="core:"+charge.name,

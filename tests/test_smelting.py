@@ -17,7 +17,7 @@ FULL = (1,)*mix.STEPS
 
 class MineTests(TestCase):
     def test_copper_vein_can_yield_assayed_tin_and_better_pick_selects_purer_ore(self):
-        sim = cargo.HandTests.make(self)
+        sim = cargo.HandTests.make(self,mining=True)
         actor = sim.player_id
         bag = sim.entities.get(actor,Inventory)
         for x in range(60):
@@ -170,13 +170,15 @@ class ChargeTests(TestCase):
         charge = [pointer(0),drop,pointer((0,1)),pointer((5,1)),pointer((5,1))]
         bench.quantities = [2,0,0,0,0,2]
         bench.draw()
-        light = [pointer("commit"),pg.event.Event(pg.KEYDOWN,key=pg.K_e)]
+        from tests.forge_inputs import stoke
+        keys,payload = stoke(self.sim,(2,0,0,0,0,2,0,0),pg)
+        light = [pointer("commit")]
         lift = [pointer("commit")]
         cancel = [pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE)]
         with mock.patch.object(pg.time,"Clock") as clock, mock.patch.object(pg.display,"flip"):
-            clock.return_value.tick.return_value = mix.STEPS*mix.TICK
+            clock.return_value.tick.return_value = mix.TICK
             with mock.patch.object(pg.event,"get",side_effect=[charge,light,cancel]):
                 self.assertIsNone(ui.play(ctx,t))
-            with mock.patch.object(pg.event,"get",side_effect=[charge,light,lift]):
-                self.assertEqual(ui.play(ctx,t),(2,0,0,0,0,2)+FULL)
+            with mock.patch.object(pg.event,"get",side_effect=[charge,light+keys[0],*keys[1:],lift]):
+                self.assertEqual(ui.play(ctx,t),payload)
         self.assertEqual(before,(self.sim.state.to_dict(),self.bag.items))

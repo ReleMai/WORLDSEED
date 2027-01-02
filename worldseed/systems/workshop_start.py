@@ -202,6 +202,8 @@ def begin(sim, profession=None):
     notes["station:" + trade.station] = sim.registry.settlement_pieces[trade.piece].name
     if trade.occupation == "smith":
         chest = sim.interiors.container_for_furniture(plan.furniture[-1].uid)
+        # Leave room for the working kit beside the 88 kg of reserve stock.
+        chest.capacity_mass_g = max(chest.capacity_mass_g, 130_000)
         chest.items.update(SMITH_RESERVES)
         for key in smith_shop.COSTS:
             notes["station:" + key.removesuffix("_piece")] = sim.registry.settlement_pieces[key].name

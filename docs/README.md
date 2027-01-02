@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[1.2.1 · A Steady Hand](Updates/1.2.1.md) · [From ore to a sword](Gallery/steady-hand.md) · [Patch handoff](handoffs/1.2.1.md)
+
 [1.2.0 · Fire & Clay](Updates/1.2.0.md) · [Workshop footage and launcher](Gallery/fire-clay.md) · [Release handoff](handoffs/1.2.0.md)
 
 [From ore to edge · 2027-01-02](Updates/2027-01-02-Smithing.md) · [Three clips and nineteen stills](Gallery/smithing.md) · [Smithing references](research/BLACKSMITHING.md) · [Forge notes](handoffs/2027-01-02-smithing.md) · [Coal Man and scrap recovery](handoffs/2027-01-02-charcoal.md)

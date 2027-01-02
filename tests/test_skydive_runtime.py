@@ -69,8 +69,10 @@ class PlaythroughTests(TestCase):
         inv.add(personal_trade.COIN,10)
         def walk(npc,plan,actor):
             actor.x,actor.y=actor.waypoints.pop(0)
+        registry = Box(items={iid:Box(mass_g=g,volume_ml=10)
+                              for iid,g in (("a",400),("b",250),(personal_trade.COIN,5))})
         sim = Box(state=Box(interior_actors={npc.uid:actor},introduced_npcs={npc.uid}),
-                  entities=Box(get=lambda *_:inv),player_id=1,registry=Mock(),clock=Box(minute=300),
+                  entities=Box(get=lambda *_:inv),player_id=1,registry=registry,clock=Box(minute=300),
                   crafting=Mock(),interiors=Box(current_plan=lambda:Box(furniture=[fixture]),
                   fixture_target=lambda *_:(1,0),_walk_inside=walk))
         goods = Mock()
@@ -96,6 +98,10 @@ class PlaythroughTests(TestCase):
             scope.enter_context(patch.object(personal_trade,'total',side_effect=lambda s,n,l,*_:order[l.item][1]))
             self.assertFalse(market_counter.deliver(sim,npc,order)[0])
             inv.add(personal_trade.COIN,1)
+            registry.items["a"].mass_g=50000
+            self.assertIn("Too heavy",market_counter.deliver(sim,npc,order)[1])
+            self.assertEqual((stock.items,npc.wealth,inv.count(personal_trade.COIN)),({"a":2,"b":1},3,11))
+            registry.items["a"].mass_g=400
             with self.assertRaises(InterruptedError):
                 market_counter.deliver(sim,npc,order,interrupt)
             self.assertEqual((stock.items,npc.inventory,npc.wealth),({'a':2,'b':1},{'hat':1},3))

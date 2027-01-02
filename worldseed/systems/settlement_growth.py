@@ -4,7 +4,9 @@ from worldseed.core.coords import WorldPos
 from worldseed.systems.settlement_access import _fingerprint
 from worldseed.systems.settlement_planner import SettlementSkeleton, lodging_capacity
 
-INFILL_VERSIONS = frozenset((12, 13, 14, 15, 16, 17, 18, 19, 20))
+# Plans have supported replayable street infill since v12. Keep the upper
+# boundary explicit so a new layout must pass the growth audit before use.
+INFILL_VERSIONS = frozenset(range(12, 27))
 MAX_LOTS = 4
 RANK_POPULATION = {"homestead": 1, "hamlet": 6, "village": 21, "town": 61, "city": 181}
 MATERIALS = {"core:wood": 12, "core:stone": 6}
@@ -22,13 +24,15 @@ def valid_development(rows, settlement_id=None):
             if (type(row["minute"]) is not int or row["minute"] <= last
                     or type(row["base_population"]) is not int
                     or row["base_population"] != rows[0]["base_population"]
-                    or not 1 <= row["base_population"] <= 800
+                    or not 1 <= row["base_population"] <= 1200
                     or len(row["roads"]) > 2 or len(row["pieces"]) > 300
                     or len(row["parcels"]) != 1 or len(row["structures"]) != 1):
                 return False
             last = row["minute"]
             addition = SettlementSkeleton.from_dict(row)
             if (addition.plan.version not in INFILL_VERSIONS
+                    # v21 doubled charter populations for capitals.
+                    or (addition.plan.version < 21 and row["base_population"] > 800)
                     or (addition.plan.version == 12 and row["base_population"] not in RANK_POPULATION.values())
                     or addition.plan.version != rows[0]["plan"]["version"]
                     or addition.plan.uid != rows[0]["plan"]["uid"]

@@ -305,6 +305,9 @@ class FishingSystem:
         ratio = (weight_g - fish.min_weight_g) * 100 // max(1, span)
         size_label = "small" if ratio < 25 else "average" if ratio < 55 else "large" if ratio < 82 else "trophy-sized"
 
+        from .pack_load import check
+        if reason := check(self.state,self.registry,inv,{fish.item_id:count}):
+            return False, "You release the catch. " + reason, minutes, {"region":region.uid}
         inv.add(fish.item_id, count)
         pressure_key = f"{region.uid}:{fish.id}"
         pressure_cost=2*count

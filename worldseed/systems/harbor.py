@@ -149,6 +149,9 @@ def trade(sim, cmd):
         return 0, "This cargo exceeds the safe load."
     inv = sim.entities.get(sim.player_id, Inventory)
     total = qty * cmd.unit_price
+    from .pack_load import trade_refusal
+    if reason := trade_refusal(sim, item, qty, total, cmd.buy):
+        return 0, reason
     if cmd.buy:
         inv.remove(COIN, total)
         inv.add(item, qty)

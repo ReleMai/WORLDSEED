@@ -1,7 +1,8 @@
-"""Actual post-shader rain/visibility checks; EGL is optional, never hardware proof."""
+"""Post-shader rain and visibility checks on the native offscreen context."""
 from __future__ import annotations
 
 from dataclasses import replace
+import sys
 import unittest
 
 from worldseed.presentation.gl_atmosphere import (
@@ -33,9 +34,10 @@ class GPURainQuality(unittest.TestCase):
         except ImportError:
             raise unittest.SkipTest('optional ModernGL unavailable')
         try:
-            cls.context = moderngl.create_standalone_context(backend='egl', require=330)
+            cls.context = moderngl.create_standalone_context(
+                require=330, **({} if sys.platform=='win32' else {'backend':'egl'}))
         except Exception as exc:
-            raise unittest.SkipTest(f'optional EGL context unavailable: {exc}')
+            raise unittest.SkipTest(f'optional GL context unavailable: {exc}')
 
     @classmethod
     def tearDownClass(cls):

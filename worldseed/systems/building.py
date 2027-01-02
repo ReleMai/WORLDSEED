@@ -180,6 +180,9 @@ class BuildingSystem:
     def take(self,c:ContainerState,inv:Inventory,item_id:str,amount:int=1,*,book_uid:str="",received=None)->tuple[bool,str]:
         have=c.items.get(item_id,0)
         if amount<=0 or have<amount:return False,"The container does not hold that quantity."
+        from .pack_load import check
+        if reason := check(self.state, self.registry, inv, {item_id: amount}):
+            return False, reason
         left=have-amount
         if left:c.items[item_id]=left
         else:c.items.pop(item_id,None)

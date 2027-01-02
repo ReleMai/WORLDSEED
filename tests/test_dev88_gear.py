@@ -115,15 +115,21 @@ class AuthoredArtwork(unittest.TestCase):
         from tools.draw_field_gear import ITEMS, SPRITES, selected, draw
         from tools.import_generated_item_icons import ROOT, PROVENANCE
         sources = json.loads(PROVENANCE.read_text("utf8"))
-        # Retain byte-for-byte source reproduction for both native kit sheets.
+        # Retain byte-for-byte source reproduction for native kit sheets.
         gear = {}
-        for name in ("pixellab_field_kit", "pixellab_freight"):
+        for name in ("pixellab_field_kit", "pixellab_freight", "pixellab_clinic"):
             kit = next(row for row in sources["sheets"] if row["id"] == name)
             with Image.open(ROOT/kit["source"]) as sheet:
                 for index, iid in enumerate(kit["item_ids"]):
                     self.assertNotIn(iid, gear)
                     x,y = index % kit["columns"] * 64, index // kit["columns"] * 64
                     gear[iid] = sheet.crop((x,y,x+64,y+64))
+        # The three standalone smith icons were authored at native size.
+        # Their original RGBA digests are pinned in the source manifest.
+        from hashlib import sha256
+        smithy = {row["item_id"]:row["rgba_sha256"] for row in sources["items"]
+                  if row["sheet_id"] in {"smithy_armor_hammer", "smithy_smith_hammer", "smithy_smith_tongs"}}
+        self.assertEqual(len(smithy), 3)
         works = set()
         for row in json.loads(ITEMS.read_text('utf8')):
             if not selected(row):
@@ -131,8 +137,11 @@ class AuthoredArtwork(unittest.TestCase):
             with self.subTest(item=row['id']), Image.open(SPRITES/(row['asset']+'.png')) as icon:
                 self.assertEqual(icon.size, (64, 64))
                 self.assertEqual(icon.mode, 'RGBA')
-                expected = gear[row['id']] if row['id'] in gear else draw(row)
-                self.assertEqual(icon.tobytes(), expected.tobytes())
+                if row["id"] in smithy:
+                    self.assertEqual(sha256(icon.tobytes()).hexdigest(), smithy[row["id"]])
+                else:
+                    expected = gear[row['id']] if row['id'] in gear else draw(row)
+                    self.assertEqual(icon.tobytes(), expected.tobytes())
                 works.add(icon.tobytes())
         self.assertGreaterEqual(len(works), 175)
 

@@ -76,6 +76,9 @@ class ProcessingSystem:
                 return False,"There is nothing left to salvage.",0
             goods={iid:n for iid,n in sp.drops.items() if iid in self.registry.items and n>0}
             if not goods:return False,"There is nothing left to salvage.",0
+            from .pack_load import check
+            if reason := check(self.state,self.registry,inv,goods):
+                return False, reason, 0
             c.butchered=True
             c.processed_by='player'
             for iid,n in goods.items():collect(iid,n)
@@ -105,6 +108,9 @@ class ProcessingSystem:
         table_bonus=15 if 'core:butcher_table' in stations else 10 if 'core:workbench' in stations else 0
         if action=='recover':
             if not c.embedded_items:return False,"There are no recoverable projectiles in the carcass.",0
+            from .pack_load import check
+            if reason := check(self.state, self.registry, inv, c.embedded_items):
+                return False, reason, 0
             recovered=dict(c.embedded_items);c.embedded_items.clear()
             recover_embedded(self.state,self.registry,c.source_uid,recovered,received=received)
             for iid,n in recovered.items():

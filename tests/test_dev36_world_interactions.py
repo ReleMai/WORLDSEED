@@ -56,7 +56,9 @@ class AdjacentPickupTests(unittest.TestCase):
         messages=[]
         # Pickup now transfers existing artifact/batch metadata through the
         # same authority as gameplay, even when this particular pile is generic.
-        fake=SimpleNamespace(entities=entities,state=state,registry=SimpleNamespace(),
+        from worldseed.config import DATA_DIR
+        from worldseed.content.registry import ContentRegistry
+        fake=SimpleNamespace(entities=entities,player_id=pid,state=state,registry=ContentRegistry.load(DATA_DIR),
                              clock=SimpleNamespace(minute=5),_message=messages.append)
         Simulation._pickup(fake,PickupCommand(pid,1,0))
         self.assertEqual(entities.get(pid,Inventory).count("core:wood"),3)

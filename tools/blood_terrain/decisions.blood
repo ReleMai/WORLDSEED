@@ -3,7 +3,8 @@ namespace ws_terrain
 /// Goal lanes follow Python's lexical order. Equal scores pick the later
 /// lane, unless the current goal is still within the hysteresis window.
 fn utility_choice(r: [i32], mut out: [i32]) -> i32 {
-    if r.len() != 14 { return 1 }
+    // Old probes have no impression inputs. Live actors pass charm and vigor.
+    if r.len() != 14 && r.len() != 16 { return 1 }
     for i in 0..8 {
         if r[i] < 0 || r[i] > 10000 { return 2 }
     }
@@ -41,8 +42,17 @@ fn utility_choice(r: [i32], mut out: [i32]) -> i32 {
         }
     }
     if (flags & 64) != 0 { score[9] += r[6] * 2 }
+    if r.len() == 16 {
+        if r[14] < -20 || r[14] > 15 || r[15] < -20 || r[15] > 15 { return 2 }
+        score[6] += r[14]
+        if score[8] > 0 {
+            score[8] += r[15]
+            if score[8] < 1 { score[8] = 1 }
+        }
+    }
     if (planned == 2 || planned == 8) && score[planned.to_u64()] > 0 {
         score[4] /= 5
+        if score[6] < 0 { score[6] -= 4 } // Match Python floor division.
         score[6] /= 5
         score[9] /= 5
     }
@@ -105,12 +115,13 @@ priv fn tick_choices(p: [i32], rows: [i32], mut out: [i32]) -> i32 {
         p[1] + p[2] > 4096 || p[3] < 0 { return 1 }
     let goals = p[1].to_u64()
     let clocks = p[2].to_u64()
-    if rows.len() != goals*14 + clocks*4 || out.len() != (goals+clocks)*2 { return 1 }
+    let stride = if rows.len() == goals*16 + clocks*4 { 16u64 } else { 14u64 }
+    if rows.len() != goals*stride + clocks*4 || out.len() != (goals+clocks)*2 { return 1 }
     for i in 0..goals {
-        if utility_choice(rows[i*14..i*14+14], mut out[i*2..i*2+2]) != 0 { return 2 }
+        if utility_choice(rows[i*stride..i*stride+stride], mut out[i*2..i*2+2]) != 0 { return 2 }
     }
     for i in 0..clocks {
-        let j = goals*14 + i*4
+        let j = goals*stride + i*4
         let k = (goals+i)*2
         // Codes 1..7 are productive perform actions. Social and ordinary
         // waits use the shorter minimum. -1 means no saved completion time.
@@ -153,6 +164,18 @@ test "blocked urgent goals release the worker and hysteresis retains close goals
     assert decisions([0], r, mut out) == 0
     assert out == [5,98]
     r[8] = -1
+    assert decisions([0], r, mut out) != 0
+}
+
+test "impressions change social and working scores before choosing a goal" {
+    let r: [i32;16] = [10,0,0,100,99,0,0,0,8,55,-1,0,17,0,-9,2]
+    let out: [i32;2] = [0;2]
+    assert decisions([0], r, mut out) == 0
+    assert out == [8,112]
+    r[8] = 4
+    assert decisions([2,1,0,500], r, mut out) == 0
+    assert out == [6,204]
+    r[15] = 16
     assert decisions([0], r, mut out) != 0
 }
 

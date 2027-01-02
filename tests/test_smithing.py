@@ -45,8 +45,15 @@ class SmithyTests(TestCase):
         self.assertEqual(self.sim.state.player_held_tool,TONGS)
         self.assertEqual(self.inv.count("core:iron_ore"),0)
 
+    def fill_mold(self):
+        for _ in range(80):
+            if self.work.get("stage")!="crucible":
+                break
+            self.act(MOLD,"pour",data=(480,100))
+        self.assertEqual(self.work.get("stage"),"mold",self.work)
+
     def cast(self):
-        self.act(MOLD,"pour",data=(950,))
+        self.fill_mold()
         self.assertIn("set",self.act(MOLD,"collect"))
         self.act(MOLD,"wait")
         self.act(MOLD,"collect")
@@ -157,6 +164,13 @@ class SmithyTests(TestCase):
         b=ui.Forge(ctx,t,self.ids[MOLD])
         b.press("pour")
         b.advance(950)
+        self.assertEqual(self.work["casting"]["fill"],0)
+        b.point=(114,99)
+        b.advance(700)
+        self.assertGreater(self.work["casting"]["fill"],0)
+        b.draw()
+        b.advance(4500)
+        self.assertEqual(self.work["stage"],"mold")
         b.draw()
         b.release()
         b.press("wait")
@@ -208,7 +222,7 @@ class SmithyTests(TestCase):
         self.inv.add("core:tin_ore",1)
         self.act(SMELTER,"smelt",data=(0,0,2,0,1,1)+(1,)*80)
         self.assertEqual(self.work["material"],"core:bronze")
-        self.act(MOLD,"pour",data=(950,))
+        self.fill_mold()
         self.act(MOLD,"wait")
         self.act(MOLD,"collect")
         stock="core:bronze_ingot"

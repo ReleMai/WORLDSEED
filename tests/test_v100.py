@@ -14,17 +14,25 @@ from worldseed.systems.pathfinding import HierarchicalPathfinder
 from worldseed.systems.state import CaravanState, LivingWorldState
 from worldseed.ui.screens import health_screen
 from worldseed.world.generator import WorldGenerator
+from worldseed.world.region_blocks import RegionBlockPlanner
 from worldseed.world.world import World
 
 
 class V100Tests(unittest.TestCase):
-    def make_sim(self, seed=b"v100"):
+    def make_sim(self, seed=b"v100", *, inhabited_region=None):
         reg=ContentRegistry.load(DATA_DIR)
         td=tempfile.TemporaryDirectory()
         db=WorldDatabase.create(Path(td.name)/"world.db","world",seed.hex())
         world=World(WorldGenerator(seed,reg),reg,db)
         entities=EntityStore();pid=entities.spawn(preferred_id=1)
-        entities.add(pid,Position(WorldPos(0,0,0)))
+        # Only the active region materializes its residents. Several original
+        # disease seeds now have open wilderness around the world origin.
+        start = WorldPos(0, 0, 0)
+        if inhabited_region is not None:
+            plan = RegionBlockPlanner(world).plan(*inhabited_region, persist=True)
+            self.assertTrue(plan.settlement_present, (seed, inhabited_region))
+            start = WorldPos(*plan.settlement_anchor, 0)
+        entities.add(pid,Position(start))
         entities.add(pid,Inventory({"core:copper_coin":100,"core:herbal_tonic":2}))
         entities.add(pid,Vitals())
         sim=Simulation(world,entities,reg,0,LivingWorldState(),seed)
@@ -51,7 +59,7 @@ class V100Tests(unittest.TestCase):
         finally:db.close();td.cleanup()
 
     def test_named_infection_progresses_and_immunity_roundtrip(self):
-        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-named")
+        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-named", inhabited_region=(1, 0))
         try:
             town=next(iter(sim.state.settlements.values()))
             npc=next(n for n in sim.state.npcs.values() if n.settlement_id==town.uid)
@@ -99,9 +107,13 @@ class V100Tests(unittest.TestCase):
         finally:db.close();td.cleanup()
 
     def test_three_level_route_has_region_and_chunk_corridor(self):
-        td,db,reg,world,e,pid,sim=self.make_sim(b"route-three-level")
+        td,db,reg,world,e,pid,sim=self.make_sim(b"route-three-level", inhabited_region=(0, -2))
         try:
-            sim._ensure_nearby_world(WorldPos(700,0,0));sim.economy.daily_update(1440)
+            neighbor = sim.region_planner.plan(0, -3, persist=True)
+            self.assertTrue(neighbor.settlement_present)
+            sim._ensure_nearby_world(WorldPos(*neighbor.settlement_anchor, 0))
+            sim.economy.daily_update(1440)
+            self.assertTrue(sim.state.trade_routes)
             route=next(iter(sim.state.trade_routes.values()))
             self.assertTrue(route.waypoints)
             self.assertTrue(route.chunk_waypoints)
@@ -110,10 +122,15 @@ class V100Tests(unittest.TestCase):
             full=pf.full_route_between_settlements(a.uid,b.uid)
             self.assertEqual(full["chunks"],[tuple(int(v) for v in x.split(',')) for x in route.chunk_waypoints])
             self.assertEqual(full["regional"].regions[0],(a.region_x,a.region_y))
+            self.assertEqual(full["regional"].regions[-1], (b.region_x, b.region_y))
+            self.assertEqual(full["regional"].travel_minutes, route.travel_minutes)
+            reverse = pf.full_route_between_settlements(b.uid, a.uid)
+            self.assertEqual(reverse["chunks"], full["chunks"][::-1])
+            self.assertEqual(reverse["regional"].regions, full["regional"].regions[::-1])
         finally:db.close();td.cleanup()
 
     def test_safe_offline_disease_cannot_kill_named_person(self):
-        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-safe")
+        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-safe", inhabited_region=(-3, 2))
         try:
             town=next(iter(sim.state.settlements.values()));npc=next(n for n in sim.state.npcs.values() if n.settlement_id==town.uid)
             uid=sim.disease.expose_npc(npc.uid,"core:ashen_pox",sim.clock.minute,"test")
@@ -137,7 +154,7 @@ class V100Tests(unittest.TestCase):
         finally:db.close();td.cleanup()
 
     def test_resolved_infections_compact_after_retention_window(self):
-        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-compact")
+        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-compact", inhabited_region=(2, -1))
         try:
             town=next(iter(sim.state.settlements.values()))
             npc=next(n for n in sim.state.npcs.values() if n.settlement_id==town.uid)
@@ -150,7 +167,7 @@ class V100Tests(unittest.TestCase):
         finally:db.close();td.cleanup()
 
     def test_soak_validation_rejects_impossible_epidemic_reference(self):
-        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-validate")
+        td,db,reg,world,e,pid,sim=self.make_sim(b"epi-validate", inhabited_region=(0, -1))
         try:
             town=next(iter(sim.state.settlements.values()))
             row=sim.disease.seed_outbreak(town.uid,"core:red_fever",1440,initial=2,source="test")

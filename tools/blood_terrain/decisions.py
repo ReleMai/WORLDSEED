@@ -8,7 +8,7 @@ from itertools import chain, islice
 from unittest.mock import patch
 
 from tools.blood_terrain.routines import TickDecisions
-from worldseed.systems import ai
+from worldseed.systems import ai, moodlets
 
 
 # Lexical order is the last tie-breaker in NPCSystem.select_utility_goal.
@@ -43,7 +43,9 @@ def _utility_row(system, npc, town, minute):
     for m in npc.memories:
         if m.get("type") == "route_blocked" and 0 <= minute - m["minute"] < 45:
             blocked |= _BITS.get(m.get("subject"), 0)
-    return array("i", (*values, _INDEX[planned], bias, _INDEX.get(npc.goal, -1), blocked, flags, urgent))
+    company = tuple(moodlets.company(npc, minute))
+    return array("i", (*values, _INDEX[planned], bias, _INDEX.get(npc.goal, -1), blocked, flags, urgent,
+                       moodlets.bonus(company, "charm"), moodlets.bonus(company, "vigor")))
 
 
 def _offer_rows(offers):

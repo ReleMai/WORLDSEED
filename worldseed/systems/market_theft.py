@@ -134,6 +134,9 @@ def attempt(sim, cmd):
     offer = quote(sim, cmd.settlement_id, cmd.item_id, cmd.amount, market_uid=cmd.market_uid)
     if not offer.can_attempt:
         return offer.reason
+    from .pack_load import refusal
+    if reason := refusal(sim, {cmd.item_id:cmd.amount}):
+        return reason
     state, minute = sim.state, sim.clock.minute
     town = state.settlements[cmd.settlement_id]
     from .rummage import disturb

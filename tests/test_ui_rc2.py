@@ -475,7 +475,7 @@ class FieldInterfaceTests(unittest.TestCase):
             t.screen=t.pg.Surface(size)
             t._draw_chrome("WORLDSEED // LOCAL")
             forester_hud.draw(t,sim,Vitals(),"","Forest",{})
-            box,text,_ = t._hud_tooltips[-1]
+            box,text,_ = next(tip for tip in t._hud_tooltips if 'Bakery' in tip[1])
             self.assertIn("Bakery",text)
             self.assertIn("6 cells E",text)
             self.assertTrue(t.screen.get_rect().contains(box))
@@ -584,6 +584,82 @@ class FieldInterfaceTests(unittest.TestCase):
         t._live_bounds = buttons['i']
         self.assertIsNone(live.outside(pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=buttons['i'].center)))
         pg.event.clear()
+
+    def test_smelter_hud_opens_real_pack_equips_tongs_and_controls_time(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from tests.test_homestead_safety import prepared_engine
+        from tests.test_dev90_workshop import street
+        from worldseed import app
+        from worldseed.sim.realtime import RealtimeSimulationDriver
+        from worldseed.systems import smith_shop, workshop_start
+        from worldseed.systems.gear_slots import in_hand
+        from worldseed.ui import forester_hud, smelting
+        from worldseed.ui.live_panels import LivePanels, StationHud
+        from worldseed.ui.widgets import MenuRow
+        t, pg = self.term, self.term.pg
+        sim, _ = prepared_engine(self)
+        sim.state.player_origin = 'workshop'
+        sim.entities.get(sim.player_id, Inventory).items.clear()
+        street(sim)
+        workshop_start.begin(sim, 'Blacksmith')
+        sim.state.player_quick_slots = {'5':smith_shop.TONGS}
+        ctx = SimpleNamespace(sim=sim, entities=sim.entities, registry=sim.registry, player_id=sim.player_id)
+        driver = RealtimeSimulationDriver(sim)
+        self.addCleanup(setattr, t, 'screen', t.screen)
+        t.display_options.update(hotbar='Right edge',hotbar_visible=True)
+        t._reduced_motion = True
+        def redraw():
+            t._draw_chrome('WORLDSEED // INTERIOR')
+            forester_hud.draw(t, sim, Vitals(), '', 'Smithy', {})
+        def dispatch(key):
+            return app._field_action(ctx, t, driver, key, classify_key(key))
+        live = t._live_panels = LivePanels(t,redraw,None,driver,redraw=redraw,dispatch=dispatch)
+        before = sim.state.to_dict(), sim.clock.minute
+        for size in ((640,480),(2560,1392),(1280,720)):
+            t.screen = pg.Surface(size)
+            redraw()
+            hud = StationHud(t,t.screen.copy())
+            box = hud.fit(pg.Rect(0,0,1250,785), (1000,628))
+            keys = {key:rect for rect,key in live.field_buttons}
+            for key in ('5','i','UI_TIME:2','UI_TIME:pause','UI_HAND:R','UI_STANCE:normal'):
+                self.assertFalse(box.colliderect(keys[key]), (size,key))
+        self.assertEqual(before, (sim.state.to_dict(), sim.clock.minute))
+        clock = pg.time.Clock()
+        def press(key):
+            return pg.event.Event(pg.MOUSEBUTTONDOWN,button=1,pos=keys[key].center)
+        def esc():
+            pg.event.post(pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE,unicode=''))
+        pg.event.clear()
+        pg.event.post(press('i'))
+        esc()
+        for key in ('5','UI_TIME:2','UI_TIME:pause'):
+            pg.event.post(press(key))
+        esc()
+        with patch.object(app,'_inventory_menu',wraps=app._inventory_menu) as inventory, \
+                patch.object(smelting, 'Smelter', wraps=smelting.Smelter) as crucible:
+            self.assertIsNone(smelting.play(ctx,t))
+            crucible.assert_called_once_with(ctx,t)
+            inventory.assert_called_once_with(ctx,t)
+        self.assertEqual(in_hand(sim.state), smith_shop.TONGS)
+        self.assertEqual((driver.speed,driver.paused), (2,True))
+        # A button covered by the station cannot also activate a field action.
+        pg.event.post(press('5'))
+        self.assertEqual(len(list(hud.events(keys['5'],clock))),1)
+        self.assertEqual(in_hand(sim.state), smith_shop.TONGS)
+        # The same HUD buttons must work through a scoped Options pause.
+        with driver.pause_realtime():
+            for key in ('5','UI_TIME:3'):
+                t.present_feature_menu('field_pause','Options',[MenuRow('resume','Resume')],0,total=1)
+                pg.event.post(press(key))
+                esc()
+                self.assertEqual(t.read_key(),'UI_REDRAW')
+                pg.event.clear()
+            self.assertTrue(driver.effective_paused)
+        self.assertFalse(driver.effective_paused)
+        self.assertEqual(driver.speed,3)
+        self.assertNotEqual(in_hand(sim.state),smith_shop.TONGS)
+        self.assertIsNone(live.event)
 
     def test_hotbar_handle_works_beside_paused_menu_without_dismissing_it(self):
         from unittest.mock import patch

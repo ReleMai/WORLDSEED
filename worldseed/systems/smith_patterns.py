@@ -49,6 +49,10 @@ def _icons():
     return {row["id"]: row["sprite_tag"] for row in rows}
 
 
+def icon_for(iid):
+    return _icons().get(iid,iid.split(":")[-1])
+
+
 @lru_cache(maxsize=1)
 def _core_fittings():
     rows = json.loads((DATA_DIR / "designs.json").read_text(encoding="utf-8"))
@@ -135,7 +139,7 @@ def _make(sim, known, order, iid, count, name, materials, units, costs, fittings
         tag, title = workshop_perks.NAMING[skill]
         learned = talents.power(sim.state, skill, tag)
         note += f" · {title} {'on' if learned else 'off'} · Rank 5+, Q70+"
-    icon = _icons().get(iid, iid.split(":")[-1])
+    icon = icon_for(iid)
     return Pattern(order.id, iid, count, name, tab, skill, icon, units, costs, materials, locked, note, fittings)
 
 

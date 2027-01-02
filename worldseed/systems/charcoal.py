@@ -115,6 +115,9 @@ def tend(sim,cmd):
     if cmd.action=="shovel" and ready(sim.state,uid,minute):
         if not inv.count(SPADE):
             return "Bring a spade to shovel the finished charcoal.",0
+        from .pack_load import refusal
+        if reason := refusal(sim,{FUEL:YIELD}):
+            return reason,0
         shovel=sim.registry.items[SPADE]
         rating=gear_slots.tool_rating(sim.state,sim.registry,shovel,shovel.quality("dig"))
         count,grade=extract(sim.state,uid,"player",rating,sim.player_skill("forestry"),minute)

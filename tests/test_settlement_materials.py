@@ -28,9 +28,13 @@ class SettlementMaterialAssetsTests(unittest.TestCase):
                 self.assertTrue(path.is_file(), path)
                 paths.add(path)
                 with Image.open(path) as image:
-                    self.assertEqual((128, 128), image.size)
-        self.assertEqual(24, len(paths))
-        self.assertEqual(24, len({path.read_bytes() for path in paths}))
+                    if piece.id == 'core:dock_walk_piece':
+                        self.assertEqual(path, visuals.resolve(visuals.ref('structures', 'core:port_deck')))
+                        self.assertEqual((48, 48), image.size)
+                    else:
+                        self.assertEqual((128, 128), image.size)
+        self.assertEqual(25, len(paths))
+        self.assertEqual(25, len({path.read_bytes() for path in paths}))
         for name in ('wood_wall', 'stone_wall', 'reed_screen', 'door',
                      'wood_floor', 'wood_roof', 'stone_roof'):
             with self.subTest(icon=name):

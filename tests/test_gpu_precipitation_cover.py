@@ -1,7 +1,8 @@
-"""Real EGL pixels for precipitation interception; no hardware acceptance claim."""
+"""Real OpenGL pixels for precipitation interception."""
 from __future__ import annotations
 
 from dataclasses import replace
+import sys
 import unittest
 
 from tests.test_gpu_rain_quality import _ScreenContext
@@ -23,9 +24,10 @@ class GPUPrecipitationCoverTests(unittest.TestCase):
         except ImportError:
             raise unittest.SkipTest('optional ModernGL unavailable')
         try:
-            cls.context = moderngl.create_standalone_context(backend='egl', require=330)
+            cls.context = moderngl.create_standalone_context(
+                require=330, **({} if sys.platform=='win32' else {'backend':'egl'}))
         except Exception as exc:
-            raise unittest.SkipTest(f'optional EGL context unavailable: {exc}')
+            raise unittest.SkipTest(f'optional GL context unavailable: {exc}')
 
     @classmethod
     def tearDownClass(cls):

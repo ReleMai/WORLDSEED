@@ -92,6 +92,9 @@ def update_player_free(sim, dt: float, dx: float, dy: float, sprint: bool) -> bo
     from .snowpack import effort
     snow = effort(sim,tile)
     speed *= (100 - snow) / 100
+    from .pack_load import current
+    if load := current(sim):
+        speed *= load.pace
     if getattr(state,"cargo",None) or getattr(state,"carts",None) or getattr(state,"carried_carcass",None):
         from .hauling import speed as hauling_speed
         speed *= hauling_speed(state, sim.registry)

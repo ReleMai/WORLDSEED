@@ -81,9 +81,11 @@ def use(sim, cmd):
     if piece.id in DRILLS:
         from .skills import practice
         vitals = sim.entities.get(sim.player_id, Vitals)
-        if vitals.stamina < 8 or vitals.hp <= 0:
+        from .pack_load import stamina_cost
+        cost = stamina_cost(sim.state,8)
+        if vitals.stamina < cost or vitals.hp <= 0:
             return 0, "Rest before attempting a drill."
-        vitals.stamina -= 8
+        vitals.stamina -= cost
         skill = DRILLS[piece.id]
         practice(sim,skill,4)
         return 10, "You practice "+skill+" technique in the training yard."

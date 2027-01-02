@@ -1,5 +1,17 @@
 # WORLDSEED changes
 
+## 1.2.1 · A Steady Hand
+
+2 January 2027 · [Patch notes](docs/Updates/1.2.1.md) · [Watch a sword take shape](docs/Gallery/steady-hand.md) · [Changes since 1.2.0](https://github.com/ReleMai/WORLDSEED/compare/v1.2.0...v1.2.1)
+
+- **Workshop controls.** Each station has one Use action. Open the pack, equip both hands with tongs, use the hotbar or change time speed while a workstation is open. A click inside a panel stays with that panel.
+- **Smelting.** Each bellows stroke has a sound, a stamina cost and a 0.6-second refill. E pumps once. Q toggles the vent flap. Only time in the green band advances the melt. Overheating lowers purity. Blacksmithing, Crafting, Smelting and Dexterity help control the fire.
+- **Casting.** Aim sideways and pull down to tip the crucible. A falling stream can strike the rim or miss. Low stamina shakes the tongs. A short pour leaves scrap. Return a cold charge to the furnace, then finish the same mold. Collect after 12 game minutes.
+- **Iron and repairs.** Iron Bloom now appears as Iron Ingot with a new sprite. Heat bars or damaged metal gear at the hooded forge. Carry them to the anvil to work. Repairs preserve the individual piece and its history. Broken pieces require replacement stock.
+- **Art and impressions.** All five stations use new PixelLab scenes, with animated bellows, fire, sparks and steam. The hooded forge has a new model. Twenty smithing impressions and three load bands reflect the work and what you carry.
+- **Carrying.** Strength raises the weight limit. Load changes pace, and Endurance reduces stamina costs including sprinting. Transfers that would exceed capacity are refused. Loose work yields that cannot fit stay on the ground. New blacksmiths keep reserve stock in their chest.
+- **Settlements.** Current layouts can grow along existing streets again. Capital growth records accept the larger founding populations. Long-distance routes follow planned corridors. Restored missing conversation topics and workshop reading entries.
+
 ## 1.2.0 · Fire & Clay
 
 2 January 2027 · [Windows update](docs/Updates/1.2.0.md) · [Watch the fires](docs/Gallery/fire-clay.md) · [Changes since 1.1.0](https://github.com/ReleMai/WORLDSEED/compare/v1.1.0...v1.2.0)

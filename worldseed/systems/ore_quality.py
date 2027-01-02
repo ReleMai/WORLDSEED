@@ -107,6 +107,9 @@ def open_boulder(sim, inv, load, op):
     native = getattr(getattr(sim, "economy", None), "industry", None)
     result = getattr(native, "ore", industry.ore)(len(lots), rows)
     extra = result[1]
+    from .pack_load import check
+    if reason := check(state, sim.registry, inv, {item:quantity+extra}):
+        return 0, reason
     total = 0
     for index, (_, count) in enumerate(lots):
         grade = result[index*4]

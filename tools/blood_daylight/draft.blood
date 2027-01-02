@@ -1,0 +1,44 @@
+namespace ws_daylight
+
+@export("ws_draft_v1")
+pub fn draft(row: [i32], mut out: [i32]) -> i32 {
+    if row.len()<3 || row.len()>1203 || out.len()!=4 { return 1 }
+    let target = row[0]
+    let grade = row[1]
+    let control = row[2]
+    if target<900 || target>1700 || grade<0 || grade>100 || control<0 || control>36 { return 2 }
+    let width = 54+control
+    let heat = 350i32
+    let held = 0i32
+    let scale = 0i32
+    let lock = 0i32
+    for i in 0..(row.len()-3) {
+        let b = row[i+3]
+        if b<0 || b>3 { return 3 }
+        if b%2==1 {
+            if lock>0 { return 4 }
+            lock=6
+        }
+        let puff = if lock>=3 { 31+grade/20-control/8 } else { 0 }
+        if lock>0 { lock=lock-1 }
+        let draw = if b>=2 { -24 } else if heat>target+width { 2 } else if heat<target-140 { 8 } else { -7 }
+        let drift = (i.to_i32()/9%5-2)*(4-control/10)
+        heat=heat+draw+puff+(if heat>target+width { 0 } else { drift })
+        if heat<250 { heat=250 }
+        if heat>target+210 { heat=target+210 }
+        if heat>=target-width && heat<=target+width { held=held+1 }
+        if heat>target+width { scale=scale+1 }
+    }
+    out[0]=heat
+    out[1]=held
+    out[2]=scale
+    out[3]=lock
+    0
+}
+
+test "pump inertia and cooldown" {
+    let output: [i32;4]=[0;4]
+    assert draft([1580,50,10,1,0,0,0],mut output)==0
+    assert output[0]==486 && output[3]==2 && output[1]==0
+    assert draft([1580,50,10,1,1],mut output)==4
+}

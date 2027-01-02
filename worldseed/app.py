@@ -2867,8 +2867,13 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if monument:
         rows.append(('inspect_monument',f'Inspect {monument.monument_type.replace("_"," ").title()}'))
     private_storage=bool(container and container.kind=='property' and container.owner!='player' and container.access!='public')
-    fixture_piece=sim.registry.settlement_pieces.get(physical.fixture_piece_id) if not building_part and physical and physical.fixture_piece_id else None
-    fixture_station=STATION_PIECE_ALIASES.get(str(physical.fixture_piece_id)) if not building_part and physical and physical.fixture_piece_id else None
+    from worldseed.ui.interior_workstation import GUIDES, play_station
+    fixture_id = physical.fixture_piece_id if not shell and not building_part and physical else ''
+    if (not fixture_id and not shell and not building_part and physical
+            and getattr(physical,'structure_piece_id','') in GUIDES):
+        fixture_id = physical.structure_piece_id
+    fixture_piece=sim.registry.settlement_pieces.get(fixture_id) if fixture_id else None
+    fixture_station=STATION_PIECE_ALIASES.get(fixture_id)
     from worldseed.systems import yard_work
     yard = None
     if not shell and not building_part and physical:
@@ -2934,9 +2939,15 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         rows.append(('inspect_fixture',f'Inspect {fixture_piece.name}'))
         if yard and distance<=MAX_TARGET_DISTANCE:
             rows.append(('use_yard',('Walk over · ' if distance>1 else '')+yard_work.LABELS[yard.id]))
-        if fixture_station in WORKSHOP_PROFILES:
+        if fixture_id in GUIDES:
+            rows.insert(0, ('use_fixture', 'Use '+fixture_piece.name.lower()))
+        elif fixture_station in WORKSHOP_PROFILES:
             rows.append(('use_fixture',f'Use {WORKSHOP_PROFILES[fixture_station].title.title()}'))
     stack=getattr(sim.state,"structures",{}).get(key)
+    forge = (stack and stack.structure_id=="core:forge" and distance<=1
+             and not shell and not building_part and fixture_id not in GUIDES)
+    if forge:
+        rows.insert(0,("use_forge","Use forge"))
     if stack and stack.structure_id=="core:charcoal_stack" and distance<=1 and not shell and not building_part:
         from worldseed.systems import charcoal
         uid="stack:"+key
@@ -3254,21 +3265,19 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             lines.append(f'Profession: {str(fixture_piece.workplace_role).replace("_"," ").title()}')
         if not yard and fixture_piece.work_bonus:
             lines.append(f'Work bonus: +{fixture_piece.work_bonus}')
-        if fixture_station in WORKSHOP_PROFILES:
+        if fixture_id in GUIDES:
+            lines.append(GUIDES[fixture_id])
+        elif fixture_station in WORKSHOP_PROFILES:
             lines.append(WORKSHOP_PROFILES[fixture_station].purpose)
         _view_text(term,box('WORKSHOP OBJECT',lines,screen_width(term.size()[0],92)))
         return UI_BACK
-    if choice=='use_fixture' and fixture_station in WORKSHOP_PROFILES:
+    if choice=='use_forge' and forge:
+        from worldseed.ui.smithing import play
+        return play(ctx,term,f"core:forge:{target.x}:{target.y}:{target.z}") or UI_BACK
+    if choice=='use_fixture' and fixture_id in GUIDES:
         from worldseed.systems import pottery
-        piece=physical.fixture_piece_id
-        from worldseed.systems.smithing import STATIONS
-        if piece in STATIONS:
-            from worldseed.ui.smithing import play
-            return play(ctx,term,pottery.fixture_uid(physical,piece)) or UI_BACK
-        if piece in (pottery.WHEEL,pottery.KILN):
-            from worldseed.ui.pottery import play
-            action="throw" if piece==pottery.WHEEL else "fire"
-            return play(ctx,term,pottery.fixture_uid(physical,piece),action) or UI_BACK
+        return play_station(ctx,term,fixture_id,pottery.fixture_uid(physical,fixture_id)) or UI_BACK
+    if choice=='use_fixture' and fixture_station in WORKSHOP_PROFILES:
         return _crafting_menu(ctx,term,'workshops',fixture_station)
     if choice=='inspect_property_storage' and container is not None:
         owner=sim.state.npcs.get(container.owner)
@@ -5359,17 +5368,12 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             from worldseed.systems.taverns import booked, rest_minutes
             if booked(sim, plan, furniture.uid) and rest_minutes(sim, plan) >= 30:
                 rows.insert(0, ('sleep_inn', f'Sleep in your room · {rest_minutes(sim, plan)} min'))
-        from worldseed.systems import pottery
-        if furniture.piece_id in (pottery.WHEEL,pottery.KILN):
-            rows=[("other_recipes","Other workshop recipes") if key=="use" else (key,title)
-                  for key,title in rows]
-        if furniture.piece_id == pottery.WHEEL:
-            rows.insert(0, ("throw","Throw clay · choose a pattern"))
-        elif furniture.piece_id == pottery.KILN:
-            rows.insert(0, ("fire","Open kiln · load, check or collect pottery"))
-        from worldseed.systems.smithing import STATIONS
-        if furniture.piece_id in STATIONS:
-            rows.insert(0,("smith",STATIONS[furniture.piece_id]))
+        from worldseed.ui.interior_workstation import GUIDES, play_station
+        if furniture.piece_id in GUIDES:
+            # The generic workshop alias would route the furnace to a recipe
+            # list. A physical smithy fitting has exactly one use action.
+            rows=[row for row in rows if row[0]!='use']
+            rows.insert(0,('use','Use '+label.lower()))
         if sim.interiors.can_rearrange(furniture):rows.append(('move',f'Reposition {label} freely'))
     from worldseed.systems import remains, aftermath
     from worldseed.ui import combat_result
@@ -5436,12 +5440,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     while True:
         choice=_select(term,nav.current.title,rows,state=nav.current,
                        subtitle='Objects use their actual position and outline.',presentation='world_context')
-        if choice=="smith" and choice in dict(rows):
-            from worldseed.ui.smithing import play
-            return play(ctx,term,furniture) or UI_BACK
-        if choice in ("throw","fire") and choice in dict(rows):
-            from worldseed.ui.pottery import play
-            return play(ctx,term,furniture,choice) or UI_BACK
+        if choice=="use" and furniture is not None and furniture.piece_id in GUIDES:
+            return play_station(ctx,term,furniture.piece_id,furniture) or UI_BACK
         if choice=="wash" and choice in dict(rows):
             sim.execute(UseInteriorFurnitureCommand(ctx.player_id,furniture.uid,"wash"))
             return sim.log[-1].message if sim.log else UI_BACK
@@ -5542,7 +5542,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
                 from worldseed.ui.counter_trade import trade_with_person
                 return trade_with_person(ctx,term,nav,merchant,'buy')
         return 'Approach the attended side of the desk during business hours.'
-    elif choice in ('use','other_recipes') and furniture is not None:
+    elif choice=='use' and furniture is not None:
         station=STATION_PIECE_ALIASES.get(furniture.piece_id)
         if station:
             status=sim.interiors.furniture_use_status(furniture.uid)
@@ -5570,6 +5570,59 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
         return _talk_action(ctx,term,uid)
     else:return UI_BACK
     return sim.log[-1].message if sim.log else ''
+
+class _LeaveGame(Exception):
+    """An explicit Options exit also leaves any underlying workbench."""
+    def __init__(self, destination):
+        self.destination = destination
+
+
+def _field_action(ctx, term, realtime, key, intent):
+    """One command path for the HUD in the world and beside a window."""
+    if key in ("UI_HAND:R", "UI_HAND:L", "UI_HAND_PLACE"):
+        from worldseed.ui.cargo_menu import open_cargo, placement
+        return (placement(ctx,term) if key=="UI_HAND_PLACE" else None) or open_cargo(ctx,term) or ""
+    if intent.kind == 'pause':
+        with realtime.pause_realtime():
+            choice = _pause_menu(ctx, term)
+        if choice in ('quit', 'menu'):
+            raise _LeaveGame(choice)
+        return 'Game saved.' if choice == 'saved' else ''
+    if (intent.kind in ('time_pause', 'actions') and getattr(term, '_live_panels', None)
+            and ctx.sim.combat_active()):
+        return _encounter_action(ctx, term)
+    if intent.kind == 'time_pause':
+        paused = realtime.toggle_pause()
+        if ctx.sim.combat_active():
+            return 'Combat pauses time. After combat, time ' + ('stays paused.' if paused else 'resumes.')
+        return 'World paused. Space resumes.' if paused else f'World running at {realtime.multiplier}×.'
+    if intent.kind == 'time_speed':
+        realtime.play(int(intent.value))
+        return f'World speed {realtime.multiplier}×' + (
+            ' · Paused for combat.' if ctx.sim.combat_active() else
+            ' · Paused. Space resumes.' if realtime.paused else '.')
+    if intent.kind == 'actions':
+        actor = ctx.sim.interiors.player_presence()
+        return _interior_context_menu(ctx, term, actor.x, actor.y) if actor is not None else _action_palette(ctx, term)
+    if intent.kind in ('quick', 'bind'):
+        from worldseed.ui.quick_equipment import activate
+        return activate(ctx, term, intent)
+    if intent.kind == 'stance':
+        mode = str(intent.value)
+        ctx.sim.execute(SetHuntingStanceCommand(ctx.player_id,
+            'normal' if ctx.sim.state.player_hunting_stance == mode else mode))
+        return ctx.sim.log[-1].message if ctx.sim.log else ''
+    if intent.kind == 'console':
+        _world_console(ctx, term)
+        return ''
+    if intent.kind == 'settings':
+        _settings(ctx, term)
+        return ''
+    if intent.kind == 'direct_menu':
+        result = _handle_menu(ctx, term, str(intent.value))
+        return '' if result == UI_BACK else result
+    return NotImplemented
+
 
 def run_game(ctx:GameContext,term:Terminal)->str:
     # Track attempts, including failures, so a failed autosave cannot repeat on
@@ -5646,7 +5699,8 @@ def run_game(ctx:GameContext,term:Terminal)->str:
             _present_game_frame(term,ctx,renderer)
         term._live_panels=LivePanels(term,refresh_world,
             lambda dx,dy:ctx.sim.execute(MoveCommand(ctx.player_id,dx,dy)),realtime,
-            redraw=lambda:_present_game_frame(term,ctx,renderer))
+            redraw=lambda:_present_game_frame(term,ctx,renderer),
+            dispatch=lambda key:_field_action(ctx,term,realtime,key,classify_key(key)))
         term._tactics_closed_turn=-1
     try:
         while True:
@@ -5675,10 +5729,6 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     ctx.sim.debug.event("ui_input",key=str(key),presentation=str(getattr(term,"_current_presentation","")))
                 except Exception:
                     pass
-                if key in ("UI_HAND:R","UI_HAND:L","UI_HAND_PLACE"):
-                    from worldseed.ui.cargo_menu import open_cargo, placement
-                    last = (placement(ctx,term) if key=="UI_HAND_PLACE" else None) or open_cargo(ctx,term) or ""
-                    continue
                 if key=='UI_BLUEPRINT_CANCEL':
                     last='Placement cancelled.';continue
                 if key.startswith('UI_BLUEPRINT_PLACE:'):
@@ -5748,48 +5798,12 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     if _try_save(ctx,term):return 'quit'
                     last='Save failed. Current changes remain in memory. Options > Save game to retry.'
                     continue
-                if intent.kind=='pause':
-                    with realtime.pause_realtime():
-                        choice=_pause_menu(ctx,term)
-                    if choice=='quit':return 'quit'
-                    if choice=='menu':return 'menu'
-                    if choice=='saved':last='Game saved.'
+                result=_field_action(ctx,term,realtime,key,intent)
+                if result is not NotImplemented:
+                    last=result
                     continue
-                if (intent.kind in ('time_pause','actions') and getattr(term,'_live_panels',None)
-                        and ctx.sim.combat_active()):
-                    last=_encounter_action(ctx,term)
-                    continue
-                if intent.kind=='time_pause':
-                    paused=realtime.toggle_pause()
-                    last='World paused. Space resumes.' if paused else f'World running at {realtime.multiplier}×.'
-                    if ctx.sim.combat_active():
-                        last='Combat pauses time. After combat, time ' + ('stays paused.' if paused else 'resumes.')
-                    continue
-                if intent.kind=='time_speed':
-                    realtime.play(int(intent.value))
-                    last=f'World speed {realtime.multiplier}×'
-                    last += ' · Paused for combat.' if ctx.sim.combat_active() else (' · Paused. Space resumes.' if realtime.paused else '.')
-                    continue
-                if intent.kind=='actions':
-                    if ctx.sim.interiors.player_presence() is not None:
-                        a=ctx.sim.interiors.player_presence();last=_interior_context_menu(ctx,term,a.x,a.y)
-                    else:last=_action_palette(ctx,term)
-                    continue
-                if intent.kind in ('quick', 'bind'):
-                    from worldseed.ui.quick_equipment import activate
-                    last = activate(ctx, term, intent)
-                    continue
-                if intent.kind=='stance':
-                    mode = str(intent.value)
-                    ctx.sim.execute(SetHuntingStanceCommand(ctx.player_id,'normal' if ctx.sim.state.player_hunting_stance == mode else mode))
-                    last=ctx.sim.log[-1].message if ctx.sim.log else ''
-                    continue
-                if intent.kind=='console':_world_console(ctx,term);continue
-                if intent.kind=='settings':_settings(ctx,term);continue
                 if ctx.sim.interiors.player_presence() is not None and intent.kind in {'gather','farm','vertical'}:
                     last='That action requires outdoor ground. Right-click furniture for interior actions.';continue
-                if intent.kind=='direct_menu':
-                    result=_handle_menu(ctx,term,str(intent.value));last='' if result==UI_BACK else result;continue
                 if intent.kind=='move':
                     if realtime.paused and not ctx.sim.combat_active():continue
                     realtime.resume_for_movement()
@@ -5814,6 +5828,8 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     last='Autosaved.' if saved else 'Autosave failed. Current changes remain in memory. Options > Save game to retry.'
             except ReturnToWorld:
                 continue
+            except _LeaveGame as request:
+                return request.destination
     finally:
         if hasattr(term,'_live_panels'):term._live_panels=None
         if hasattr(term,'_craft_menu_request'):term._craft_menu_request=None

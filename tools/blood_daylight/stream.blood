@@ -1,0 +1,32 @@
+namespace ws_daylight
+
+fn stream_root(x: i32) -> i32 {
+    let lo = 0i32
+    let hi = 1024i32
+    for i in 0..10 {
+        let middle = (lo+hi)/2
+        if middle*middle <= x { lo=middle } else { hi=middle }
+    }
+    lo
+}
+
+@export("ws_stream_v1")
+pub fn stream(row: [i32], mut out: [i32]) -> i32 {
+    if row.len()!=3 || out.len()!=4 { return 1 }
+    if row[0]<0 || row[0]>10600 || row[1]<0 || row[1]>104 || row[2]<0 || row[2]>400 { return 2 }
+    let head = row[1]-85+row[0]*69/10600
+    let speed = stream_root(if head>0 { head*3600 } else { 0 })
+    let mass = speed*3/4
+    let flight = stream_root(row[2]*10000/9)
+    out[0]=if mass<row[0] { mass } else { row[0] }
+    out[1]=speed
+    out[2]=flight
+    out[3]=speed*flight/1000
+    0
+}
+
+test "upright pot retains contents" {
+    let result: [i32;4]=[0;4]
+    assert stream([10600,0,100],mut result)==0
+    assert result[0]==0 && result[2]==333
+}

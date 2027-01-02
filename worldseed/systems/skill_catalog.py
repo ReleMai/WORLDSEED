@@ -90,7 +90,7 @@ def _catalog():
     yield row("armorsmithing","strength","Raise helmets, shields and plate. At rank 5 the Named armor talent can give fine work a name.","iron_helmet craft_segmented_armor_plates steel_helmet craft_iron_lamellar_vest","Armor Smithing")
     yield row("metal_fittings","dexterity","Shape small fittings and forge hardware.","craft_forge_fasteners craft_rivet_set craft_hinge_pair lockpick craft_shear_iron_offcuts")
     yield row("coppersmithing","creativity","Draw and shape copper stock.","craft_draw_copper_wire craft_copper_sheet copper_hoops")
-    yield row("toolsmithing","strength","Forge tool blanks and working heads. Accurate blows and clean stock raise tool power.","craft_iron_tool_blank iron_pick steel_pick craft_socketed_iron_hoe sledgehammer","Tool Smithing")
+    yield row("toolsmithing","strength","Forge tool blanks and working heads. Accurate blows and clean stock raise tool power.","craft_iron_tool_blank iron_pick steel_pick craft_socketed_iron_hoe sledgehammer craft_armor_hammer craft_smith_hammer craft_smith_tongs","Tool Smithing")
     yield row("engineering","intellect","Construct fine drivers, moving frames and iron mechanisms.","craft_claw_hammer craft_salvage_driver craft_metal_frame_saw")
     yield row("metal_shields","endurance","Balance a shield’s plate thickness against its weight.","iron_heater_shield steel_tower_shield")
     group = "Textiles"

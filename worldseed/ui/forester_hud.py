@@ -238,6 +238,7 @@ def draw(owner, sim, vitals, message, place, weather, *, equipment=None):
     top = _band(owner,status)
     right = _band(owner,place_box)
     combat = getattr(sim, "combat_active", lambda: False)()
+    first_control = len(owner._pointer_targets)
     _vitals(owner,split(top,20,100),vitals)
     _identity(owner,split(top,0,20),sim.state)
     _conditions(owner,split(right,0,56),sim,place,weather,combat,vitals)
@@ -266,6 +267,9 @@ def draw(owner, sim, vitals, message, place, weather, *, equipment=None):
     if owner._input_mode=='world' and not combat:
         from .portrait_rail import draw as draw_rail
         draw_rail(owner,sim,vitals,status,place_box)
+    if owner._input_mode == 'world' and (live := getattr(owner, '_live_panels', None)):
+        # Keep only actual HUD targets. Earlier targets may be world objects.
+        live.field_buttons = tuple(owner._pointer_targets[first_control:])
     owner._hud_tooltip_bounds = bounds
     if getattr(owner, '_pickups', None) and not getattr(owner, '_ui_gpu', None):
         from .pickup_notice import draw_software

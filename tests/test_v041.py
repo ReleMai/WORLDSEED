@@ -184,6 +184,8 @@ class StorageAndSoilTests(unittest.TestCase):
         from worldseed.sim.commands import BuildCommand,StoreCommand,TakeFromContainerCommand,DismantleCommand
         td,db,reg,world,e,pid,sim=self.make_sim()
         try:
+            # Keep room for a withdrawal after building the chest.
+            e.get(pid,Inventory).items.update({"core:wood":8, "core:stone":1})
             sim.execute(BuildCommand(pid,'core:wood_chest',1,0));c=sim.building.nearby_container(sim.player_pos);self.assertIsNotNone(c)
             wood_before=e.get(pid,Inventory).count('core:wood');sim.execute(StoreCommand(pid,'core:wood',1));self.assertEqual(c.items.get('core:wood'),1);self.assertEqual(e.get(pid,Inventory).count('core:wood'),wood_before-1)
             sim.execute(TakeFromContainerCommand(pid,'core:wood',1));self.assertNotIn('core:wood',c.items)

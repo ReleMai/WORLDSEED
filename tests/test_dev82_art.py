@@ -18,18 +18,22 @@ from worldseed.systems.state import pos_key
 
 class CaravanStagingTests(unittest.TestCase):
     def setUp(self):
+        from worldseed.systems.caravan_routes import RoadTrace
         self.trail = ((0,1),(1,1),(2,1),(3,1),(4,1),(5,1))
+        trace = RoadTrace('region', (*reversed(self.trail), (0,0), (0,-1), (0,-2)))
+        route = Box(uid='trade:a', physical_route_id='road', waypoints=('region',))
         cargo = Box(uid='caravan:7',leader='Bryn Flint',goods={'core:hide':5},capacity=20,
                     origin='A',destination='B',wealth=20,guards=2,porters=1,wagons=1,returning=False,
-                    depart_minute=120,held_minutes=0,arrive_minute=750)
+                    depart_minute=120,held_minutes=0,arrive_minute=750,route_id=route.uid)
         trip = (cargo,0,0,0,-1,self.trail,False)
         self.enterContext(patch('worldseed.systems.caravan_trade.local_trains',return_value=(trip,)))
         ground = Box(terrain=Box(tags=(),passable=True))
         vacant = lambda _:None
         self.sim = Box(player_pos=WorldPos(0,3,0),clock=Box(minute=145),
-                       state=Box(interior_actors={},settlements={},freight_orders={},creatures=Box(near_rect=lambda *_:())),
+                       state=Box(interior_actors={},settlements={},freight_orders={},creatures=Box(near_rect=lambda *_:()),
+                                 trade_routes={route.uid:route}),
                        resources=Box(prepared_feature_at=lambda *_:None),
-                       settlement_physicalization=Box(shell_at=vacant,cell_at=vacant,piece_def_at=vacant,
+                       settlement_physicalization=Box(shell_at=vacant,cell_at=vacant,piece_def_at=vacant,caravan_roads={'road':trace},
                                                       passable=lambda _:True,board_at=lambda p:p==WorldPos(-1,1,0)),
                        building=Box(roof_at=vacant,structure_at=vacant),
                        world=Box(prepared_tile_at=lambda p:ground),

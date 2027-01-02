@@ -373,7 +373,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         sw, sh = self.screen.get_size()
         width = min(540, max(1, sw-36))
         height = min(92, sh)
-        return pg.Rect((sw-width)//2, max(0, sh-136), width, height).clip(self.screen.get_rect())
+        box = pg.Rect((sw-width)//2, max(0, sh-136), width, height).clip(self.screen.get_rect())
+        if live := getattr(self, '_live_panels', None):
+            box.clamp_ip(live.window_area(width, height))
+        return box
 
     def _draw_action_progress(self, command, label, elapsed, total, fraction):
         pg = self.pg
@@ -501,9 +504,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if driver:
                         # The GPU normally draws a short tag above the actor. Give the
                         # progress meter and the three pace controls their own space.
-                        work = pg.Rect(0,0,min(494,self.screen.get_width()-12),70)
+                        area = live.window_area(240,70) if live else self.screen.get_rect()
+                        work = pg.Rect(0,0,min(494,area.width-12),70)
                         work.midbottom = box.centerx, box.bottom
-                        work.clamp_ip(self.screen.get_rect())
+                        work.clamp_ip(area)
                         box = work
                     if backdrop_rect!=box or background is None:
                         backdrop_rect=box
@@ -534,11 +538,19 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         if queued:self._pause_after_job=True
                     elif driver and event.type==pg.MOUSEBUTTONDOWN and event.button==1 and any(b.collidepoint(event.pos) for b,_ in pace_buttons):
                         driver.play(next(i for b,i in pace_buttons if b.collidepoint(event.pos)))
-                    elif interruptible and live and (token := menu_timer.menu_request(pg,event,live)):
+                    elif live and (interruptible or event.type==pg.MOUSEBUTTONDOWN) and (
+                            token := menu_timer.menu_request(pg,event,live,panel=panel_rect,timer=None if reading else box)):
+                        if driver and token.startswith('UI_TIME:'):
+                            if token=='UI_TIME:pause':
+                                driver.toggle_pause()
+                            else:
+                                driver.play(int(token.partition(':')[2]))
+                            redraw_required=True
+                            continue
                         # Let the command settle its paid minutes and reserved inputs
                         # before the new panel can issue a second command.
                         self._craft_menu_request=token
-                        paused=True
+                        if interruptible:paused=True
                         if queued:self._pause_after_job=True
                     elif getattr(self,'_field_pace',False) and (
                             event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE
@@ -711,6 +723,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 from .live_panels import ReturnToWorld
                 raise ReturnToWorld()
             token,self._craft_menu_request = self._craft_menu_request,None
+            if token.startswith(('RAIL:', 'FOOTER_TAB:')) or token in ('UI_LOG_SLIDE','UI_GEAR_TOGGLE'):
+                return live.activate(token)
             return token
         token = self._read_key()
         if live and self._input_mode in ('ui', 'text'):

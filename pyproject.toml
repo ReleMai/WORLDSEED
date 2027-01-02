@@ -23,4 +23,4 @@ exclude = ["artifacts*", "tests*", "tools*"]
 worldseed = ["data/*.json", "assets/*.json", "assets/*.png", "assets/interior_gpu.zip", "assets/ground/*.jpg", "assets/sprites/*/*.png", "assets/sprites/*/*/*.png", "assets/sprites/*/*/*/*.png", "assets/atlases/*.png", "assets/atlases/*.json", "assets/wildlife/*.png",
   "assets/sprites/worldspace/trees/*.json", "assets/sprites/worldspace/trees/*.b85", "assets/shaders/*.vert", "assets/shaders/*.frag",
   "assets/frontier/*.png", "assets/guild/*.png",
-  "assets/sound/*.wav", "assets/*.ico", "assets/*.jpg", "assets/landscapes/*.jpg", "assets/*.ttf", "assets/*-OFL.txt"]
+  "assets/sound/*.wav", "assets/smithing/*.png", "assets/*.ico", "assets/*.jpg", "assets/landscapes/*.jpg", "assets/*.ttf", "assets/*-OFL.txt"]

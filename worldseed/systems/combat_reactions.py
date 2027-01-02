@@ -75,7 +75,10 @@ def cost(state, mode, base):
         "bash": ("shield","short_drive",3), "dodge": ("evasion","slip",4),
         "parry": ("evasion","circle",4),
     }[mode]
-    return max(1, base - steps(power(state,skill,tag),width))
+    from .pack_load import stamina_cost
+    value = max(1, base - steps(power(state,skill,tag),width))
+    # Parry derives from the discounted melee strike already.
+    return value if mode=="parry" else stamina_cost(state,value)
 
 
 def coverage(state, group, attack, arc, guarding, fatigue):

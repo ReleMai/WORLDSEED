@@ -25,6 +25,9 @@ def transfer(sim, inv, cmd):
     if puddle and (puddle.fluid != "water" or puddle.contamination):
         return 0, "Choose clean water."
     if filling:
+        from .pack_load import check
+        if reason := check(state, sim.registry, inv, {FULL:1}, {EMPTY:1}):
+            return 0, reason
         if ditch and ditch.water >= MEASURES:
             ditch.water -= MEASURES
         elif puddle and puddle.amount >= MEASURES:

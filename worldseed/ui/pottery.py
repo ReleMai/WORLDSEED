@@ -353,13 +353,16 @@ def play(ctx,t,furniture,action):
         box.size = (1165,753)
     box.center = t.screen.get_rect().center
     saved, clock = t.screen.copy(),pg.time.Clock()
+    from .live_panels import StationHud
+    hud = StationHud(t, saved)
     try:
         while True:
+            box = hud.fit(box, SIZE)
             bench.advance(clock.tick(45))
             canvas = bench.draw()
             t.screen.blit(pg.transform.smoothscale(canvas,box.size),box)
             pg.display.flip()
-            for event in pg.event.get():
+            for event in hud.events(box, clock):
                 if event.type in (pg.WINDOWCLOSE,pg.QUIT):
                     raise WindowCloseRequested
                 if event.type in (pg.WINDOWFOCUSLOST,pg.WINDOWRESIZED,pg.VIDEORESIZE):

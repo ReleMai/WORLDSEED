@@ -163,11 +163,20 @@ def _release(sim, npc):
         party.command(sim,"follow")
 
 
-def _take_lots(sim, npc, exchange_id, received):
+def _take_lots(sim, npc, exchange_id, received, *, problems=None):
     """Validate the entire selection before committing a single debit."""
     available_lots = {lot.token:lot for lot in belongings(sim,npc)}
     tokens = exchange_id.split("|")
     if len(set(tokens))!=len(tokens) or any(key not in available_lots for key in tokens):
+        return None
+    from .pack_load import refusal
+    items = {}
+    for key in tokens:
+        lot = available_lots[key]
+        items[lot.item] = items.get(lot.item,0) + lot.count
+    if reason := refusal(sim, items):
+        if problems is not None:
+            problems.append(reason)
         return None
     labels = []
     for key in tokens:
@@ -179,12 +188,14 @@ def _take_lots(sim, npc, exchange_id, received):
 
 def commit(sim, cmd, npc, *, received=None):
     """Each choice is revalidated at arm's reach and consumes one exchange."""
+    from .pack_load import refusal
+    problems = []
     if cmd.verb == "loot_body":
         if not remains.grave(sim, npc) or not remains.reachable(sim,npc):
             return "The body is no longer within reach."
-        taken = _take_lots(sim,npc,cmd.exchange_id,received)
+        taken = _take_lots(sim,npc,cmd.exchange_id,received,problems=problems)
         if not taken:
-            return "Those belongings have changed. Check the body again."
+            return problems[0] if problems else "Those belongings have changed. Check the body again."
         sim._message("You take " + taken + " from the body.")
         return 1
     if cmd.verb not in VERBS or not available(sim,npc):
@@ -200,6 +211,8 @@ def commit(sim, cmd, npc, *, received=None):
                     recovered[iid] = recovered.get(iid,0) + 1
             if not recovered:
                 return "There are no embedded projectiles to retrieve."
+            if reason := refusal(sim, recovered):
+                return reason
             npc.embedded_projectiles.clear()
             inv = sim.entities.get(sim.player_id, Inventory)
             for iid, count in recovered.items():
@@ -254,14 +267,16 @@ def commit(sim, cmd, npc, *, received=None):
             on_kill(sim,npc)
         text = "You kill the fallen opponent."
     elif verb == "plunder":
-        taken = _take_lots(sim,npc,cmd.exchange_id,received)
+        taken = _take_lots(sim,npc,cmd.exchange_id,received,problems=problems)
         if not taken:
-            return "That offer is no longer available."
+            return problems[0] if problems else "That offer is no longer available."
         text = f"You take {taken}."
     elif verb == "accept_goods":
         lot = concession(sim,npc)
         if not lot or lot.token!=cmd.exchange_id:
             return "That offer is no longer available."
+        if reason := refusal(sim, {lot.item:lot.count}):
+            return reason
         _give(sim,npc,lot,stolen=False)
         _release(sim,npc)
         text = f"You accept {lot.describe(sim)} and let them go."

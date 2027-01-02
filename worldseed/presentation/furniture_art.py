@@ -403,7 +403,10 @@ def _stores(pg):
 @lru_cache(maxsize=96)
 def furniture_plate(pg,kind):
     """A cached unscaled cutout shared by the software and GPU backends."""
-    path = _guild_plates().get(kind)
+    if kind=="hooded_forge":
+        path = Path(__file__).resolve().parents[1]/"assets/sprites/interiors/dev52/hooded_forge.png"
+    else:
+        path = _guild_plates().get(kind)
     if path and path.is_file():
         image = pg.image.load(str(path))
         return image.subsurface(image.get_bounding_rect()).copy()

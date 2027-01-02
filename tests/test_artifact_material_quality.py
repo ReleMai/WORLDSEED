@@ -206,7 +206,7 @@ class QualityMarketTests(unittest.TestCase):
             _buy=Simulation._buy
             _sell=Simulation._sell
             _barter=Simulation._barter
-        sim=Harness();state=LivingWorldState();inv=Inventory({'core:copper_coin':10000})
+        sim=Harness();sim.player_id=1;state=LivingWorldState();inv=Inventory({'core:copper_coin':1000})
         town=SettlementState('settlement:quality','Quality Market',0,0,0,0,50,'culture:test','religion:test','faction:test',wealth=10000)
         state.settlements[town.uid]=town
         sim.state=state;sim.registry=self.registry;sim.player_pos=WorldPos(0,0,0)

@@ -167,6 +167,8 @@ def forecast(sim,target,weapon,move,part,style):
     delay=max(100,min(199,move.delay+extra+fatigue-(speed-5)*2-skill-recovery))
     cost=max(1,(weapon.stamina_cost if weapon else 4)*delay//100 + (3 if style=='Aggressive' else 0)
              - mods["thrift"])
+    from .pack_load import stamina_cost
+    cost=stamina_cost(state,cost)
     reach=(weapon.range if move.projectile else weapon.reach) if weapon else 1
     if move.motion=='jab':reach=1
     small=part in ('head','neck') or part.endswith(('hand','foot'))

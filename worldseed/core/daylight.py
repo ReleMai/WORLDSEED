@@ -35,6 +35,10 @@ def native():
         if hasattr(lib, 'ws_fuel_v1'):
             lib.ws_fuel_v1.argtypes = [ct.c_void_p, ct.c_size_t]*2
             lib.ws_fuel_v1.restype = ct.c_int32
+        for name in ("ws_draft_v1", "ws_stream_v1"):
+            if hasattr(lib,name):
+                getattr(lib,name).argtypes = [ct.c_void_p, ct.c_size_t]*2
+                getattr(lib,name).restype = ct.c_int32
         return lib
     except (OSError, AttributeError):
         return None

@@ -6,7 +6,9 @@ from worldseed.entities.components import Inventory
 from worldseed.sim.commands import SmithCommand
 from worldseed.systems import smith_heat as heat, smith_patterns, smithing as shop
 from worldseed.systems.smith_shop import ANVIL, MOLD, SMELTER, TROUGH, FURNACE, HAMMER, ARMOR_HAMMER
-from . import forge_art as art
+from . import forge_art as art, casting
+from .smith_art import banner, scene
+from worldseed.systems import smith_repair
 from .field_style import INK, GOLD, CREAM, DEEP, SELECT, RULE, TIDE, diamond
 from .pointer import WindowCloseRequested
 from .pottery import Bench, MUTED, TEAL, CORAL, PANEL, sound
@@ -38,6 +40,11 @@ class Forge(Bench):
         self.fuel=next((i for i,f in enumerate(shop.FUELS) if self.inv.count(f)),0)
         self.hammer=ARMOR_HAMMER if self.pattern and self.pattern.tab=="Armor" else HAMMER
         self.result=None
+        self.aim = None
+        self.x,self.angle = 365,0
+        self.elapsed = 0
+        self.gear = ""
+        self.repairs = False
 
     @property
     def job(self):
@@ -51,6 +58,24 @@ class Forge(Bench):
         self.phase+=ms
         if self.striking is not None:
             self.hold=min(5000,self.hold+ms)
+        if self.station!=MOLD or self.job.get("stage")!="crucible":
+            return
+        if self.aim:
+            x,y,start = self.aim
+            self.x = max(110,min(555,start+self.point[0]-x))
+            self.angle = max(0,min(104,self.point[1]-y))
+        if self.aim or "casting" in self.job:
+            self.elapsed += ms
+            while self.elapsed>=100 and self.job.get("stage")=="crucible":
+                self.elapsed -= 100
+                if min(heat.heat(self.job,self.sim.clock.minute))<heat.WORKABLE:
+                    self.notice="The metal set. Reheat your crucible at the furnace."
+                    break
+                self.apply("pour",data=(self.x,self.angle))
+                if self.job.get("stage")!="crucible":
+                    self.release()
+                    sound(self.t,"shard" if not self.job else "kiln")
+                    break
 
     def press(self,key):
         if isinstance(key,tuple):
@@ -63,6 +88,10 @@ class Forge(Bench):
                 self.selected=value
             elif kind=="hammer":
                 self.hammer=value
+            elif kind=="mode":
+                self.repairs,self.page=value,0
+            elif kind=="gear":
+                self.gear=value
             elif kind=="stock":
                 self.stock=value
             elif kind=="fuel":
@@ -70,7 +99,13 @@ class Forge(Bench):
             elif kind=="strike":
                 self.hold,self.striking=0,value
         elif key=="pour":
-            self.hold,self.striking=0,"pour"
+            self.aim=(*self.point,self.x)
+        elif key=="heat_gear":
+            self.apply(key,self.gear,(self.fuel,))
+        elif key=="repair":
+            self.apply(key,smith_repair.hammer(self.sim,self.job))
+            if not self.job:
+                sound(self.t,"hammer")
         elif key=="heat":
             self.apply(key,self.stock,(self.fuel,))
         elif key=="pattern":
@@ -83,9 +118,8 @@ class Forge(Bench):
     def release(self):
         i,ms=self.striking,self.hold
         self.striking,self.hold=None,0
-        if i=="pour":
-            self.apply("pour",data=(ms,))
-        elif i is not None:
+        self.aim,self.angle=None,0
+        if i is not None:
             self.apply("strike",self.hammer,(i,min(ms,3000)))
             self.flash=(i,self.phase)
             sound(self.t,"shard" if not self.job else "hammer")
@@ -95,6 +129,8 @@ class Forge(Bench):
         previous=job.get("stage")
         pattern=self.pattern
         response=self.sim.execute(SmithCommand(self.ctx.player_id,self.uid,action,item,data))
+        if action=="pour" and not response.chat_reply:
+            return
         self.notice=response.chat_reply
         if not self.job and previous and action in ("finish","strike"):
             self.result=(pattern,job)
@@ -205,6 +241,7 @@ class Forge(Bench):
             i,when=self.flash
             t=(self.phase-when)/320
             if t<1:
+                self.canvas.blit(scene(self.pg,"sparksFX",(120,120),int(t*6)),(8+i*33,159))
                 for j in range(19):
                     a=j*2.73
                     x=68+i*33+round(cos(a)*t*92)
@@ -231,10 +268,58 @@ class Forge(Bench):
         self.text(hint,648,459,16,CREAM)
         self.button("lift",(648,487,302,48),"Lift with tongs",primary=True)
 
+    def stock_buttons(self):
+        for i,(iid,mat) in enumerate(shop.STOCK.items()):
+            n=self.inv.count(iid)
+            y=158+i*65
+            self.button(("stock",iid),(648,y,302,58),f"{mat[5:].title()}  × {n}",n>0,iid==self.stock)
+            self.icon(iid[5:],677,y+29,47)
+            if n:
+                batch=self.sim.metallurgy._peek_or_generic(iid,"player")
+                self.text(f"Q{batch.quality}",933,y+29,14,TEAL,"midright")
+        self.button("heat",(648,478,302,52),"Fire furnace  ·  1 fuel",bool(self.inv.count(self.stock)),True)
+
+    def repairs_list(self):
+        rows=smith_repair.candidates(self.sim)
+        self.page=min(self.page,max(0,(len(rows)-1)//4))
+        page=rows[4*self.page:4*self.page+4]
+        if not page:
+            self.lines("Bring a worn or broken metal tool, weapon or armor piece. Unequip worn gear first.",648,205,33,CREAM,17)
+            return
+        chosen=next((a for a in page if a.uid==self.gear),page[0])
+        self.gear=chosen.uid
+        for i,a in enumerate(page):
+            y=158+i*55
+            self.button(("gear",a.uid),(648,y,302,49),"",True,a==chosen)
+            self.icon(smith_patterns.icon_for(a.base_item),673,y+25,40)
+            self.text(a.name[:28],702,y+16,14,GOLD if a==chosen else CREAM)
+            self.text(f"Condition {a.condition}%   ·   Q{a.quality}",702,y+34,13,MUTED)
+        self.button(("page",self.page-1),(648,381,70,32),"Prev",self.page>0)
+        self.button(("page",self.page+1),(880,381,70,32),"Next",4*self.page+4<len(rows))
+        self.text(f"Page {self.page+1}",799,397,15,CREAM,"center")
+        bill=smith_repair.quote(self.sim,chosen)
+        self.lines("Rebuild with "+bill if bill else "Restore at the anvil while hot.",648,438,36,TEAL)
+        self.button("heat_gear",(648,478,302,52),"Heat for repair  ·  1 fuel",True,True)
+
+    def repair_view(self,w,row):
+        a=self.sim.state.artifacts[w["repair"]]
+        tool=smith_repair.hammer(self.sim,w)
+        self.summary(w,row)
+        self.canvas.blit(art.anvil(self.pg),(19,119))
+        self.icon(smith_patterns.icon_for(a.base_item),310,240,185)
+        self.lines(a.name,48,441,45,GOLD,20)
+        self.text(f"Condition {a.condition}%   ·   Q{a.quality}",48,510,17,CREAM)
+        bill=smith_repair.quote(self.sim,a)
+        self.lines("Use "+self.sim.registry.items[tool].name+(" and "+bill if bill else "")+".",648,267,32,CREAM,17)
+        hot=min(row)>=heat.WORKABLE
+        self.button("repair",(648,367,302,48),"Repair" if hot else "Too cold",hot,True)
+        self.button("lift",(648,425,302,48),"Lift to reheat")
+        self.button("bank",(648,483,302,48),"Cancel repair")
+
     def other(self,w,row,stage):
         furnace=self.station==FURNACE
         trough=self.station==TROUGH
-        kind="fire" if furnace else "trough" if trough else "pour" if stage=="crucible" else "mold"
+        kind="fire" if furnace else "trough"
         level=max(row)//10
         if furnace:
             from worldseed.systems.workshop_fire import burning
@@ -243,20 +328,18 @@ class Forge(Bench):
         art.station_scene(self,kind,level)
         if w:
             self.summary(w,row)
-            if stage not in ("crucible","rest"):
+            if "repair" in w:
+                self.icon(smith_patterns.icon_for(w["item"]),313,264,124)
+            elif stage not in ("crucible","rest"):
                 art.model(self.pg,self.canvas,(142,252 if furnace else 273,340,92),
                           w["rid"],w["shape"],row)
         if furnace and not w:
-            self.text("Choose stock",648,125,22,GOLD,bold=True)
-            for i,(iid,mat) in enumerate(shop.STOCK.items()):
-                n=self.inv.count(iid)
-                y=158+i*65
-                self.button(("stock",iid),(648,y,302,58),f"{mat[5:].title()}  × {n}",n>0,iid==self.stock)
-                self.icon(iid[5:],677,y+29,47)
-                if n:
-                    batch=self.sim.metallurgy._peek_or_generic(iid,"player")
-                    self.text(f"Q{batch.quality}",933,y+29,14,TEAL,"midright")
-            self.button("heat",(648,478,302,52),"Fire furnace  ·  1 fuel",bool(self.inv.count(self.stock)),True)
+            self.button(("mode",False),(648,104,146,42),"Ingots",True,not self.repairs)
+            self.button(("mode",True),(804,104,146,42),"Repairs",True,self.repairs)
+            if self.repairs:
+                self.repairs_list()
+            else:
+                self.stock_buttons()
         elif stage in shop.WAIT:
             duration=w.get("fire_minutes",shop.WAIT[stage])
             left=max(0,w["last"]+duration-self.sim.clock.minute)
@@ -268,23 +351,17 @@ class Forge(Bench):
             self.button("heat",(648,388,302,52),"Reheat  ·  1 fuel",primary=True)
             if stage=="crucible":
                 self.button("rest",(648,452,302,52),"Set down crucible")
-        elif stage=="crucible" and self.station==MOLD:
-            self.text("Pour slowly",648,271,20,GOLD,bold=True)
-            self.lines("Hold to tilt the crucible. Release in the green for a clean casting.",648,309)
-            self.gauge(648,389,302,min(100,self.hold//19),CORAL,(40,60))
-            self.button("pour",(648,435,302,62),"Hold to pour",primary=True)
         elif stage=="carry" and trough:
             ready=heat.formed(w) and min(row)>=heat.WORKABLE
             self.lines("A cooling dip sets the shape for a small bonus once. Reheat before working again.",648,283,36)
             self.button("dip",(648,390,302,48),"Cool between heats",max(row)>=heat.WORKABLE)
-            self.button("finish",(648,453,302,48),"Final quench",ready,True)
+            self.button("finish",(648,453,302,48),"Final quench" if ready else "Check temper",heat.formed(w),True)
             if not ready:
                 self.text("Reheat first" if heat.formed(w) else "Finish the shape first",647,524,15,CORAL)
         else:
             self.lines("Bring hot metal here in tongs.",648,302,33)
         guide=("Choose a fuel. Higher grades bring the metal to heat sooner." if furnace else
-               "Quench fully formed work while every section is at least 45 heat. This rolls its quality, name and stats." if trough else
-               "Bring a crucible from the smelter. Leave the casting four minutes to set before collecting your stock.")
+               "Quench fully formed work while every section is at least 45 heat. This rolls its quality, name and stats.")
         self.lines(guide,44,437,62,CREAM,17)
         if furnace and stage!="fire":
             for i,iid in enumerate(shop.FUELS):
@@ -303,7 +380,7 @@ class Forge(Bench):
         self.buttons={}
         self.canvas.fill(INK)
         self.rect((6,6,988,616),DEEP,GOLD,9)
-        self.text(STEPS[self.station],28,46,29,GOLD,title=True)
+        banner(self,STEPS[self.station],46,258)
         for i,(station,name) in enumerate(STEPS.items()):
             x=340+i*112
             color=GOLD if self.station==station else MUTED
@@ -333,13 +410,20 @@ class Forge(Bench):
                 ((MOLD,FURNACE) if stage=="crucible" else (ANVIL,FURNACE,TROUGH))):
             self.summary(w,row)
             self.lines(shop.GUIDE[stage],60,279,48,GOLD,20)
+        elif self.station==MOLD:
+            casting.draw(self,w,row,stage)
         elif self.station==ANVIL:
             if stage=="carry":
                 self.canvas.blit(art.anvil(self.pg),(19,119))
-                art.model(self.pg,self.canvas,BAR,w["rid"],w["shape"],row)
+                if "repair" in w:
+                    self.icon(smith_patterns.icon_for(w["item"]),310,240,174)
+                else:
+                    art.model(self.pg,self.canvas,BAR,w["rid"],w["shape"],row)
                 self.text("Place the work to free your hands.",315,465,19,CREAM,"center")
                 self.summary(w,row)
                 self.button("place",(648,418,302,55),"Place on anvil",primary=True)
+            elif "repair" in w:
+                self.repair_view(w,row)
             elif self.pattern:
                 self.hammering(w,row)
             else:
@@ -347,6 +431,8 @@ class Forge(Bench):
         else:
             self.other(w,row,stage)
         msg=self.notice or shop.GUIDE.get(stage,"Right-click each station in the workshop to use it.")
+        if self.station==MOLD and stage=="crucible" and not self.notice:
+            msg="Slide right to aim, then tip. The stream falls closer to the lip as the crucible empties."
         if not self.result:
             self.lines(msg,32,582,106,CREAM,15)
         return self.canvas
@@ -362,9 +448,6 @@ def play(ctx,t,furniture):
     if station==SMELTER:
         if ctx.sim.state.smith_work:
             return shop.GUIDE[ctx.sim.state.smith_work["stage"]]
-        inv=ctx.sim.entities.get(ctx.player_id,Inventory)
-        if reason:=shop.can_grip(ctx.sim,inv):
-            return reason
         from .smelting import play as smelt
         data=smelt(ctx,t)
         if not data:
@@ -377,12 +460,15 @@ def play(ctx,t,furniture):
         box.size=(1250,785)
     box.center=t.screen.get_rect().center
     saved,clock=t.screen.copy(),pg.time.Clock()
+    from .live_panels import StationHud
+    hud=StationHud(t,saved)
     try:
         while True:
+            box=hud.fit(box,SIZE)
             b.advance(clock.tick(45))
             t.screen.blit(pg.transform.smoothscale(b.draw(),box.size),box)
             pg.display.flip()
-            for event in pg.event.get():
+            for event in hud.events(box,clock):
                 if event.type in (pg.WINDOWCLOSE,pg.QUIT):
                     raise WindowCloseRequested
                 if event.type in (pg.WINDOWFOCUSLOST,pg.WINDOWRESIZED,pg.VIDEORESIZE):

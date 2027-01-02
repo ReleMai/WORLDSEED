@@ -19,8 +19,11 @@ class SystemTests(unittest.TestCase):
         self.reg=ContentRegistry.load(DATA_DIR);self.td=tempfile.TemporaryDirectory();self.seed=b'systems';self.db=WorldDatabase.create(Path(self.td.name)/'s.db','s',self.seed.hex());self.world=World(WorldGenerator(self.seed,self.reg),self.reg,self.db);self.e=EntityStore();self.pid=self.e.spawn(preferred_id=1);self.e.add(self.pid,Position(WorldPos(0,0,0)));self.e.add(self.pid,Inventory({'core:stone':20,'core:wood':20,'core:fiber':10,'core:iron_ore':4,'core:coal':6,'core:iron_bloom':2,'core:hide':2}));self.e.add(self.pid,Vitals());self.sim=Simulation(self.world,self.e,self.reg,0,LivingWorldState(),self.seed)
     def tearDown(self):self.db.close();self.td.cleanup()
     def test_shortage_raises_price(self):
-        if not self.sim.state.settlements:self.skipTest('seed generated no settlement')
-        s=next(iter(self.sim.state.settlements.values()));s.stocks['core:iron_ore']=100;self.sim.economy.update_prices();cheap=s.prices['core:iron_ore'];s.stocks['core:iron_ore']=1;self.sim.economy.update_prices();self.assertGreater(s.prices['core:iron_ore'],cheap)
+        plan = self.sim.region_planner.plan(0, 1, persist=True)
+        self.assertTrue(plan.settlement_present)
+        self.sim._ensure_nearby_world(WorldPos(*plan.settlement_anchor, 0))
+        s = self.sim.state.settlements["settlement:0:1"]
+        s.stocks['core:iron_ore']=100;self.sim.economy.update_prices();cheap=s.prices['core:iron_ore'];s.stocks['core:iron_ore']=1;self.sim.economy.update_prices();self.assertGreater(s.prices['core:iron_ore'],cheap)
     def test_artifact_created_by_weapon_craft(self):
         # weapon recipe does not need a station for this direct unit check; make forge nearby and provide knowledge.
         p=self.sim.player_pos;self.sim.state.player_knowledge.append('tech:smelting');self.sim.state.structures[pos_key(p.x+1,p.y,p.z)]=StructureInstance('core:forge',p.x+1,p.y,p.z)

@@ -16,7 +16,7 @@ SLINGS = {'sling','weighted_hide_sling'}
 # Non-weapon implements issued to named workers between jobs.
 IMPLEMENTS = {'bone_awl':14,'bone_needle':13,'crude_hoe':27,'digging_stick':29,'reed_rod':41,
               'bookbinders_needle':14,'book':12,'parchment':13,'ceramic_pestle':17,
-              'grooved_mill_pestle':21,'bone_hand_shears':18}
+              'grooved_mill_pestle':21,'bone_hand_shears':18,'root_lifting_spade':31}
 # Profile, grip-to-tip distance and material. The grip is the hand pivot
 # irrespective of item icon orientation, transparent padding or zoom level.
 TWO_HAND_GRIPS = {"greatsword", "greataxe", "sledgehammer", "felling_axe",
@@ -369,6 +369,11 @@ def _implement(g,name):
     elif name=='digging_stick':
         g.line(BRONZE,(-1,4),(-1,length-4))
         g.poly((76,51,38),(-2,-6),(0,-12),(2,-6))
+    elif name=='root_lifting_spade':
+        g.poly(IRON,(-5,length-9),(5,length-9),(4,length-2),(0,length),(-4,length-2))
+        g.line(STEEL,(-3,length-2),(0,length),(3,length-2))
+        g.line(METAL,(0,length-11),(0,length-4),w=2)
+        g.line(OAK,(-4,-10),(4,-10),w=3)
     else:
         # The hanging hook remains under the rod tip even when turned.
         x,y=g.at(0,length)

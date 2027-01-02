@@ -7539,7 +7539,7 @@
   },
   {
     "id": "core:iron_bloom",
-    "name": "Iron Bloom",
+    "name": "Iron Ingot",
     "asset": "iron_bloom",
     "category": "material",
     "material": "core:iron",
@@ -7549,8 +7549,8 @@
       "metal",
       "metal_stock"
     ],
-    "description": "Iron Bloom has a clear practical place in survival, craft, trade, or daily life.",
-    "flavor": "\"Iron Bloom: ordinary in isolation, important when the right need appears.\"",
+    "description": "Heat this iron ingot in a furnace with coal or charcoal, then carry it to an anvil with tongs.",
+    "flavor": "The mark of the mold runs along one edge.",
     "utility_roles": [
       "metalworking"
     ],

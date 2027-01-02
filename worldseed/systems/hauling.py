@@ -129,6 +129,9 @@ def _pack(sim, inv, c, cmd):
     else:
         if c.items.get(iid, 0) < n:
             return 0, "That quantity is no longer inside."
+        from .pack_load import refusal
+        if c.holder != "player" and (reason := refusal(sim, amt)):
+            return 0, reason
         inv.add(iid, n)
         c.items[iid] -= n
         if not c.items[iid]:
@@ -189,6 +192,9 @@ def _finish(sim, inv, c, op):
         return (minutes, f"Recovered {count} pieces of {result}.") if count else (0, result)
     else:
         return 0, "That processing step does not suit the load."
+    from .pack_load import refusal
+    if reason := refusal(sim, c.items):
+        return 0, reason
     for iid, n in c.items.items():
         inv.add(iid, n)
     from . import stolen_goods
@@ -249,6 +255,9 @@ def operate(sim, cmd):
             return 0, "Free both hands to lift cargo."
         if not quote(sim, c)[1]:
             return 0, "Too heavy for your strength. Unpack some of the load first."
+        from .pack_load import player_load
+        if reason := player_load(s,sim.registry,inv).refusal(measure(sim.registry,c)[0]):
+            return 0, reason
         c.holder = "player"
         return 2, f"You lift the {c.kind} with both hands."
     if cmd.op in ("pack","unpack"):
@@ -260,6 +269,9 @@ def operate(sim, cmd):
         c.holder = ground(q)
         return 1, f"You lower the {c.kind}."
     if cmd.op == "salvage" and c.kind in COST and not c.items and c.holder != "player":
+        from .pack_load import refusal
+        if reason := refusal(sim, {"core:wood":1}):
+            return 0, reason
         del s.cargo[c.uid]
         inv.add("core:wood", 1)
         return 4, "Recovered one timber."
@@ -292,11 +304,15 @@ def lower_body(sim, cmd):
     sim.processing.set_down(p)
     return 1, "Carcass set on the butcher table." if table else "Carcass lowered."
 
+def can_drop_yield(sim, iid, quantity, p):
+    return (len(sim.state.cargo) < MAX_CARGO and not loads(sim.state, ground(p))
+            and iid in sim.registry.items and quantity >= 1)
+
+
 def bulky_yield(sim, kind, iid, quantity, p, *, grade=None):
     """Reserve an output on the actual harvest cell. A blocked drop stays loose."""
     state = sim.state
-    if (len(state.cargo) >= MAX_CARGO or loads(state, ground(p))
-            or iid not in sim.registry.items or quantity < 1):
+    if not can_drop_yield(sim, iid, quantity, p):
         return False
     uid = state.uid("cargo")
     state.cargo[uid] = Cargo(uid, kind, ground(p), {iid:quantity})

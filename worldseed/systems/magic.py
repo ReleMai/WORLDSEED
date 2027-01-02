@@ -25,8 +25,9 @@ class MagicSystem:
         return power(self.state,"arcana",tag)
 
     def cost(self,law,*,experiment=False):
+        from .pack_load import stamina_cost
         discount=self._rank("trial" if experiment else law.form)
-        return max(1,law.stamina_cost-discount) if law.stamina_cost else 0
+        return stamina_cost(self.state,max(1,law.stamina_cost-discount)) if law.stamina_cost else 0
 
     def ritual_terms(self,ritual):
         return (max(1,ritual.duration_minutes-5*self._rank("duration")),
@@ -131,7 +132,8 @@ class MagicSystem:
         if participants<required:return f"The rite requires at least {required} participants.",{},0
         for iid,n in ritual.catalysts.items():
             if inv.count(iid)<n:return f"The rite lacks {n} {iid}.",{},0
-        total_stamina=15+5*len(ritual.law_uids)-self._rank("rite")
+        from .pack_load import stamina_cost
+        total_stamina=stamina_cost(self.state,15+5*len(ritual.law_uids)-self._rank("rite"))
         if vitals.stamina<total_stamina:return "You are too exhausted to complete the rite.",{},0
         for iid,n in ritual.catalysts.items():inv.remove(iid,n)
         vitals.stamina-=total_stamina;ritual.performed_count+=1

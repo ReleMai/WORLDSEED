@@ -217,8 +217,10 @@ class ItemPanelMixin:
         self._panel_reset_input_regions()
         pack_header(self, x, y, w, data)
         load = data.get('load')
-        if load and load.extra_stamina:
-            subtitle=f"Heavy load · +{load.extra_stamina} stamina per step · includes worn gear"
+        if load:
+            band = "Over capacity" if load.mass > load.mass_limit else load.band+" load"
+            extra = f" · +{load.extra_stamina} stamina per step" if load.extra_stamina else ""
+            subtitle=f"{band} · {load.pace:.0%} pace{extra} · includes worn gear"
         if data.get('carcass'):
             subtitle=f"Carrying {data['carcass']} · +{load.extra_stamina} stamina per step · Actions → Craft, build & farm"
         filters=['all']+list(data.get('filter_categories') or []);per=6;page=min(max(0,int(data.get('filter_page',0))),(len(filters)-1)//per)

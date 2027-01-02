@@ -7,10 +7,14 @@ class ReturnToWorld(Exception):
 
 
 class LivePanels:
-    def __init__(self, term, draw, step, clock, *, redraw=None):
+    def __init__(self, term, draw, step, clock, *, redraw=None, dispatch=None):
         self.term = term
         self.draw = draw
         self.redraw = redraw
+        self.dispatch = dispatch
+        self.field_buttons = ()
+        self.time_clicks = 0
+        self._in_quick = False
         self.step = step
         self.clock = clock
         self.refreshing = False
@@ -79,8 +83,48 @@ class LivePanels:
             area.y = regions[0].bottom
         return area
 
+    def field_key(self, event):
+        from .router import QUICK_KEYS
+        for box, key in reversed(self.field_buttons):
+            if box.collidepoint(event.pos):
+                if event.button == 1:
+                    return key
+                if event.button == 3 and key in QUICK_KEYS:
+                    return 'UI_BIND:' + key
+                if event.button == 3 and key.startswith('UI_HAND:'):
+                    return 'UI_HAND_PLACE'
+                break
+
+    def activate(self, key):
+        """Use the same HUD actions while a panel owns the main input loop."""
+        from .router import QUICK_KEYS
+        if key.startswith('RAIL:'):
+            from .portrait_rail import click
+            click(self.term, key[5:])
+        elif key.startswith('FOOTER_TAB:'):
+            self.term._world_activity_tab = key.partition(':')[2]
+        elif key == 'UI_LOG_SLIDE':
+            self.term._log_visible = not getattr(self.term, '_log_visible', True)
+            self.term._log_slide = None
+        elif key == 'UI_GEAR_TOGGLE':
+            from .field_controls import toggle_gear
+            toggle_gear(self.term)
+        else:
+            if key.startswith('UI_TIME:'):
+                self.time_clicks += 1
+            if key in QUICK_KEYS:
+                self._in_quick = True
+                try:
+                    self.dispatch(key)
+                finally:
+                    self._in_quick = False
+            else:
+                self.dispatch(key)
+            return self.refresh()
+        return self.refresh(draw=self.redraw)
+
     def outside(self, event):
-        from .router import classify_key
+        from .router import classify_key, QUICK_KEYS
         term = self.term
         if term._input_mode not in ('ui', 'text'):
             return
@@ -89,8 +133,8 @@ class LivePanels:
             rect = getattr(term, '_menu_nav_rect', None)
         # Consult only uncovered buttons from the last world draw. Replaying
         # the opening click on a clean frame would immediately reopen the menu.
-        if (term._input_mode == 'ui' and event.button == 1 and rect is not None
-                and not rect.collidepoint(event.pos) and not term._hit_token(event.pos)):
+        exposed = (rect is None or not rect.collidepoint(event.pos)) and not term._hit_token(event.pos)
+        if term._input_mode == 'ui' and event.button == 1 and exposed:
             if self.redraw and self.gear_handle and self.gear_handle.collidepoint(event.pos):
                 from .field_controls import toggle_gear
                 toggle_gear(term)
@@ -108,8 +152,17 @@ class LivePanels:
                     raise ReturnToWorld()
             if self.allow_gear:
                 for area, key in self.gear_buttons:
-                    if area.collidepoint(event.pos):
+                    if key in QUICK_KEYS and area.collidepoint(event.pos):
                         return 'UI_ACTION:quick:' + key
+        if exposed and self.dispatch and (key := self.field_key(event)):
+            if (key.startswith(('RAIL:', 'FOOTER_TAB:', 'UI_TIME:', 'UI_STANCE:'))
+                    or key in ('UI_LOG_SLIDE', 'UI_GEAR_TOGGLE')
+                    or (key in QUICK_KEYS and not self._in_quick)):
+                return self.activate(key)
+            # Switching views must also work from paused panels. Re-enter the
+            # dispatcher after the old view has released its scoped pause.
+            self.event = event
+            raise ReturnToWorld()
         if self.clock._pause_depth:
             return
         # A transient popup often covers the next square to the east. A second
@@ -152,3 +205,109 @@ class LivePanels:
             _, x, y = token.split(':')
             self.step(int(x), int(y))
         return self.refresh()
+
+
+class StationHud:
+    """Bridge animated minigames to the same controls as ordinary menus.
+
+    Keep the bench and its uncommitted inputs alive while another panel is
+    open. Only a click on the actual world unwinds back to world targeting.
+    """
+
+    def __init__(self, term, saved):
+        self.term = term
+        self.saved = saved
+        self.live = getattr(term, '_live_panels', None)
+        self.limit = None
+        self.initial_time_clicks = self.live.time_clicks if self.live else 0
+        self.pressed = set()
+        if self.live:
+            self._restore()
+
+    def _restore(self):
+        if self.saved.get_size() != self.term.screen.get_size():
+            raise ReturnToWorld()
+        # The screen at entry can still contain the context menu that opened
+        # the station. Start from the latest clean world frame instead.
+        self.saved.fill((0, 0, 0, 0))
+        self.saved.blit(self.live.backdrop, (0, 0))
+        self.term.screen.fill((0, 0, 0, 0))
+        self.term.screen.blit(self.saved, (0, 0))
+
+    def fit(self, box, size):
+        if not self.live or not self.live.menu_buttons:
+            return box
+        if self.limit is None:
+            self.limit = box.copy()
+        area = self.live.window_area(320, 200).inflate(-12, -12)
+        fitted = self.term.pg.Rect(0, 0, *size).fit(area)
+        if fitted.w > self.limit.w:
+            fitted.size = self.limit.size
+            fitted.center = area.center
+        return fitted
+
+    def _dispatch(self, key):
+        from .router import classify_key
+        live = self.live
+        parent = live.active_menu
+        try:
+            while key:
+                live.active_menu = classify_key(key)
+                try:
+                    live.activate(key)
+                    break
+                except ReturnToWorld:
+                    if live.event is None:
+                        live.refresh()
+                        break
+                    key = live.field_key(live.event)
+                    if not key:
+                        raise
+                    live.event = None
+            if getattr(self.term, '_homestead_placement', None):
+                raise ReturnToWorld()
+            self._restore()
+        finally:
+            live.active_menu = parent
+
+    def events(self, box, clock):
+        from .router import HUD_BUTTONS, QUICK_KEYS
+        t, live = self.term, self.live
+        pg = t.pg
+        if not live:
+            yield from pg.event.get()
+            return
+        # Station commands pay their own game minutes. Only an explicit
+        # speed change also runs the ordinary world clock alongside them.
+        # Include clicks while a child panel (for example the pack) was open.
+        running = live.time_clicks != self.initial_time_clicks
+        if not running:
+            live.clock.reset_baseline()
+        if ((running and t._pump_realtime()) or getattr(t, '_gear_slide', None)
+                or getattr(t, '_log_slide', None)):
+            live.refresh()
+            self._restore()
+        # Poll one event at a time so a nested window receives its own input.
+        while (event := pg.event.poll()).type != pg.NOEVENT:
+            key = None
+            if event.type == pg.MOUSEBUTTONDOWN and box.collidepoint(event.pos):
+                # A child panel may already have consumed the previous release.
+                self.pressed.discard(event.button)
+            elif event.type == pg.MOUSEBUTTONDOWN:
+                key = live.field_key(event)
+                if not key:
+                    continue
+                self.pressed.add(event.button)
+                t._last_mouse = event.pos
+            elif event.type == pg.MOUSEBUTTONUP and event.button in self.pressed:
+                self.pressed.discard(event.button)
+                continue
+            elif event.type == pg.KEYDOWN:
+                letter = pg.key.name(event.key)
+                if letter in QUICK_KEYS or any(letter == token for _, token in HUD_BUTTONS):
+                    key = letter
+            if key and live.dispatch:
+                self._dispatch(key)
+                clock.tick(45)
+                return  # Refit before hit-testing another click.
+            yield event

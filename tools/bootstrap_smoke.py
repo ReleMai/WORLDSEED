@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from worldseed.app import _load_context
 from worldseed.core.coords import WorldPos
 from worldseed.entities.components import Inventory, Position
-from worldseed.sim.commands import BuildCommand, CookMealCommand, CraftCommand, DiscoveryPotCommand, EatMealCommand
+from worldseed.sim.commands import BuildCommand, CookMealCommand, CraftCommand, DiscoveryPotCommand, EatMealCommand, ReadyWeaponCommand
 from worldseed.systems.crafting_ingredients import token_matches
 from worldseed.systems.state import CarcassState, pos_key
 from worldseed.ui.startup import StartSelection
@@ -134,9 +134,10 @@ def _craft(sim, actor: int, recipe_id: str, times: int = 1) -> None:
                 units = recipe.input_units.get(item_id, 1)
                 extra = (row["need"] - row["have"] + units - 1) // units
                 _supply(sim, actor, {item_id: inv.count(item_id) + extra})
-        before = len(sim.log)
+        before = {item: inv.count(item) for item in recipe.outputs}
         sim.execute(CraftCommand(actor, recipe_id))
-        if len(sim.log) == before or "complete" not in sim.log[-1].message.lower():
+        # A unique craft can append a second message. Verify the output itself.
+        if not before or any(inv.count(item) < before[item] + qty for item, qty in recipe.outputs.items()):
             raise AssertionError(f"failed to craft {recipe_id}: {sim.log[-1].message if sim.log else 'no message'}")
 
 
@@ -189,6 +190,7 @@ def run_bootstrap(seed_text: str = "rc7-bootstrap") -> dict:
                     break
             if tree is None:
                 raise AssertionError("no tree found within bootstrap search radius")
+            sim.execute(ReadyWeaponCommand(ctx.player_id, "core:stone_axe"))
             ok, msg, _, _ = sim.resources.harvest(tree, inv, sim.clock.minute)
             if not ok or inv.count("core:wood") <= 0:
                 raise AssertionError(f"stone axe did not unlock timber: {msg}")
@@ -197,6 +199,7 @@ def run_bootstrap(seed_text: str = "rc7-bootstrap") -> dict:
             rabbit = sim.registry.species["core:rabbit"]
             carcass = CarcassState("bootstrap-carcass", rabbit.id, p.x, p.y, p.z, sim.clock.minute, 90)
             sim.state.carcasses[carcass.uid] = carcass
+            sim.execute(ReadyWeaponCommand(ctx.player_id, "core:stone_knife"))
             for action in ("skin", "butcher", "debone"):
                 ok, msg, _ = sim.processing.process_carcass(carcass.uid, action, inv, sim.player_skill("hunting"), sim.clock.minute)
                 if not ok:

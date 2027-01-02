@@ -121,9 +121,15 @@ class WorkshopStartTests(unittest.TestCase):
                 self.assertIn(trade.station,saved._player_station_ids())
                 ctx = SimpleNamespace(sim=saved,registry=sim.registry,player_id=saved.player_id)
                 station = plan.furniture[0]
-                with patch.object(app,"_select",return_value="use"),patch.object(app,"_crafting_menu") as craft:
+                with patch.object(app,"_select",return_value="use"),patch.object(app,"_crafting_menu") as craft, \
+                        patch("worldseed.ui.smithing.play") as play:
                     app._interior_context_menu(ctx,None,station.x,station.y,"furniture",station.uid)
-                    craft.assert_called_once_with(ctx,None,"workshops",trade.station)
+                    if smith:
+                        craft.assert_not_called()
+                        play.assert_called_once_with(ctx, None, station)
+                    else:
+                        play.assert_not_called()
+                        craft.assert_called_once_with(ctx,None,"workshops",trade.station)
                 with patch.object(saved,"_advance_time"),patch.object(saved,"_post_action"):
                     if trade.name in ('Carpenter','Fisherman'):
                         # These recipes require a blade in hand after the equipment overhaul.
@@ -136,10 +142,19 @@ class WorkshopStartTests(unittest.TestCase):
                     saved.execute(CraftCommand(saved.player_id,trade.first_recipe))
                 if smith:
                     self.assertIn("smelter", saved.log[-1].message.lower())
-                    smelter = saved.interiors.current_plan().furniture[2]
-                    with patch.object(app, "_select", return_value="smith"), patch("worldseed.ui.smithing.play") as play:
-                        app._interior_context_menu(ctx, None, smelter.x, smelter.y, "furniture", smelter.uid)
-                        play.assert_called_once_with(ctx, None, smelter)
+                    smithy = saved.interiors.current_plan().furniture
+                    smelter = smithy[2]
+                    for fitting in (smithy[0], *smithy[2:-1]):
+                        with patch.object(app, "_select", return_value="use") as select, \
+                                patch("worldseed.ui.smithing.play") as play:
+                            app._interior_context_menu(ctx, None, fitting.x, fitting.y, "furniture", fitting.uid)
+                            rows = select.call_args.args[2]
+                            use = [title for key, title in rows if key in ("use", "smith")]
+                            self.assertEqual(len(use), 1)
+                            self.assertTrue(use[0].startswith("Use "))
+                            if fitting.piece_id == smith_shop.MOLD:
+                                self.assertEqual(use[0], "Use ingot mold")
+                            play.assert_called_once_with(ctx, None, fitting)
                     with patch.object(saved, "_advance_time"), patch.object(saved, "_post_action"):
                         saved.execute(SmithCommand(saved.player_id, smelter.uid, "smelt",
                                                    payload=(2, 0, 0, 0, 0, 2) + (1,) * 80))

@@ -213,7 +213,8 @@ def build_fixture(name, registry, directory: Path, *, seed='worldseed-reference-
         player = entities.spawn(preferred_id=1)
         center = WorldPos(256, 256)
         entities.add(player, Position(center))
-        entities.add(player, Inventory({'core:wood': 12, 'core:stone': 8, 'core:fiber': 6}))
+        # Keep the reference character unburdened for movement and gathering.
+        entities.add(player, Inventory({'core:wood': 4, 'core:stone': 2, 'core:fiber': 6}))
         entities.add(player, Vitals())
         state = LivingWorldState(clock_minute=game_minute, player_name='Reference Wanderer')
         sim = PreparedReferenceSimulation(world, entities, registry, state=state, world_seed=seed_bytes)

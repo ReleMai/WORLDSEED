@@ -144,7 +144,8 @@ def exchange(sim, npc, key):
     from worldseed.entities.components import Vitals
     v = sim.entities.try_get(sim.player_id,Vitals)
     if v and trust>0 and not repeated:
-        charm = bonus(active(sim.state,v,sim.clock.minute),"charm")+bonus(company(npc,sim.clock.minute),"charm")
+        from .pack_load import current
+        charm = bonus(active(sim.state,v,sim.clock.minute,load=current(sim)),"charm")+bonus(company(npc,sim.clock.minute),"charm")
         if charm <= -5:
             return "Perhaps another time. You look like you need a break."
         if charm>=6:

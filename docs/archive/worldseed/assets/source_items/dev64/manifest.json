@@ -2128,7 +2128,6 @@
         "core:copper_ingot",
         "core:dressed_stone",
         "core:fiber",
-        "core:iron_bloom",
         "core:leather",
         "core:parchment",
         "core:soap",
@@ -7302,6 +7301,21 @@
         "core:smith_tongs"
       ],
       "generator": "deterministic_pygame_authoring"
+    },
+    {
+      "id": "pixellab_cast_iron",
+      "source": "worldseed/assets/sprites/items/iron_bloom.png",
+      "source_sha256": "c49ebdad54fb4902298065ade0fcf667770681045e6c8e1056f9030c3d5e5db9",
+      "source_size": [
+        64,
+        64
+      ],
+      "columns": 1,
+      "rows": 1,
+      "item_ids": [
+        "core:iron_bloom"
+      ],
+      "generator": "pixellab_native_atlas"
     }
   ],
   "items": [
@@ -21719,52 +21733,15 @@
       "item_id": "core:iron_bloom",
       "asset": "iron_bloom",
       "sprite_tag": "iron_bloom",
-      "sheet_id": "items_04",
-      "cell_index": 27,
-      "column": 3,
-      "row": 4,
+      "sheet_id": "pixellab_cast_iron",
       "cell_bounds": [
-        651,
-        821,
-        864,
-        1003
+        0,
+        0,
+        64,
+        64
       ],
-      "trim_bounds_in_cell": [
-        3,
-        3,
-        210,
-        179
-      ],
-      "trim_bounds_in_source": [
-        654,
-        824,
-        861,
-        1000
-      ],
-      "trim_size": [
-        207,
-        176
-      ],
-      "resized_size": [
-        56,
-        48
-      ],
-      "canvas_offset": [
-        4,
-        8
-      ],
-      "source_occupancy": 0.636898,
-      "source_solid_boundary_pixels": 0,
-      "output_alpha_bounds": [
-        4,
-        8,
-        60,
-        56
-      ],
-      "output_occupancy": 0.455566,
-      "rgba_sha256": "ba3ef0db7bdcb8f2073ed418d1d6dd8f417202baf05360fda838df4a19e05188",
-      "ownership_label": 28,
-      "png_sha256": "15508ac27004fd410c3f6f63101567da48276fb5011d08c8ec76707b2908cbae"
+      "png_sha256": "c49ebdad54fb4902298065ade0fcf667770681045e6c8e1056f9030c3d5e5db9",
+      "rgba_sha256": "78a9fb967252cc6c699b2685e542da952f5ea326c84d8944c15d907ba6a3536f"
     },
     {
       "item_id": "core:iron_chisel",

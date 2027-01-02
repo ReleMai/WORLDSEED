@@ -240,8 +240,18 @@ class HierarchicalPathfinder:
     def full_route_between_settlements(self, origin_id: str, destination_id: str) -> dict | None:
         a=self.state.settlements.get(origin_id);b=self.state.settlements.get(destination_id)
         if not a or not b:return None
-        regional=self.regional_path((a.region_x,a.region_y),(b.region_x,b.region_y))
-        chunks=self.chunk_corridor((a.x,a.y),(b.x,b.y))
+        # RoutePlanner mirrors both directions, including terrain detours and
+        # current hazards. Only use geometric estimates for unplanned trips.
+        edge = next((r for r in self.state.trade_routes.values()
+                     if r.origin == origin_id and r.destination == destination_id
+                     and r.waypoints and r.chunk_waypoints), None)
+        if edge:
+            regions = tuple(tuple(map(int, key.split(","))) for key in edge.waypoints)
+            regional = RegionalRoute(regions, edge.distance, edge.danger, edge.travel_minutes)
+            chunks = [tuple(map(int, key.split(","))) for key in edge.chunk_waypoints]
+        else:
+            regional=self.regional_path((a.region_x,a.region_y),(b.region_x,b.region_y))
+            chunks=self.chunk_corridor((a.x,a.y),(b.x,b.y))
         return {"regional":regional,"chunks":chunks,"origin_world":(a.x,a.y),"destination_world":(b.x,b.y)}
 
     def settlement_graph_path(self, origin_id: str, destination_id: str) -> list[str]:

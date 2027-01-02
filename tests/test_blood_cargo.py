@@ -19,11 +19,15 @@ ORE = "core:iron_ore"
 
 
 class HandTests(unittest.TestCase):
-    def make(self):
+    def make(self, *, mining=False):
+        # Keep room for the loose chip and the full crusher yield.
+        gear = ({ORE:2, "core:wood":2, "core:plant_cordage":1,
+                 "core:sledgehammer":1, "core:iron_pick":1, "core:oak_bucket":1} if mining else
+                {ORE:3, "core:wood":8, "core:plant_cordage":3,
+                 "core:iron_bloom":1, "core:iron_pick":1,
+                 "core:oak_bucket":1, "core:copper_coin":60})
         td, db, reg, world, entities, actor, sim = fixtures.RC5GameplayTests().make_sim(
-            seed=b"engine-house", gen_version=4, items={ORE:40, "core:wood":15, "core:plant_cordage":6,
-            "core:iron_bloom":3, "core:iron_pick":1, "core:sledgehammer":1,
-            "core:oak_bucket":1, "core:copper_coin":60})
+            seed=b"engine-house", gen_version=4, items=gear)
         self.addCleanup(td.cleanup)
         self.addCleanup(db.close)
         for dx,dy in ((0,0),(1,0),(0,1)):
@@ -43,7 +47,7 @@ class HandTests(unittest.TestCase):
         act("build","crate")
         load, = s.cargo.values()
         act("pack",load.uid,item=ORE,count=3)
-        self.assertEqual(inv.count(ORE),37)
+        self.assertEqual(inv.count(ORE),0)
         sim.execute(ReadyWeaponCommand(a,"core:iron_pick"))
         sim.execute(CargoCommand(a,"lift",load.uid))
         self.assertIsNone(held(s))
@@ -68,7 +72,7 @@ class HandTests(unittest.TestCase):
         self.assertFalse(list(cargo_errors(s.to_dict())))
         self.assertEqual(LivingWorldState.from_dict(s.to_dict()).cargo,s.cargo)
         act("unpack",load.uid,item=ORE,count=3)
-        self.assertEqual(inv.count(ORE),40)
+        self.assertEqual(inv.count(ORE),3)
         self.assertFalse(load.items)
         return s.to_dict(),inv.items,sim.clock.minute
 
@@ -98,20 +102,30 @@ class HandTests(unittest.TestCase):
         self.assertIsNone(held(s))
         self.assertIn("heavy",sim.log[-1].message)
         sim.execute(CargoCommand(sim.player_id,"unpack",load.uid,item=ORE,count=n-1))
+        self.assertIn("heavy",sim.log[-1].message)
+        self.assertEqual(load.items,{ORE:n})
+        from worldseed.sim.commands import DropCommand
+        inv=sim.entities.get(sim.player_id, Inventory)
+        for item, count in list(inv.items.items()):
+            sim.execute(DropCommand(sim.player_id,item,count))
+        for count in (n//2, n-n//2-1):
+            sim.execute(CargoCommand(sim.player_id,"unpack",load.uid,item=ORE,count=count))
+            sim.execute(DropCommand(sim.player_id,ORE,count))
+        self.assertEqual(load.items,{ORE:1})
         sim.execute(CargoCommand(sim.player_id,"lift",load.uid))
         self.assertIs(held(s),load)
         s.cargo["cargo:2"] = Cargo("cargo:2","crate","player")
         self.assertTrue(list(cargo_errors(s.to_dict())))
 
     def test_bulk_processing_and_wagon(self):
-        sim = self.make()
+        sim = self.make(mining=True)
         s, a = sim.state, sim.player_id
         inv = sim.entities.get(a, Inventory)
         self.assertTrue(hauling.bulky_yield(sim,"boulder",ORE,3,sim.player_pos))
         rock, = s.cargo.values()
         sim.execute(ReadyWeaponCommand(a,"core:sledgehammer"))
         sim.execute(CargoCommand(a,"chip",rock.uid))
-        self.assertEqual(inv.count(ORE),43)
+        self.assertEqual(inv.count(ORE),5)
         self.assertFalse(s.cargo)
         sim.execute(ClearReadyWeaponCommand(a))
         self.assertTrue(hauling.bulky_yield(sim,"bundle","core:wheat",4,sim.player_pos))
@@ -224,7 +238,7 @@ class HandTests(unittest.TestCase):
 
     def test_bucket_and_crusher(self):
         from worldseed.systems.state import FluidCell, StructureInstance, pos_key
-        sim = self.make()
+        sim = self.make(mining=True)
         inv = sim.entities.get(sim.player_id,Inventory)
         s, a, p = sim.state, sim.player_id, sim.player_pos
         key = pos_key(p.x,p.y,p.z)
@@ -244,7 +258,7 @@ class HandTests(unittest.TestCase):
         x = p.x+1
         s.structures[pos_key(x,p.y,p.z)] = StructureInstance("core:ore_crusher",x,p.y,p.z)
         self.assertEqual(hauling.operate(sim,CargoCommand(a,"crush",rock.uid))[0],5)
-        self.assertEqual(inv.count(ORE),45)
+        self.assertEqual(inv.count(ORE),7)
         self.assertFalse(s.cargo)
 
     def test_completed_vein_splits_into_one_chip_and_a_physical_boulder(self):
@@ -252,7 +266,7 @@ class HandTests(unittest.TestCase):
         from worldseed.core.coords import WorldPos
         from worldseed.entities.components import Position
         from worldseed.sim.commands import GatherCommand
-        sim = self.make()
+        sim = self.make(mining=True)
         x = next(x for x in range(64) if hash_u64(sim.seed,"ore-boulder",x,0,-1)%2==0)
         face = WorldPos(x,0,-1)
         a = sim.player_id
@@ -265,7 +279,7 @@ class HandTests(unittest.TestCase):
         sim.execute(ReadyWeaponCommand(a,"core:steel_pick"))
         sim.execute(GatherCommand(a,1,0))
         self.assertEqual(sim.world.tile_at(face).terrain_id,"core:cave_floor")
-        self.assertEqual(inv.count(ORE),41)
+        self.assertEqual(inv.count(ORE),3)
         rock, = sim.state.cargo.values()
         self.assertEqual(rock.holder,ground(face))
         self.assertGreaterEqual(rock.items[ORE],2)

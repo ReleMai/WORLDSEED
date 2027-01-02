@@ -165,6 +165,9 @@ def exchange(sim,npc,cmd):
     item=sim.registry.items[iid]
     inv=sim.entities.get(sim.player_id,Inventory)
     minute=sim.clock.minute
+    from .pack_load import trade_refusal
+    if reason := trade_refusal(sim, iid, count, price, buying):
+        return reason
     if buying:
         stock = npc.inventory
         if lot.container:

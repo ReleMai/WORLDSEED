@@ -131,7 +131,7 @@ class OreTests(unittest.TestCase):
         s.structures[pos_key(p.x, p.y, p.z)] = StructureInstance("core:ore_crusher", p.x, p.y, p.z)
         recovered = rock.items[IRON]+2
         sim.execute(CargoCommand(actor, "crush", rock.uid))
-        self.assertEqual(pack.count(IRON), 41+recovered)
+        self.assertEqual(pack.count(IRON), 3+recovered)
         self.assertNotIn(rock.uid, s.meal_grades)
         self.assertFalse(s.cargo)
         self.assertEqual(grades.next_grade(s, "player", IRON), min(100, q+12))
@@ -145,10 +145,10 @@ class OreTests(unittest.TestCase):
         return pack.items
 
     def test_player_extracts_crushes_and_smelts_the_same_ore(self):
-        self.player_vein(cargo.HandTests.make(self))
+        self.player_vein(cargo.HandTests.make(self,mining=True))
 
     def test_chipping_then_packing_mixed_grades_and_read_only_ui(self):
-        sim = cargo.HandTests.make(self)
+        sim = cargo.HandTests.make(self,mining=True)
         state, actor = sim.state, sim.player_id
         inv = sim.entities.get(actor, Inventory)
         hauling.bulky_yield(sim, "boulder", IRON, 3, sim.player_pos, grade=38)
@@ -156,7 +156,7 @@ class OreTests(unittest.TestCase):
         sim.execute(ReadyWeaponCommand(actor, "core:sledgehammer"))
         self.assertEqual(hauling.operate(sim, CargoCommand(actor, "chip", rock.uid))[0], 9)
         self.assertEqual(list(grades.portions(state, "player", IRON, 90)), [(38, 3)])
-        self.assertEqual(inv.count(IRON), 43)
+        self.assertEqual(inv.count(IRON), 5)
         grades.mark(state, "player", IRON, 2, 83)
         before = state.to_dict()
         row = _inventory_ui_data(self.registry, inv, sim)["items"][IRON]
@@ -176,7 +176,7 @@ class OreTests(unittest.TestCase):
         sim.execute(CargoCommand(actor, "unpack", crate.uid, item=IRON, count=3))
         self.assertFalse(crate.items)
         self.assertNotIn(crate.uid, state.meal_grades)
-        self.assertEqual(inv.count(IRON), 43)
+        self.assertEqual(inv.count(IRON), 5)
         self.assertEqual(list(grades.portions(state, "player", IRON, 90)), [(83, 2), (38, 3)])
 
     def test_sqlite_grade_ceiling_resale_value_and_missing_holders(self):
@@ -311,7 +311,7 @@ class OreTests(unittest.TestCase):
         self.assertEqual(count, 7290)
         a, b = self.miner(), self.miner()
         self.deliver_ore(a)
-        first, second = cargo.HandTests.make(self), cargo.HandTests.make(self)
+        first, second = cargo.HandTests.make(self,mining=True), cargo.HandTests.make(self,mining=True)
         pack = self.player_vein(first)
         with terrain_worker() as worker:
             with industry_batches(b, worker, verify=True) as stats:

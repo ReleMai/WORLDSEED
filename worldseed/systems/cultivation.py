@@ -105,14 +105,21 @@ def clear_bed(plot, action):
     return True
 
 
+def yield_counts(state, plot, base: int, skill: int = 0) -> tuple[int, int]:
+    """Preview the exact quantities before changing soil or removing the plant."""
+    soil = state.soils.get(pos_key(plot.x, plot.y, plot.z))
+    amount = max(1, base * yield_factor(plot, soil) // 100) + max(0, skill) // 4
+    return amount, max(1, amount // 2)
+
+
 def reap(state, plot, base: int, skill: int = 0) -> tuple[int, int]:
     """Remove one ripe plot and return its produce and replanting seed."""
     key = pos_key(plot.x, plot.y, plot.z)
     soil = state.soils.get(key)
-    amount = max(1, base * yield_factor(plot, soil) // 100) + max(0, skill) // 4
+    counts = yield_counts(state, plot, base, skill)
     if soil:
         soil.last_crop_id = plot.crop_id
         soil.disease_pressure = min(100, soil.disease_pressure + (12 if plot.disease else 5))
         soil.organic = min(100, soil.organic + 2 + plot.health // 25)
     del state.crops[key]
-    return amount, max(1, amount // 2)
+    return counts

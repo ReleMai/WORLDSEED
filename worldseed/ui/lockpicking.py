@@ -28,7 +28,7 @@ def sweep(lock,elapsed):
     return round(1000*(1-abs(phase/lock.sweep_ms-1)))
 
 
-def paint(term,back,lock,kind,stops,height,manual=False):
+def paint(term,back,lock,kind,stops,height,manual=False,hud=None):
     pg=term.pg
     front=term.screen
     sheet=pg.Surface((848,516))
@@ -127,8 +127,13 @@ def paint(term,back,lock,kind,stops,height,manual=False):
     k=min(1,(w-6)/848,(h-6)/516)
     art=pg.transform.smoothscale(sheet,(max(1,int(848*k)),max(1,int(516*k)))) if k<1 else sheet
     place=art.get_rect(center=(w//2,h//2))
+    if hud:
+        place=hud.fit(place,sheet.get_size())
+        if place.size!=art.get_size():
+            art=pg.transform.smoothscale(sheet,place.size)
     front.blit(back,(0,0))
     front.blit(art,place)
+    return place
 
 
 def play(term,lock,kind):
@@ -136,6 +141,8 @@ def play(term,lock,kind):
     pg=term.pg
     back=term.screen.copy()
     back.fill((110,118,114),special_flags=pg.BLEND_RGB_MULT)
+    from .live_panels import StationHud
+    hud=StationHud(term,back)
     clock=pg.time.Clock()
     manual=getattr(term,"_reduced_motion",False)
     stops=()
@@ -146,11 +153,11 @@ def play(term,lock,kind):
         now=pg.time.get_ticks()
         if not manual and not finished:
             height=sweep(lock,now-start)
-        paint(term,back,lock,kind,stops,height,manual)
+        place=paint(term,back,lock,kind,stops,height,manual,hud)
         pg.display.flip()
         if finished and now-start>=360:
             return stops
-        for e in pg.event.get():
+        for e in hud.events(place,clock):
             if e.type==pg.QUIT:
                 raise WindowCloseRequested()
             if finished:

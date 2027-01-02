@@ -135,9 +135,10 @@ class CombatSystem:
         return dict(table[mode])
 
     def melee_stamina_cost(self,weapon,mode:str,*,mods=None)->int:
+        from .pack_load import stamina_cost
         base=max(2,int(weapon.stamina_cost) if weapon else 4)
         profile=self.melee_mode_profile(weapon,mode)
-        return max(1,base*int(profile["stamina_pct"])//100-(mods["thrift"] if mods else 0))
+        return stamina_cost(self.state,max(1,base*int(profile["stamina_pct"])//100-(mods["thrift"] if mods else 0)))
 
     def active_defense_base(self,mode:str,vitals:Vitals,attack_kind:str="melee",raw_damage:int=10)->int:
         agility=int(self.state.player_attributes.get("agility",5))
@@ -240,7 +241,8 @@ class CombatSystem:
             flat+=steps(power(self.state,"shield","guard_block"),3)
         reduced=min(raw_damage,flat + raw_damage*percent//100)
         remaining=max(0,raw_damage-reduced)
-        drain=max(1,int(shield.shield_stamina_cost)+raw_damage//7-(skill//5))
+        from .pack_load import stamina_cost
+        drain=stamina_cost(self.state,max(1,int(shield.shield_stamina_cost)+raw_damage//7-(skill//5)))
         if bool(getattr(self.state,"player_guarding",False)):drain=max(1,drain-1)
         if defense_mode=="brace":drain=max(1,drain-1)
         if defense_mode=="guard":drain=max(1,drain-steps(power(self.state,"shield","guard_drain"),3))
@@ -252,8 +254,8 @@ class CombatSystem:
                 artifact.condition=max(0,artifact.condition-wear)
                 artifact.history.append(f"Shield impact at turn {turn}; condition {artifact.condition}%.")
                 if artifact.condition<=0:
-                    gear_appearance.forget(self.state, artifact)
-                    self.state.player_equipment.pop("offhand",None);self.state.player_equipped_artifacts.pop("offhand",None);artifact.owner="destroyed"
+                    self.artifact_system.transfer_uid(artifact.uid, "destroyed", turn, "broken")
+                    self.state.player_equipment.pop("offhand",None);self.state.player_equipped_artifacts.pop("offhand",None)
         # Primitive stack items do not yet have per-instance durability; durable
         # shields use the artifact condition path above.
         grade="blocks" if full and remaining==0 else "catches" if full else "deflects"
@@ -313,8 +315,8 @@ class CombatSystem:
                         wear=self.artifact_system.condition_loss(a,max(1,raw//8))
                         a.condition=max(0,a.condition-wear);a.history.append(f"Armor impact at turn {turn}; condition {a.condition}%.")
                         if a.condition<=0:
-                            gear_appearance.forget(self.state, a)
-                            self.state.player_equipment.pop(slot,None);self.state.player_equipped_artifacts.pop(slot,None);a.owner='destroyed'
+                            self.artifact_system.transfer_uid(a.uid, "destroyed", turn, "broken")
+                            self.state.player_equipment.pop(slot,None);self.state.player_equipped_artifacts.pop(slot,None)
         details=[]
         if active_text:details.append(active_text)
         if shield_text:details.append(shield_text)

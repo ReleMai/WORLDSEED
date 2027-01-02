@@ -14,7 +14,7 @@ from worldseed.systems.state import LivingWorldState
 
 class FuelTests(TestCase):
     def setUp(self):
-        self.sim = cargo.HandTests.make(self)
+        self.sim = cargo.HandTests.make(self,mining=True)
         self.actor = self.sim.player_id
         self.inv = self.sim.entities.get(self.actor, Inventory)
         self.state = self.sim.state
@@ -103,6 +103,7 @@ class FuelTests(TestCase):
         self.check_stock()
 
     def test_building_supply_is_spent_once_even_in_a_mixed_stack(self):
+        self.inv.add(WOOD, 4)  # Six timbers, five of them graded.
         old = self.inv.count(WOOD)
         ledger.mark(self.state, "player", WOOD, 5, 70)
         self.sim.execute(CargoCommand(self.actor, "build", "crate"))

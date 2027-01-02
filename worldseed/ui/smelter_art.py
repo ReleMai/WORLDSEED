@@ -92,7 +92,8 @@ def crucible(pg, level):
 def hearth(bench, charge, phase):
     pg = bench.pg
     level = min(11,round(10*charge.heat/max(1,charge.target))) if bench.samples else 0
-    s = masonry(pg).copy()
+    from .smith_art import scene
+    s = scene(pg,"smelt").copy()
     d = pg.draw
     if bench.firing:
         s.blit(glow(pg,level),(0,0),special_flags=pg.BLEND_RGB_ADD)
@@ -113,8 +114,27 @@ def hearth(bench, charge, phase):
             age = (phase*(.58+i%4*.15)+i*.43)%1
             spark = (x+round(5*sin(i+age*4)),round(92-age*64))
             d.line(s,tint((255,207,78),1-age*.4),spark,(spark[0]+1,spark[1]-2))
+    if bench.firing:
+        s.blit(scene(pg,"flameFX",(57,57),int(phase*10)),(140,48))
     s.blit(crucible(pg,level),(0,0))
-    if level >= 8:
+    frame = min(6,int((phase-bench.pumped)*13))
+    s.blit(scene(pg,"squeeze",(75,75),frame),(0,36))
+    d.rect(s,(26,20,18),(96,0,48,21))
+    for x in range(100,142,6):
+        d.line(s,(176,85,36),(x,2),(x,18),2)
+    end = 3 if bench.vent else 21
+    d.polygon(s,(87,76,69),[(96,1),(144,1),(145,end),(95,end)])
+    if not bench.vent:
+        for i in range(5):
+            d.line(s,(75+4*i,66+3*i,59+3*i),(97,2+i*4),(143,2+i*4),3)
+        for x in (99,141):
+            for y in (4,16):
+                d.circle(s,(206,148,92),(x,y),1)
+        d.rect(s,(54,44,37),(110,8,20,5),border_radius=2)
+        d.line(s,(194,127,77),(111,9),(128,9))
+    d.line(s,(208,143,87),(95,end),(145,end),2)
+    d.circle(s,(191,124,60),(120,end),2)
+    if bench.firing and charge.molten:
         for i in range(7):
             d.ellipse(s,tint((255,173,53),.68+i*.088),(81+i,40+i,78-2*i,15-2*i))
         for i in range(9):

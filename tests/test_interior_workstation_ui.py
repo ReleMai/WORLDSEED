@@ -138,7 +138,9 @@ class InteriorWorkstationUITests(unittest.TestCase):
         self.assertEqual(inv.count("core:fiber"), 4)
         self.assertEqual(inv.count("core:woven_cloth"), 0)
 
-    def test_context_use_routes_every_existing_workshop_profile_to_shared_ui(self):
+    def test_context_use_routes_workshop_profiles_to_their_own_ui(self):
+        from worldseed.systems import pottery
+        from worldseed.systems.smithing import STATIONS
         primary = {}
         for piece, station in STATION_PIECE_ALIASES.items():
             primary.setdefault(station, piece)
@@ -147,9 +149,25 @@ class InteriorWorkstationUITests(unittest.TestCase):
                 sim, plan, furniture, inv, messages = self.fixture(primary[station])
                 ctx = SimpleNamespace(sim=sim, entities=sim.entities, player_id=sim.player_id)
                 before = sim.state.to_dict()
-                with patch("worldseed.app._select", return_value="use"), patch("worldseed.app._crafting_menu", return_value="opened") as menu:
+                with patch("worldseed.app._select", return_value="use"), \
+                        patch("worldseed.app._crafting_menu", return_value="opened") as menu, \
+                        patch("worldseed.ui.pottery.play", return_value="opened") as potter, \
+                        patch("worldseed.ui.smithing.play", return_value="opened") as play:
                     self.assertEqual(_interior_context_menu(ctx, object(), 1500, 1500), "opened")
-                    menu.assert_called_once_with(ctx, unittest.mock.ANY, "workshops", station)
+                    if furniture.piece_id in (pottery.WHEEL, pottery.KILN):
+                        menu.assert_not_called()
+                        play.assert_not_called()
+                        action = 'throw' if furniture.piece_id == pottery.WHEEL else 'fire'
+                        potter.assert_called_once_with(ctx, unittest.mock.ANY, furniture, action)
+                    elif furniture.piece_id in STATIONS:
+                        menu.assert_not_called()
+                        play.assert_called_once_with(ctx, unittest.mock.ANY, furniture)
+                        hint = workstation_details(sim, furniture)
+                        self.assertNotIn('Learned recipes', hint)
+                        self.assertIn('anvil', hint)
+                    else:
+                        play.assert_not_called()
+                        menu.assert_called_once_with(ctx, unittest.mock.ANY, "workshops", station)
                 self.assertEqual(sim.state.to_dict(), before)
 
     def test_busy_context_does_not_open_another_station_menu(self):

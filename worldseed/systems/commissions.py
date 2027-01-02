@@ -108,6 +108,9 @@ def _deliver(sim, job):
     town = state.settlements[job.town]
     if job.npc and sim.physical_goods.carry_fit(owner, job.item) < job.quantity:
         return "They have no room to carry this right now. You keep the goods."
+    from .pack_load import trade_refusal
+    if reason := trade_refusal(sim, job.item, job.quantity, job.copper, False):
+        return reason
     if not inv.remove(job.item, job.quantity):
         return "Your pack changed before delivery."
     goods = {job.item: job.quantity}

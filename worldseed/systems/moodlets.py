@@ -1,6 +1,7 @@
 """Read the same needs that drive simulation. Remember only timed transitions."""
 from dataclasses import dataclass
 from worldseed.core.daylight import mood_effects
+from . import forge_impressions
 
 
 @dataclass(frozen=True,slots=True)
@@ -36,18 +37,19 @@ STORIES = {
     'fired': (120,Mood("Sound as a bell","cup","Unloaded a sound pot",3,3)),
     'masterpiece': (180,Mood("Potter’s pride","vase","Fired a piece of 85+ quality",5,6)),
     'cracked': (60,Mood("A shelf of shards","shards","Found a crack after cooling",-3,-2)),
+    **forge_impressions.stories(Mood),
 }
 
 
 def impression(state, key, now):
     # A new pull or unloading replaces the previous impression of that action.
-    for group in (("centred","clay_hands"), ("fired","masterpiece","cracked")):
+    for group in (("centred","clay_hands"), ("fired","masterpiece","cracked"), *forge_impressions.GROUPS):
         if key in group:
             for old in group:
                 state.mood_until.pop(old,None)
             remember(state,key,now)
             return
-    raise ValueError("Unknown pottery impression")
+    raise ValueError("Unknown workshop impression")
 
 
 def remember(state, key, now):
@@ -117,9 +119,21 @@ def table_service(sim, item=None):
     remember(sim.state,key,sim.clock.minute)
 
 
-def active(state,v,minute):
+def burden(load):
+    if load.band == "Light":
+        return Mood("Light on my feet","stride","Carrying at most half my weight limit",2)
+    if load.band == "Medium":
+        return Mood("A balanced pack","pack",f"Medium load · {load.pace:.0%} walking speed",1)
+    if load.mass > load.mass_limit:
+        return Mood("Too much to carry","weight","Over the limit · store or drop some gear",-6,-2)
+    return Mood("Too much to carry","weight",f"Heavy load · {load.pace:.0%} walking speed",-3)
+
+
+def active(state,v,minute,*,load=None):
     from .surroundings import around
     result = list(needs(v))
+    if load:
+        result.append(burden(load))
     if place := around(state,v,minute):
         result.extend(surroundings(place,v))
     for key,until in getattr(state,"mood_until",{}).items():

@@ -4,6 +4,7 @@ from time import monotonic
 from .field_style import ART, CREAM, GOLD, RULE, DEEP, SELECT, face, tile
 from .forester_hud import label
 from worldseed.systems import moodlets
+from worldseed.systems.pack_load import current
 from worldseed.systems.progression import summary
 
 TITLES = {
@@ -15,6 +16,8 @@ TITLES = {
     "fight": ("Draw Steel","The Watch","To Arms","Unbroken"), "harbor": ("Safe Harbor",)}
 ICONS = dict(ale="small_ale",coin="copper_coin",clay="clay_pot",sword="iron_sword",heart="red_wine",bread="rustic_bread",key="key",
              slip="clay",shards="component_ceramic_shards",vase="wheel_petal_vase",
+             stride="walking_boot",pack="basket",weight="stone",
+             hammer="smith_hammer",ingot="iron_bloom",
              cup="wheel_reed_cup",chalice="wheel_spiral_chalice",
              water="waterskin",boot="leather_bracers",wound="bandage",eye="lockpick",
              moon="moonmint_cooler",snow="water_flask",fire="flame_arrow")
@@ -38,7 +41,7 @@ def draw(t,sim,vitals,status,clock):
     # Interior previews may only supply a clock label. Don't guess expiry times.
     minute = getattr(sim.clock, "minute", None)
     moods = (tuple(moodlets.needs(vitals)) if minute is None
-             else moodlets.active(sim.state, vitals, minute))
+             else moodlets.active(sim.state, vitals, minute,load=current(sim)))
     x,y=status.x+5,status.bottom+4
     cap=min(8,max(1,(t.screen.get_width()//3)//38))
     for i,mood in enumerate(moods[:cap]):

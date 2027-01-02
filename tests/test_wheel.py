@@ -126,8 +126,9 @@ class PotteryTests(TestCase):
         ctx = Box(sim=sim,registry=sim.registry,player_id=sim.player_id,entities=sim.entities)
         term = Box(pg=pg,screen=pg.Surface(tuple(n+12 for n in pottery.SIZE)),size=lambda:(120,40))
         def select_wheel(title_term,title,rows,**kw):
-            self.assertEqual(rows[0][0],"throw")
-            return "throw"
+            self.assertEqual(rows[0], ("use", "Use " + sim.registry.settlement_pieces[clay.WHEEL].name.lower()))
+            self.assertEqual([key for key,_ in rows if key in ("use", "throw", "other_recipes")], ["use"])
+            return "use"
         esc = pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE)
         with mock.patch.object(app,"_select",side_effect=select_wheel), mock.patch.object(pg.display,"flip"), \
                 mock.patch.object(pg.event,"get",side_effect=[[esc]]) as events:

@@ -104,6 +104,24 @@ class DecisionTests(unittest.TestCase):
                 self.assertEqual((stats["fallback"], stats["errors"]), (1, 1))
 
     @unittest.skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood terrain DLL unavailable")
+    def test_native_group_rechecks_impressions_before_applying_work_bias(self):
+        sim, npc, town = _fixture()
+        system = sim.npcs
+        system.state.settlements[town.uid] = town
+        minute = next(b.start_minute for b in daily_schedule(npc, system.seed) if b.activity == "work")
+        npc.hunger = npc.thirst = npc.rest = 0
+        npc.relationships["player"] = {"good_until": minute + 1}
+        scores = []
+        with terrain_worker() as client, decision_batches(sim, client, verify=True) as stats:
+            for expire in (False, True):
+                for actor in system._indexed_tick_npcs((npc,), minute):
+                    if expire:
+                        actor.relationships["player"].clear()
+                    scores.append(system.select_utility_goal(actor, town, minute))
+        self.assertEqual(scores, [("work", 122), ("work", 120)])
+        self.assertEqual((stats["grouped_goals"], stats["invalidated"], stats["fallback"]), (1, 1, 0))
+
+    @unittest.skipUnless(sys.platform == "win32" and LIBRARY.is_file(), "optional Blood terrain DLL unavailable")
     def test_native_goals_across_schedule_boundaries_and_named_job_ties(self):
         sim, npc, town = _fixture()
         with terrain_worker() as client:

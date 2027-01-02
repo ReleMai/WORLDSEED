@@ -80,6 +80,9 @@ def execute(sim, cmd):
             or minute-note.received >= LIFETIME):
         return "The parcel is unavailable. Review the freight ledger."
     inv = sim.entities.get(sim.player_id, Inventory)
+    from .pack_load import trade_refusal
+    if reason := trade_refusal(sim, note.item_id, note.quantity, cmd.price):
+        return reason
     if not inv.remove(COIN,cmd.price):
         return "You need more copper to collect that parcel."
     town.guild_funds[note.guild] = town.guild_funds.get(note.guild,0)+cmd.price

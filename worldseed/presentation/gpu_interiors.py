@@ -636,6 +636,9 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
             from .workshop_smoke import HEATED, cold_source
             if row.content_id in HEATED and (remembered or all(s.uid != row.uid for s in scene.visible_lights)):
                 source = cold_source(source)
+            elif row.content_id=="core:hooded_forge_piece" and hasattr(materials,"pg"):
+                from .workshop_smoke import lit_hood
+                source = lit_hood(materials.pg,source)
         x0, y0, x1, y1 = screen_rect(row.bounds)
         if (row.kind=='exit' and hasattr(camera,'space') and row.uid in camera.space.shell.door_uids
                 and hasattr(materials,'pg')):

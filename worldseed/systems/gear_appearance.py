@@ -30,8 +30,12 @@ def forget(state, piece):
 
 def track(state, registry, piece):
     index = getattr(state, "_gear_index", None)
-    if index is None or piece.owner in ("destroyed", "consumed"):
+    if index is None or piece.owner == "consumed":
         return
+    if piece.owner == "destroyed":
+        from .smith_repair import broken
+        if not broken(piece):
+            return
     item = registry.items.get(piece.base_item)
     if is_gear(item):
         index.setdefault((piece.owner, piece.base_item), {})[piece.uid] = selection_stat(item)

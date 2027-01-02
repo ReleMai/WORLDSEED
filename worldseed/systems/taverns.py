@@ -213,6 +213,9 @@ def exchange(sim, keeper, cmd):
     inv = sim.entities.get(sim.player_id, Inventory)
     if inv.count(COIN) - stolen_goods.count(sim.state, COIN) < cmd.copper:
         return f"You need {cmd.copper} copper."
+    from .pack_load import trade_refusal
+    if row.subject == "inn_food" and (reason := trade_refusal(sim, row.key, cmd.amount, cmd.copper)):
+        return reason
     town = sim.state.settlements[keeper.settlement_id]
     now = sim.clock.minute
     inv.remove(COIN, cmd.copper)

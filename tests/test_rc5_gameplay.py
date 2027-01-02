@@ -140,8 +140,16 @@ class RC5GameplayTests(unittest.TestCase):
     def test_npc_identity_requires_an_introduction(self):
         td,db,reg,world,e,pid,sim=self.make_sim()
         try:
-            if not sim.state.npcs:self.skipTest('seed realized no named NPCs')
-            npc=next(iter(sim.state.npcs.values()));npc.x,npc.y,npc.z=1,0,0;e.get(pid,Position).value=WorldPos(0,0,0)
+            # The origin is wilderness. Activate a real town and stand beside
+            # an outdoor resident without changing their home or spatial index.
+            plan = sim.region_planner.plan(1, 1, persist=True)
+            self.assertTrue(plan.settlement_present)
+            sim._ensure_nearby_world(WorldPos(*plan.settlement_anchor, 0))
+            residents = [n for n in sim.state.npcs.values()
+                         if n.alive and n.uid not in sim.state.interior_actors and n.z == 0]
+            self.assertTrue(residents)
+            npc = residents[0]
+            e.get(pid,Position).value = WorldPos(npc.x-1, npc.y, npc.z)
             sim.state.discovered_npcs=[];sim._discover(sim.player_pos)
             self.assertNotIn(npc.uid,sim.known_npc_ids())
             sim.execute(TalkCommand(pid,1,0));self.assertNotIn(npc.uid,sim.known_npc_ids())

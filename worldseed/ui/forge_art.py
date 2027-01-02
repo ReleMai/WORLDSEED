@@ -1,7 +1,8 @@
 """Cross-sections of the metal blank. Furniture and grips are fitted after quenching."""
 from functools import lru_cache
 from math import sin, cos, pi
-from .smelter_art import tint, masonry, glow, crucible
+from .smelter_art import tint, glow
+from .smith_art import scene
 from .field_style import ART, CREAM, GOLD
 from worldseed.systems.smith_heat import SECTIONS
 from worldseed.systems.smith_dies import family, geometry
@@ -78,14 +79,8 @@ def preview(bench,rid,hot,x,y):
 
 @lru_cache(maxsize=1)
 def anvil(pg):
-    surf=pg.Surface((594,284))
+    surf=scene(pg,"anvil",(594,284)).copy()
     d=pg.draw
-    surf.fill((27,24,26))
-    for i in range(20):
-        d.rect(surf,tint((82,51,37),.6+(i*7%13)/32),(i*31,0,30,284))
-        for j in range(7):
-            x=i*31+(j*9+i)%30
-            d.line(surf,(48,31,27),(x,0),(x+2,283))
     for i in range(9):
         d.ellipse(surf,tint((101,59,33),1.1-i*.045),(102+i*4,220+i*3,390-i*8,84))
     for points,base in (
@@ -134,7 +129,7 @@ def station_scene(b,kind,level):
     pg=b.pg
     d=pg.draw
     phase=b.phase/1000
-    surf=masonry(pg).copy()
+    surf=scene(pg,"fire" if kind=="fire" else "quench").copy()
     if kind=="fire":
         if level:
             surf.blit(glow(pg,level),(0,0),special_flags=pg.BLEND_RGB_ADD)
@@ -149,6 +144,7 @@ def station_scene(b,kind,level):
         if level:
             from worldseed.presentation.workshop_smoke import panel
             for x in (61,120,176):
+                surf.blit(scene(pg,"flameFX",(65,65),int(phase*12+x)),(x-32,35))
                 panel(pg,surf,x,78,72,phase+x*.024)
     else:
         trough=kind=="trough"
@@ -164,19 +160,6 @@ def station_scene(b,kind,level):
             for x in (49,177):
                 d.rect(surf,(57,58,59),(x,97,14,13))
                 d.circle(surf,GOLD,(x+7,103),2)
-        if kind=="pour":
-            pot=crucible(pg,10).subsurface((74,34,100,75)).copy()
-            d.ellipse(pot,(255,168,42),(8,4,74,17))
-            angle=min(60,b.hold//15)
-            tip=pg.transform.rotozoom(pot,angle,.63)
-            rect=tip.get_rect(center=(158,40))
-            if angle>20:
-                origin=(158-round(28*cos(angle*.01745)+16*sin(angle*.01745)),
-                        40+round(28*sin(angle*.01745)-16*cos(angle*.01745)))
-                d.line(surf,(255,116,26),origin,(128,80),7)
-                d.line(surf,(255,230,100),origin,(128,80),2)
-                width=min(142,b.hold//7)
-                d.ellipse(surf,(245,144,36),(120-width//2,75,width,15))
-                d.ellipse(surf,(255,201,66),(120-width//3,77,2*width//3,9))
-            surf.blit(tip,rect)
+            if level>=4:
+                surf.blit(scene(pg,"steamFX",(83,83),int(phase*9)),(81,2))
     b.canvas.blit(pg.transform.scale(surf,(576,274)),(28,121))

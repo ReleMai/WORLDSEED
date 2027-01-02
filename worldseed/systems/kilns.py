@@ -117,6 +117,10 @@ def collect(sim, uid, slot, inv):
     piece = job["piece"]
     iid, quality = piece["id"], piece["quality"]
     name = sim.registry.items[iid].name
+    from .pack_load import refusal
+    output = "core:ceramic_shards" if job["cracked"] else iid
+    if reason := refusal(sim, {output:1}):
+        return reason, 0
     rack[int(slot)] = None
     if not any(rack):
         del sim.state.kiln_loads[uid]

@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from tests import test_physical_property_crime_profile as villages
 from tools.audit_settlement_layouts import inspect_skeleton
-from worldseed.config import DATA_DIR
+from worldseed.config import DATA_DIR, SETTLEMENT_PLAN_VERSION
 from worldseed.content.registry import ContentRegistry
 from worldseed.core.coords import WorldPos
 from worldseed.core.rng import hash_u64
@@ -30,10 +30,10 @@ class PhysicalGrowthTests(unittest.TestCase):
     def setUpClass(cls):
         cls.registry = ContentRegistry.load(DATA_DIR)
 
-    def village(self):
+    def village(self, *, version=None):
         fixture = villages.PhysicalPropertyCrimeProfileTests()
         fixture.registry = self.registry
-        state, town, physical, binder, civics, economy, history = fixture._fixture()
+        state, town, physical, binder, civics, economy, history = fixture._fixture(version=version)
         physical.world.tile_at = lambda pos: SimpleNamespace(terrain=SimpleNamespace(passable=True))
         seed = physical.world.generator.world_seed
         state.factions[town.faction_id] = FactionState(town.faction_id, "River", town.culture_id)
@@ -80,6 +80,20 @@ class PhysicalGrowthTests(unittest.TestCase):
             restored = LivingWorldState.from_dict(sim.state.to_dict()).settlements[town.uid]
             self.assertEqual(16, restored.development[0]["plan"]["version"])
             self.assertTrue(valid_development(restored.development, town.uid))
+
+    def test_charter_infill_keeps_existing_plan_roads_and_version(self):
+        for version in range(21, SETTLEMENT_PLAN_VERSION + 1):
+            with self.subTest(version=version):
+                sim, town, physical = self.village(version=version)
+                self.assertTrue(develop_town(sim, town, MONTH))
+                plan = physical.skeleton_for(town.uid)
+                self.assertEqual(plan.plan.version, version)
+                self.assertEqual([], inspect_skeleton(physical.world, self.registry, plan))
+                self.assertEqual(plan.fingerprint, sim.settlement_planner.read_prepared(town.uid).fingerprint)
+                row, = town.development
+                self.assertEqual(row["plan"]["version"], version)
+                self.assertTrue(valid_development([dict(row, base_population=1200)], town.uid))
+                self.assertFalse(valid_development([dict(row, base_population=1201)], town.uid))
 
     def test_infill_costs_access_capacity_and_monthly_limit(self):
         sim, town, physical = self.village()
@@ -210,11 +224,17 @@ class PhysicalGrowthTests(unittest.TestCase):
         sim, town, physical = self.village()
         town.population = town.housing_capacity - 5
         base = physical.skeleton_for(town.uid)
-        oven = next(s for s in base.structures if s.function == "bakery")
+        ovens = [s for s in base.structures if s.function == "bakery"]
+        self.assertGreaterEqual(len(ovens), 2)
         history = [[day * 1440, 12, 0] for day in range(1, 8)]
         town.market_history["core:bread"] = history
         self.assertFalse(develop_town(sim, town, MONTH))
-        oven.destroyed = True
+        # Larger charter towns have several bakers. Losing the first one
+        # cannot justify another oven while a different bakery still works.
+        for oven in ovens[:-1]:
+            oven.destroyed = True
+            self.assertFalse(develop_town(sim, town, MONTH))
+        ovens[-1].destroyed = True
         history[0][-1] = 3
         self.assertFalse(develop_town(sim, town, MONTH))
         history[0][-1] = 1
@@ -225,6 +245,9 @@ class PhysicalGrowthTests(unittest.TestCase):
         added = after.structures[-1]
         self.assertEqual(added.function, "bakery")
         self.assertTrue(added.workplace_role)
+        self.assertTrue(any(p.structure_plan_id == added.uid and "bakery_oven" in p.piece_id
+                            for p in after.pieces))
+        self.assertTrue(physical.cell_at(physical.frontage_for(added.uid)).road_ids)
         self.assertEqual(after.plan.housing_capacity, base.plan.housing_capacity)
         self.assertGreater(after.plan.workplace_capacity[added.workplace_role],
                            base.plan.workplace_capacity.get(added.workplace_role, 0))

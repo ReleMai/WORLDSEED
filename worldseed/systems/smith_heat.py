@@ -7,7 +7,7 @@ SECTIONS = 16
 WORKABLE = 45
 READY = 72
 FIRE_MINUTES = 6
-SET_MINUTES = 4
+SET_MINUTES = 12
 
 
 def firing_time(fuel_grade):
@@ -17,11 +17,13 @@ def firing_time(fuel_grade):
 
 def heat(job, minute):
     age = max(0, minute-job["last"])
+    if job["stage"] == "crucible":
+        age += job.get("casting",{}).get("ticks",0)*56//360
     if job["stage"] == "fire":
         duration=job.get("fire_minutes",FIRE_MINUTES)
         return [min(100, h+age*100//duration) for h in job["heat"]]
     if job["stage"] == "mold":
-        return [max(0,100-age*25)]*SECTIONS
+        return [max(0,100-age*100//SET_MINUTES)]*SECTIONS
     return [max(0,h-age*(1 if job["stage"]=="crucible" else 2)) for h in job["heat"]]
 
 

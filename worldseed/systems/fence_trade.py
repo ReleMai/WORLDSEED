@@ -65,6 +65,9 @@ def _deliver(sim, fence, item, cost, *, lot=None, quantity=1, unmarked=False):
     inv = sim.entities.get(sim.player_id, Inventory)
     if cost > fence.wealth:
         return "My purse is light. Bring it back after I make a sale."
+    from .pack_load import trade_refusal
+    if reason := trade_refusal(sim, item, quantity, cost, False):
+        return reason
     reserved = stolen_goods.count(sim.state, item) if unmarked else 0
     if _free(sim, inv, item) - reserved < quantity or not inv.remove(item, quantity):
         return "Put that item in your pack first."
@@ -95,6 +98,9 @@ def exchange(sim, d, fence, action):
     stock, holder = ((d["loot"], d["sites"].get("loot_tent",d["sites"]["captain_pavilion"])) if kind == "buy"
                      else (fence.inventory, fence.uid))
     cost = price(sim, item, holder)
+    from .pack_load import trade_refusal
+    if reason := trade_refusal(sim, item, 1, cost):
+        return reason
     if not inv.remove(COIN, cost):
         return f"Come back with {cost} copper."
     fence.wealth += cost

@@ -13,7 +13,7 @@ from worldseed.entities.components import Inventory, Position, Vitals
 from worldseed.entities.store import EntityStore
 from worldseed.sim.commands import *
 from worldseed.systems import commissions, encounter, listening, progression, talents, workshop_perks
-from worldseed.systems import combat_perks, combat_reactions, hauling
+from worldseed.systems import combat_perks, combat_reactions, hauling, pack_load
 from worldseed.sim.timing import should_replay_active_ticks, time_boundaries
 from worldseed.systems.state import LivingWorldState, GroundPile, CropPlot, SoilState, pos_key
 from worldseed.systems import trauma
@@ -438,8 +438,8 @@ class Simulation:
     def player_pos(self)->WorldPos:return self.entities.get(self.player_id,Position).value
 
     def player_attribute(self,key:str,default:int=5)->int:
-        base = int(self.state.player_attributes.get(key,default))
-        return max(0, min(20,base + min(3,talents.attribute_bonus(self.state,key) + workshop_perks.fit(self.state,key))) - metabolism.attribute_penalty(self.state, key))
+        from worldseed.systems.pack_load import effective_attribute
+        return effective_attribute(self.state,key,default)
 
     def player_skill(self,key:str)->int:
         return talents.effective(self.state, key)
@@ -692,7 +692,8 @@ class Simulation:
                 self.turn+=1
                 self._advance_time(duration)
                 self._post_action()
-            self._message(result.chat_reply)
+            if result.chat_reply:
+                self._message(result.chat_reply)
             return result
         if isinstance(command,UseInteriorFurnitureCommand) and command.action in ("throw","fire","collect"):
             from worldseed.systems import pottery
@@ -705,7 +706,7 @@ class Simulation:
             return result
         if indoor:
             if isinstance(command,MoveCommand):
-                message=self.interiors.move_player(command.dx,command.dy)
+                message=self.interiors.move_player(command.dx,command.dy,step=round(180*pack_load.current(self).pace))
                 if message:self._message(message)
                 return result
             if isinstance(command,MoveFurnitureCommand):
@@ -731,17 +732,13 @@ class Simulation:
                     self._sleep_count = getattr(self, "_sleep_count", 0) + 1
                 return result
             if isinstance(command,DropCommand):
-                from worldseed.systems.interior_state import InteriorPile
                 inv=self.entities.get(command.actor,Inventory);amount=max(1,int(command.amount))
                 from worldseed.systems.artifacts import available_inventory_quantity
                 if amount <= available_inventory_quantity(self.state,inv,command.item_id) and inv.remove(command.item_id,amount):
-                    plan=self.interiors.current_plan();a=self.interiors.player_presence()
-                    pile=next((p for p in plan.piles if (p.x-a.x)**2+(p.y-a.y)**2<=400**2),None)
-                    if pile is None:
-                        pile=InteriorPile(self.state.uid('interior-pile'),a.x,a.y);plan.piles.append(pile)
+                    pile,owner=pack_load.floor_pile(self)
                     pile.items[command.item_id]=pile.items.get(command.item_id,0)+amount
                     from worldseed.systems.artifacts import transfer_inventory_metadata
-                    transfer_inventory_metadata(self.state,self.registry,{command.item_id:amount},'player',f'{plan.uid}:pile:{pile.uid}',self.clock.minute,'Dropped indoors',book_uid=command.book_uid)
+                    transfer_inventory_metadata(self.state,self.registry,{command.item_id:amount},'player',owner,self.clock.minute,'Dropped indoors',book_uid=command.book_uid)
                     self._message('You drop the items on the interior floor.')
                 else:self._message('You do not carry that many items.')
                 return result
@@ -750,13 +747,17 @@ class Simulation:
                 from worldseed.systems.interiors import reachable_floor_piles
                 plan=self.interiors.current_plan();a=self.interiors.player_presence();inv=self.entities.get(command.actor,Inventory)
                 collected=0
+                overflow=False
                 for pile in reachable_floor_piles(plan,a,command.interior_pile_uid):
-                    taken={item:n for item,n in pile.items.items()
+                    available={item:n for item,n in pile.items.items()
                            if n>0 and (not command.item_id or item==command.item_id)}
+                    taken=pack_load.fitting(self,available,inv)
+                    overflow |= taken != available
                     if not taken:continue
                     for item,amount in taken.items():
                         inv.add(item,amount)
-                        del pile.items[item]
+                        pile.items[item]-=amount
+                        if not pile.items[item]:del pile.items[item]
                         collected+=amount
                     transfer_inventory_metadata(self.state,self.registry,taken,f'{plan.uid}:pile:{pile.uid}','player',self.clock.minute,'Picked up indoors',
                                                 received=PackReceipt(result.events,command.actor,self.player_pos))
@@ -765,7 +766,8 @@ class Simulation:
                 if collected:
                     result.instant_action = True
                     self.crafting.sync_discoveries(inv)
-                self._message('You collect nearby items from the interior floor.' if collected
+                self._message('Too heavy · items that would exceed your limit remain on the floor.' if overflow
+                              else 'You collect nearby items from the interior floor.' if collected
                               else 'No matching floor items are within reach.')
                 return result
             indoor_resolution = isinstance(command,TacticalCommand) and command.verb in (
@@ -822,6 +824,8 @@ class Simulation:
             # The final successful step can exhaust the team. Time the step
             # at departure pace and let _move explain a blocked team.
             pace = hauling.speed(self.state, self.registry)
+            if command.actor == self.player_id:
+                pace *= pack_load.current(self).pace
             self._move(command,result)
             if not pace:
                 return result
@@ -2413,7 +2417,8 @@ class Simulation:
                 self._record_damage("taken",old_hp-v.hp,"Exhausted swimming stroke","Player","drowning")
             practice(self)
         elif water.mode=='wading':
-            v.stamina=max(0,v.stamina-2+field_perks.body_perks.save_stamina(self,new,"wade"))
+            cost=2-field_perks.body_perks.save_stamina(self,new,"wade")
+            v.stamina=max(0,v.stamina-pack_load.stamina_cost(self.state,cost))
         self._last_contact = None
         pc.value=new;result.events.append(MovedEvent(cmd.actor,old,new));fluid=self.environment.fluid_at(new)
         if cart:
@@ -2447,15 +2452,15 @@ class Simulation:
             player_training.practice(self,"athletics")
         if load.extra_stamina:
             saved=field_perks.body_perks.save_stamina(self,new,"loads") if water.mode=="swimming" else 0
-            v.stamina = max(0, v.stamina - load.extra_stamina + saved)
+            v.stamina = max(0, v.stamina - pack_load.stamina_cost(self.state,load.extra_stamina-saved))
         if water.mode!='swimming':
             from worldseed.systems.snowpack import effort
             drift=effort(self,new)
-            if drift:v.stamina=max(0,v.stamina-1-drift//25)
+            if drift:v.stamina=max(0,v.stamina-pack_load.stamina_cost(self.state,1+drift//25))
         injury_cost=self.combat.leg_injury_penalty()
         if injury_cost:
             v=self.entities.try_get(cmd.actor,Vitals)
-            if v:v.stamina=max(0,v.stamina-injury_cost)
+            if v:v.stamina=max(0,v.stamina-pack_load.stamina_cost(self.state,injury_cost))
         if water.mode=='swimming':
             self._message(f'You swim: {cost} stamina per stroke. '+('EXHAUSTED! Reach shore or a bridge!' if v.stamina<20 else 'Swimming + Endurance reduce effort.'))
         elif water.mode=='wading':
@@ -2524,6 +2529,9 @@ class Simulation:
             old = actor.x, actor.y
             speed = 3100 if self.state.player_hunting_stance=="stalk" else 7000 if sprint else 4700
             speed *= hauling.speed(self.state, self.registry)
+            from worldseed.systems.pack_load import current
+            if load := current(self):
+                speed *= load.pace
             if self.state.player_wounds:
                 from worldseed.systems.trauma import blackout, impairment
                 if blackout(self.state.player_wounds, self.clock.minute):
@@ -2555,7 +2563,8 @@ class Simulation:
 
     def _charge_sprint(self, vitals, dx, dy):
         # Accumulate fractional cost across frames, including diagonal slides.
-        cost = getattr(self, '_sprint_fraction', 0.0) + 2 * (dx*dx+dy*dy)**0.5
+        from worldseed.systems.pack_load import exertion_percent
+        cost = getattr(self, '_sprint_fraction', 0.0) + 2 * (dx*dx+dy*dy)**0.5 * exertion_percent(self.state)/100
         spent = int(cost)
         self._sprint_fraction = cost - spent
         vitals.stamina = max(0, vitals.stamina - spent)
@@ -2624,6 +2633,7 @@ class Simulation:
             inv = self.entities.get(command.actor, Inventory)
             from worldseed.systems import meal_quality, ore_quality
             for iid, amount in outputs.items():
+                grade = None
                 if command.actor == self.player_id and (iid in ore_quality.MINED or iid == ore_quality.WOOD):
                     face = source
                     grade = ore_quality.mined_grade(self, inv, face, iid)
@@ -2631,15 +2641,20 @@ class Simulation:
                             and hash_u64(self.seed, "ore-boulder", face.x, face.y, face.z) % 2 == 0
                             and hauling.bulky_yield(self, "boulder", iid, amount-1, face, grade=grade)):
                         amount = 1
-                    meal_quality.mark(self.state, "player", iid, amount, grade)
                     if iid in ore_quality.RAW:
                         self._message(f"{ore_quality.label(grade)} {self.registry.items[iid].name} · {grade}% purity.")
                     elif iid == ore_quality.COAL:
                         self._message(f"{meal_quality.label(grade)} coal · q{grade}/100.")
-                inv.add(iid, amount)
+                if command.actor == self.player_id:
+                    amount = pack_load.deliver(self, inv, iid, amount, grade)
+                    if not amount:continue
+                else:
+                    inv.add(iid, amount)
                 # Bulky ore can remain at the face. Report only the packed portion.
                 result.events.append(GatheredEvent(command.actor,source,iid,amount))
             if command.actor == self.player_id:
+                from worldseed.systems import smith_repair
+                smith_repair.wear_tool(self,inv,outputs)
                 self.crafting.sync_discoveries(inv)
 
     def _gather(self,cmd:GatherCommand)->tuple[int, WorldPos, dict[str, int]]:
@@ -2697,9 +2712,8 @@ class Simulation:
             debris = {dest.terrain.gather_item:max(1,dest.terrain.gather_amount)}
             ore_quality.associated_tin(self.seed,below,debris)
             for item,count in debris.items():
-                inv.add(item,count)
-                if item in ore_quality.MINED:
-                    meal_quality.mark(self.state,"player",item,count,ore_quality.mined_grade(self,inv,below,item))
+                grade=ore_quality.mined_grade(self,inv,below,item) if item in ore_quality.MINED else None
+                pack_load.deliver(self,inv,item,count,grade)
         self.world.set_terrain(pos,'core:cave_mouth' if pos.z==0 else 'core:shaft')
         self.world.set_terrain(below,'core:shaft')
         if 'water_source' in dest.terrain.tags:
@@ -2969,6 +2983,10 @@ class Simulation:
         else:
             taken={iid:n for iid,n in pile.items.items() if n>0}
         inv=self.entities.get(cmd.actor,Inventory)
+        available=taken
+        taken=pack_load.fitting(self,available,inv)
+        if not taken:
+            self._message(pack_load.check(self.state,self.registry,inv,available));return
         for iid,n in taken.items():
             inv.add(iid,n)
         from worldseed.systems.artifacts import transfer_inventory_metadata
@@ -2979,7 +2997,10 @@ class Simulation:
             if left>0:pile.items[iid]=left
             else:pile.items.pop(iid,None)
         if not pile.items:self.state.ground_piles.pop(key,None)
-        self._message("You pick up "+("the selected items." if cmd.item_id else "everything on the ground."))
+        if taken!=available:
+            self._message("Too heavy · you pick up what fits and leave the rest on the ground.")
+        else:
+            self._message("You pick up "+("the selected items." if cmd.item_id else "everything on the ground."))
     def _drop(self,cmd:DropCommand)->None:
         inv=self.entities.get(cmd.actor,Inventory)
         from worldseed.systems.artifacts import available_inventory_quantity
@@ -3140,7 +3161,8 @@ class Simulation:
         aim_zone=self.state.player_aim_zone if self.state.player_aim_target==c.uid else "center"
         mods=combat_perks.direct(self.state,c,weapon,"shot",dist,v.stamina)
         recovery=combat_perks.recovery(mods,weapon)
-        cost=max(1,weapon.stamina_cost-mods["thrift"])
+        from worldseed.systems.pack_load import stamina_cost
+        cost=stamina_cost(self.state,max(1,weapon.stamina_cost-mods["thrift"]))
         stamina_before=v.stamina;v.stamina=max(0,v.stamina-cost)
         flight=self.projectiles.resolve(p,target_pos,weapon,self.turn,c.uid)
         if flight.stopped_at is not None:
@@ -3223,6 +3245,8 @@ class Simulation:
         if not home.stored_items:
             self._message(f"You search the {home.kind}, but find no cached items.");return 4
         inv=self.entities.get(cmd.actor,Inventory);found=[]
+        if reason:=pack_load.check(self.state,self.registry,inv,home.stored_items):
+            self._message(reason);return 1
         for iid,n in sorted(list(home.stored_items.items())):
             if n<=0:continue
             inv.add(iid,n);item=self.registry.items.get(iid)
@@ -3285,7 +3309,7 @@ class Simulation:
         return True
 
     def _harvest(self, cmd: HarvestCommand, result: TickResult|None=None) -> bool:
-        from worldseed.systems.cultivation import growth_percent, reap
+        from worldseed.systems.cultivation import growth_percent, in_season, reap, sow, yield_counts
         pos = self.entities.get(cmd.actor, Position).value
         plot = self.state.crops.get(pos_key(pos.x, pos.y, pos.z))
         if not plot:
@@ -3301,21 +3325,30 @@ class Simulation:
         status, town, owner, field_uid = harvest_rights.permission(self, plot)
         roll = hash_u64(self.seed, "player-crop-yield", crop.id, pos.x, pos.y, pos.z, plot.planted_minute)
         base = crop.yield_min + roll % max(1, crop.yield_max - crop.yield_min + 1)
-        amount, seeds = reap(self.state, plot, base, self.player_skill("farming"))
+        skill = self.player_skill("farming")
+        amount, seeds = yield_counts(self.state, plot, base, skill)
         amount, seeds = field_perks.crop_bonus(self.state,crop,roll,amount,seeds)
         inv = self.entities.get(cmd.actor, Inventory)
+        bundle = (crop.harvest_item in ("core:wheat", "core:barley", "core:flax") and amount >= 4
+                  and hauling.can_drop_yield(self,crop.harvest_item,amount,pos))
+        replant = status in ("order","staff") and seeds > 0 and in_season(crop,self.clock.minute)
+        goods = {crop.seed_item:seeds-int(replant)}
+        if not bundle:
+            goods[crop.harvest_item] = goods.get(crop.harvest_item,0)+amount
+        if reason := pack_load.check(self.state,self.registry,inv,goods):
+            self._message(reason)
+            return False
+        reap(self.state,plot,base,skill)
         note = "Rotate crops to reduce disease."
         if status in ("order", "staff"):
-            from worldseed.systems.cultivation import in_season, sow
             note = "Harvest job complete." if status == "order" else "Gathered for the farm."
-            if seeds and in_season(crop, self.clock.minute):
+            if replant:
                 sow(self.state, crop, pos, self.clock.minute, crops=self.registry.crops,
                     field=self.settlement_physicalization.field_at(pos))
                 seeds -= 1
                 note += " Replanted one seed for the farm."
         holder = "player"
-        if (crop.harvest_item in ("core:wheat", "core:barley", "core:flax") and amount >= 4
-                and hauling.bulky_yield(self, "bundle", crop.harvest_item, amount, pos)):
+        if bundle and hauling.bulky_yield(self, "bundle", crop.harvest_item, amount, pos):
             holder = hauling.loads(self.state, hauling.ground(pos))[0].uid
         else:
             inv.add(crop.harvest_item, amount)
@@ -3497,7 +3530,8 @@ class Simulation:
         security=getattr(self,"property_security",None)
         if occupied or (self.resources.blocks_movement(new) and not self.settlement_physicalization.clears_natural_feature(new)) or bool(security and security.blocks_player(new)) or not self.building.passable(new,world_pass) or (not self.environment.fluid_passable(new) and "water" not in terrain.tags):
             self._message("You have no clear retreat path in that direction.");return 1
-        cost=5+self.combat.leg_injury_penalty()
+        from worldseed.systems.pack_load import stamina_cost
+        cost=stamina_cost(self.state,5+self.combat.leg_injury_penalty())
         if v.stamina<cost:self._message("You are too exhausted to disengage cleanly.");return 1
         v.stamina-=cost;pc.value=new;self.combat.clear_aim();self.state.player_disengage_turn=self.turn+1
         self.state.player_facing_dx=cmd.dx;self.state.player_facing_dy=cmd.dy
@@ -3610,6 +3644,8 @@ class Simulation:
         if town.stocks.get(cmd.item_id,0)<cmd.amount:self._message("The market cannot supply that quantity.");return
         price,artifact_uids=self._player_trade_quote(town.uid,cmd.item_id,True,cmd.amount)
         if inv.count("core:copper_coin")<price:self._message(f"You need {price} copper coins.");return
+        if reason:=pack_load.check(self.state,self.registry,inv,{cmd.item_id:cmd.amount},{"core:copper_coin":price}):
+            self._message(reason);return
         inv.remove("core:copper_coin",price);inv.add(cmd.item_id,cmd.amount);town.stocks[cmd.item_id]-=cmd.amount;town.wealth+=price
         for _ in range(cmd.amount):
             self.metallurgy.transfer_one(cmd.item_id,town.uid,"player",self.clock.minute)
@@ -3637,6 +3673,8 @@ class Simulation:
             self._message("The market recognizes stolen goods. Bring clean stock or wait 30 days.");return
         price,artifact_uids=self._player_trade_quote(town.uid,cmd.item_id,False,cmd.amount)
         if town.wealth<price:self._message("The market lacks enough coin to buy that.");return
+        if reason:=pack_load.check(self.state,self.registry,inv,{"core:copper_coin":price},{cmd.item_id:cmd.amount}):
+            self._message(reason);return
         inv.remove(cmd.item_id,cmd.amount);inv.add("core:copper_coin",price);town.stocks[cmd.item_id]=town.stocks.get(cmd.item_id,0)+cmd.amount;town.wealth-=price
         for _ in range(cmd.amount):
             self.metallurgy.transfer_one(cmd.item_id,"player",town.uid,self.clock.minute)
@@ -3676,6 +3714,8 @@ class Simulation:
         balance=self.player_barter_balance(town.uid,offer,request)
         if balance<0:
             self._message(f"The offer is short by {-balance}c of local market value.");return
+        if reason:=pack_load.check(self.state,self.registry,inv,request,offer):
+            self._message(reason);return
         # Preserve the same per-instance ownership used by the value quote.
         artifact_system=getattr(self,'artifacts',None)
         offered_uids=tuple(a.uid for a in artifact_system.trade_candidates(cmd.offered_item,'player')[:offered]) if artifact_system else ()
@@ -3839,6 +3879,9 @@ class Simulation:
             self._message("That quantity is not present in the storage.");return
         if cmd.item_id not in self.registry.items:
             self._message("That stored good is invalid.");return
+        inv = self.entities.get(cmd.actor,Inventory)
+        if reason:=pack_load.check(self.state,self.registry,inv,{cmd.item_id:amount}):
+            self._message(reason);return
         town=self.state.settlements.get(container.settlement_id)
         if town is None:
             self._message("The property's settlement record is unavailable.");return
@@ -3850,7 +3893,7 @@ class Simulation:
         container.items[cmd.item_id]-=amount
         if container.items[cmd.item_id]<=0:
             container.items.pop(cmd.item_id,None)
-        self.entities.get(cmd.actor,Inventory).add(cmd.item_id,amount)
+        inv.add(cmd.item_id,amount)
         from worldseed.systems.artifacts import transfer_inventory_metadata
         moved = transfer_inventory_metadata(self.state,self.registry,{cmd.item_id:amount},f'container:{container.uid}','player',self.clock.minute,'Taken from storage',
                                             book_uid=cmd.book_uid,received=received)
@@ -3937,6 +3980,9 @@ class Simulation:
         for iid,n in list(inv.items.items()):pile.items[iid]=pile.items.get(iid,0)+n
         for iid in list(self.state.player_equipment.values()):pile.items[iid]=pile.items.get(iid,0)+1
         self.state.player_equipment.clear();self.state.player_equipped_artifacts.clear();self.state.player_wounds.clear();self.state.player_body_parts=trauma.healthy_parts()
+        if "repair" in self.state.smith_work and self.state.smith_work.get("stage") == "carry":
+            from worldseed.systems import smith_repair
+            smith_repair.drop_on_death(self,pile,ground_owner)
         if self.state.smith_work.get("stage") in ("crucible","carry"):
             self.state.smith_work = {}
         self.state.player_hand_artifact = self.state.player_readied_weapon = self.state.player_held_tool = ""

@@ -1,5 +1,5 @@
 """Station filters and material-specific order limits use the real workbench command."""
-from copy import deepcopy
+from copy import copy, deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
 import unittest
@@ -28,14 +28,21 @@ class WorkbenchControls(unittest.TestCase):
     def setUpClass(cls):
         cls.registry = ContentRegistry.load(DATA_DIR)
 
-    def setUp(self):
+    def setUp(self, *, legacy=True):
+        # Only legacy saves can still order metal equipment in batches.
+        # Give those saves the same limited catalogue as the discovery test.
+        known = [AXE, SWORD, "core:craft_claw_hammer", "core:steel_tower_shield",
+                 "core:iron_bloom", "core:weave_cloth", "core:craft_felling_axe"]
+        self.registry = copy(type(self).registry)
+        if legacy:
+            self.registry.recipes = {key:value for key,value in self.registry.recipes.items() if key in known}
         stock = {"core:copper_ingot": 6, "core:metal_scraps": 80, "core:wood": 5,
                  "core:plant_cordage": 4, "core:iron_bloom": 2, "core:steel_billet": 4}
         self.sim, self.plan, self.forge, self.inv, self.messages = stations.InteriorWorkstationUITests.fixture(
             self, "core:forge_piece", stock)
         self.sim.crafting.artifact_system = ArtifactSystem(self.sim.state, self.registry, b"order-controls")
-        self.sim.state.player_discovered_recipes = [AXE, SWORD, "core:craft_claw_hammer",
-            "core:steel_tower_shield", "core:iron_bloom", "core:weave_cloth", "core:craft_felling_axe"]
+        self.sim.state.player_crafting_discovery_enabled = not legacy
+        self.sim.state.player_discovered_recipes = known
         self.sim.state.player_knowledge = ["tech:smelting"]
 
     def quote(self, rid=AXE, tier="auto", count=1):
@@ -111,6 +118,7 @@ class WorkbenchControls(unittest.TestCase):
                 self.assertEqual([a.material for a in self.sim.state.artifacts.values()], ["core:steel"] * 2)
 
     def test_station_tabs_exclude_unknown_recipes_and_other_benches(self):
+        self.setUp(legacy=False)
         before = deepcopy(self.sim.state.to_dict()), dict(self.inv.items)
         frames, commands = self.browse("workshops", ["UI_ACTION:type:tool", "UI_ACTION:workshop_ready",
                                                     "UI_ACTION:type:weapon", "UI_ACTION:batch:max"])
@@ -118,7 +126,11 @@ class WorkbenchControls(unittest.TestCase):
                          {"all": 5, "weapon": 2, "tool": 1, "armor": 1, "material": 1})
         self.assertEqual(set(frames[1]["recipes"]), {"core:craft_claw_hammer"})
         self.assertEqual(frames[2]["recipes"], {})
-        self.assertEqual(set(frames[3]["recipes"]), {AXE})
+        self.assertEqual(frames[3]["recipes"], {})
+        self.assertEqual(self.quote()["max_batches"], 0)
+        ok, why, _ = self.sim.crafting.craft(AXE, self.inv, {FORGE}, preference="steel")
+        self.assertFalse(ok)
+        self.assertIn("anvil", why)
         self.assertFalse(commands)
         self.assertEqual((self.sim.state.to_dict(), self.inv.items), before)
 

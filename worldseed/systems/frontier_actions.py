@@ -123,9 +123,12 @@ def fixture(sim,uid,action,*,received=None):
     if not f or action not in dict(fixture_options(sim,plan,f)):
         return "You cannot reach those goods."
     d=next(r for r in active(sim) if r["sites"].get(plan.function)==plan.building_id)
+    from .pack_load import refusal
     if action=="vault":
         town=sim.state.settlements[d["town"]]
         value=town.wealth
+        if reason := refusal(sim,{COIN:value}):
+            return reason
         town.wealth=0
         sim.entities.get(sim.player_id,Inventory).add(COIN,value)
         if received:
@@ -134,6 +137,8 @@ def fixture(sim,uid,action,*,received=None):
                             source="treasury", origin=plan.building_id)
         return f"You empty the vault of {value} copper. Town payments now depend on new income."
     item=action[5:]
+    if reason := refusal(sim,{item:1}):
+        return reason
     label = sim.registry.items[item].name
     if plan.function == "loot_tent":
         # Purchases draw on this stock too. Only a physical chest search qualifies.
@@ -244,6 +249,9 @@ def resolve(sim,uid,action,*,received=None):
         if not state.player_stealth_mode:
             return "Conceal yourself first."
         from .prison_watch import lifted
+        from .pack_load import refusal
+        if reason := refusal(sim,{"core:cell_key":1}):
+            return reason
         if not lifted(sim,n,d):
             return "The keeper catches your wrist. The key stays on their belt."
         n.inventory["core:cell_key"] -= 1
@@ -260,6 +268,9 @@ def resolve(sim,uid,action,*,received=None):
         return cell_doors.free(sim,d,prisoner,action)
     if action=="pledge" or action.startswith("buy:"):
         cost=15 if action=="pledge" else price(sim,action[4:])
+        from .pack_load import trade_refusal
+        if action!="pledge" and (reason := trade_refusal(sim, action[4:], 1, cost)):
+            return reason
         if not inv.remove(COIN,cost):
             return f"You need {cost} copper."
         n.wealth+=cost

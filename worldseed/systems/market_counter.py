@@ -160,6 +160,9 @@ def deliver(sim, npc, order, present=None):
         purse -= quoted
     if not all(line_limits(lines)):
         return False, f'This order costs {total} copper.'
+    from .pack_load import refusal
+    if reason := refusal(sim, items, {personal_trade.COIN:total}):
+        return False, reason
     goods = SettlementPhysicalGoodsSystem(sim.state,sim.registry)
     carrier = copy(npc)
     carrier.inventory = dict(npc.inventory)

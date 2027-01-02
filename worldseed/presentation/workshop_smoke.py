@@ -9,6 +9,19 @@ FRAMES = 48
 MAX_VENTS = 12
 
 
+@lru_cache(maxsize=4)
+def lit_hood(pg,source):
+    from pathlib import Path
+    key,revision,rgba,w,h=source
+    face=pg.image.frombytes(rgba,(w,h),"RGBA")
+    fire=pg.image.load(str(Path(__file__).resolve().parents[1]/"assets/smithing/flameFX.png"))
+    for x,size in ((.50,.19),(.61,.26),(.71,.16)):
+        side=max(1,round(size*h))
+        flame=pg.transform.scale(fire.subsurface((64,0,64,64)),(side,side))
+        face.blit(flame,flame.get_rect(midbottom=(round(w*x),round(.78*h))))
+    return "hot:"+key,revision,pg.image.tobytes(face,"RGBA"),w,h
+
+
 @lru_cache(maxsize=16)
 def cold_source(source):
     """Darken incandescent parts of the authored cutout without touching its atlas entry."""

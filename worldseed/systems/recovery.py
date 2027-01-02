@@ -190,9 +190,11 @@ def advance_vitals(sim, vitals: Vitals, start: int, end: int, effects: dict) -> 
             bonus = max(0, min(at, stamina_until) // 20 - start // 20)
             if interval == 1 and at//10 > start//10 and vitals.stamina<100:
                 from .moodlets import active, bonus as adjustment
+                from .pack_load import current
+                carried = current(sim)
                 # A discrete extra or missed breath at a ten-minute boundary.
                 for boundary in range((start//10+1)*10,at+1,10):
-                    vigor = adjustment(active(sim.state,vitals,boundary),"vigor")
+                    vigor = adjustment(active(sim.state,vitals,boundary,load=carried),"vigor")
                     bonus += (vigor>=5)-(vigor<=-5)
             vitals.stamina = min(100, vitals.stamina + earned + bonus)
         # Moisture and digestion use the ten-minute cadence. HP, wounds

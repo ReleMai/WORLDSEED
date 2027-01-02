@@ -4,6 +4,7 @@ from . import pottery, skills, cargo_state, meal_quality, smith_heat as heat
 from .smith_shop import SMELTER, MOLD, FURNACE, ANVIL, TROUGH, TONGS, HAMMER, ARMOR_HAMMER
 from .crafting_quality import retire_consumed_artifacts
 from .artifacts import available_inventory_quantity
+from . import smith_repair, moodlets, pack_load, smith_cast
 
 STATIONS = {SMELTER:"Smelt ore · balance a charge",MOLD:"Cast ingots · work the mold",
             FURNACE:"Heat metal · tend the furnace",ANVIL:"Forge · patterns and hammering",
@@ -26,8 +27,10 @@ def valid(raw):
     w = raw.get("smith_work",{})
     if not isinstance(w,dict) or not w:
         return w=={}
-    if set(w)-{"fittings","fire_minutes","hot_uid"} != {"item","material","purity","quality","count","stage","uid","last","heat","shape",
+    if set(w)-{"fittings","fire_minutes","hot_uid","repair","casting"} != {"item","material","purity","quality","count","stage","uid","last","heat","shape",
                   "rid","damage","dipped"}:
+        return False
+    if "casting" in w and not smith_cast.valid(w):
         return False
     if "hot_uid" in w and (w["stage"]!="crucible" or not isinstance(w["hot_uid"],str)
                           or not 0<len(w["hot_uid"])<=256):
@@ -41,7 +44,10 @@ def valid(raw):
         from .smith_patterns import valid_fittings
         if not valid_fittings(w["rid"],w["fittings"]):
             return False
-    if w["item"] not in STOCK or w["material"]!=STOCK[w["item"]] or w["stage"] not in GUIDE:
+    if "repair" in w:
+        if not smith_repair.valid(raw,w):
+            return False
+    elif w["item"] not in STOCK or w["material"]!=STOCK[w["item"]] or w["stage"] not in GUIDE:
         return False
     if type(w["dipped"]) is not bool or type(w["last"]) is not int or w["last"]<0:
         return False
@@ -70,6 +76,12 @@ def station(sim,uid):
         if f and f.piece_id in STATIONS and sim.interiors.furniture_use_status(uid)=="available":
             return FURNACE if f.piece_id=="core:forge_piece" else f.piece_id
     else:
+        if uid.startswith("core:forge:"):
+            p = sim.player_pos
+            for f in sim.building._nearby_structures(p,2):
+                if (f.structure_id=="core:forge" and f.z==p.z and max(abs(p.x-f.x),abs(p.y-f.y))<=2
+                        and uid==f"core:forge:{f.x}:{f.y}:{f.z}" and not sim.building.damped_station(f)):
+                    return FURNACE
         for piece in STATIONS:
             if uid in pottery.stations(sim,piece):
                 return FURNACE if piece=="core:forge_piece" else piece
@@ -141,11 +153,16 @@ def fuel_grade(state,iid):
     return 50 if grade is None else grade
 
 
-def recover_scraps(state,registry,inv,mass_g,quality,purity):
+def _scrap_yield(registry,mass_g,quality,purity):
     """Round down to whole fragments. Never recover an entire charge."""
     iid="core:metal_scraps"
     count=mass_g*64//(100*registry.items[iid].mass_g)
     grade=max(1,(purity+quality)//2-10)
+    return iid,count,grade
+
+
+def recover_scraps(state,registry,inv,mass_g,quality,purity):
+    iid,count,grade=_scrap_yield(registry,mass_g,quality,purity)
     if count:
         inv.add(iid,count)
         meal_quality.mark(state,"player",iid,count,grade)
@@ -155,8 +172,11 @@ def recover_scraps(state,registry,inv,mass_g,quality,purity):
 def salvage_fracture(sim,inv,w):
     # Only the metal is recoverable. Handles, bindings and other fittings are lost.
     stock_mass=sim.registry.items[w["item"]].mass_g*w["count"]
-    count,grade=recover_scraps(sim.state,sim.registry,inv,stock_mass,w["quality"],w["purity"])
+    iid,count,grade=_scrap_yield(sim.registry,stock_mass,w["quality"],w["purity"])
+    carried=pack_load.deliver(sim,inv,iid,count,grade)
     sim.crafting.sync_discoveries(inv)
+    if carried<count:
+        return f"The work fractured. {carried} scraps packed, {count-carried} at your feet · Q{grade}."
     return f"The work fractured. Recovered {count} metal scraps · Q{grade}. Remelt at the smelter."
 
 
@@ -177,6 +197,8 @@ def operate(sim,cmd):
         return "The load needs both hands and tongs.",0
     if stage and w["uid"] and w["uid"]!=uid:
         return GUIDE[stage],0
+    if (result := smith_repair.operate(sim,cmd,piece,inv)) is not None:
+        return result
     if action=="smelt" and not w and piece==SMELTER:
         from . import smelting
         if reason:=can_grip(sim,inv):
@@ -189,24 +211,19 @@ def operate(sim,cmd):
         s.smith_work["hot_uid"]=uid
         return msg,8
     if action=="pour" and stage=="crucible" and piece==MOLD:
-        if len(args)!=1 or not 0<=args[0]<=5000:
-            return "Tilt the crucible over the mold.",0
-        if min(heat.heat(w,minute))<heat.WORKABLE:
-            return "The crucible has set. Reheat it in the furnace.",0
-        loss=min(18,max(0,abs(args[0]-950)-200)//50)
-        sim.combat.clear_ready_weapon()
-        w.pop("hot_uid",None)
-        w.update(stage="mold",uid=uid,last=minute,quality=max(1,w["quality"]-loss))
-        return f"Cast {w['count']} ingot(s). Pour loss {loss} quality. Leave to set.",1
+        return smith_cast.tick(sim,uid,w,args)
     if action=="wait" and stage in WAIT and piece=={"mold":MOLD,"fire":FURNACE}[stage]:
         left=max(0,w["last"]+w.get("fire_minutes",WAIT[stage])-minute)
         return "Ready to lift.",left
     if action=="collect" and stage=="mold" and piece==MOLD:
         if minute-w["last"]<heat.SET_MINUTES:
             return "Let the casting set first.",0
+        if reason:=pack_load.refusal(sim,{w["item"]:w["count"]}):
+            return reason,0
         _return_stock(sim,inv,w)
+        moodlets.impression(s,"poor_bar" if w["quality"]<45 else "sound_bar",minute)
         s.smith_work={}
-        return f"Collected {w['count']} ingot(s) · {w['purity']}% pure. Bring one to the furnace.",1
+        return f"Collected {w['count']} × {sim.registry.items[w['item']].name} · {w['purity']}% pure. Bring one to the furnace.",1
     if action=="rest" and piece==FURNACE and stage=="crucible":
         w.pop("hot_uid",None)
         w.update(stage="rest",uid=uid,heat=heat.heat(w,minute),last=minute)
@@ -227,6 +244,9 @@ def operate(sim,cmd):
         if stage in ("crucible","rest"):
             sim.combat.ready_weapon(TONGS,inv)
             w.update(stage="crucible",uid="",hot_uid=uid,heat=[100]*heat.SECTIONS,last=minute+duration)
+            if "casting" in w:
+                w["casting"].update(ticks=0,rest=0,stroke=0)
+            moodlets.impression(s,"fresh_heat",minute)
             return "Crucible molten again. Carry it to the mold.",duration
         if not w:
             inv.remove(cmd.item,1)
@@ -246,13 +266,19 @@ def operate(sim,cmd):
         sim.combat.ready_weapon(TONGS,inv)
         w.update(heat=heat.heat(w,minute),last=minute,stage="carry",uid="")
         w.pop("fire_minutes",None)
+        if stage=="fire" and w["material"]=="core:iron" and min(w["heat"])>=90:
+            moodlets.impression(s,"hot_charge",minute)
         return GUIDE["carry"],1
     if action=="place" and stage=="carry" and piece==ANVIL:
         w.update(heat=heat.heat(w,minute),last=minute,stage="anvil",uid=uid)
         sim.combat.clear_ready_weapon()
+        if "repair" in w:
+            return "Repair the piece before it cools or lift it for another heat.",1
         return "Work on the anvil. Choose a pattern or resume hammering.",1
     if stage=="anvil" and piece==ANVIL:
         if action=="bank" and not w["rid"]:
+            if reason:=pack_load.refusal(sim,{w["item"]:w["count"]}):
+                return reason,0
             _return_stock(sim,inv,w)
             s.smith_work={}
             return "Cooled and stowed the unused ingot.",5
@@ -285,6 +311,9 @@ def operate(sim,cmd):
                 return "Pattern unavailable.",0
             sim.combat.ready_weapon(cmd.item,inv)
             loss=heat.hit(w,minute,*args,cmd.item==ARMOR_HAMMER,p.tab=="Armor",skills.bonus(sim,p.skill))
+            moodlets.impression(s,"crushed" if w["damage"]>=100 else "cold_blow" if loss else "true_blow",minute)
+            if heat.formed(w):
+                moodlets.impression(s,"ready_edge",minute)
             if w["damage"]>=100:
                 s.smith_work={}
                 return salvage_fracture(sim,inv,w),1
@@ -300,14 +329,21 @@ def operate(sim,cmd):
         if not heat.formed(w):
             return "Shape every section before the final quench.",0
         if min(row)<heat.WORKABLE:
+            moodlets.impression(s,"lost_temper",minute)
             return "Cold spots remain. Reheat before the final quench.",0
         p=smith_patterns.patterns(sim).get(w["rid"])
         if not p:
             return "Pattern unavailable.",0
+        from . import arrows
+        product=arrows.product(p.iid,w["material"].removeprefix("core:"))
+        if reason:=pack_load.refusal(sim,{product:p.count}):
+            return reason,0
         fit=sum(w["shape"])//heat.SECTIONS
         msg=smith_patterns.finish(sim,p,w["material"],w["purity"],w["quality"],
                                   min(100,fit+2*int(w["dipped"])),w["damage"],w.get("fittings"))
         s.smith_work={}
         sim.crafting.sync_discoveries(inv)
+        precise=fit>=90 and w["quality"]>=75 and not w["damage"]
+        moodlets.impression(s,"master_smith" if precise else "quenched",minute)
         return msg,3
     return GUIDE.get(stage,"Start with ore at a smelter or an ingot at a furnace."),0

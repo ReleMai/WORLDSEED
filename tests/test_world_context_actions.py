@@ -47,6 +47,35 @@ class ContextActionTests(unittest.TestCase):
             self.assertIn(choice, rows)
         return message, rows
 
+    def test_outdoor_smithing_uses_the_exact_fixture_or_built_forge(self):
+        from worldseed.systems import smithing
+        from worldseed.systems.physicalization import PhysicalizedSettlementCell
+        from worldseed.systems.state import StructureInstance
+        target = self.origin.moved(1, 0)
+        x, y, z = target.x, target.y, target.z
+        key = pos_key(x,y,z)
+        self.sim.visible_tiles_set.add(key)
+        cells = self.sim.settlement_physicalization._cells
+        for piece in smithing.STATIONS:
+            for layer in ('fixture', 'structure'):
+                with self.subTest(piece=piece, layer=layer):
+                    attrs = {layer+'_piece_id':piece, layer+'_piece_uid':'station:7'}
+                    cells[x,y] = PhysicalizedSettlementCell(x,y,'town',**attrs)
+                    with patch('worldseed.ui.smithing.play', return_value='opened') as play:
+                        message, rows = self.choose(target, 'use_fixture')
+                        self.assertEqual(message, 'opened')
+                        self.assertEqual(rows['use_fixture'], 'Use '+self.registry.settlement_pieces[piece].name.lower())
+                        self.assertNotIn('use_forge', rows)
+                        play.assert_called_once_with(self.ctx, unittest.mock.ANY, 'station:7')
+        del cells[x,y]
+        self.sim.state.structures[key] = StructureInstance('core:forge',x,y,z)
+        with patch('worldseed.ui.smithing.play', return_value='opened') as play:
+            message, rows = self.choose(target, 'use_forge')
+            self.assertEqual(message, 'opened')
+            self.assertEqual(rows['use_forge'], 'Use forge')
+            self.assertNotIn('use_fixture', rows)
+            play.assert_called_once_with(self.ctx, unittest.mock.ANY, f'core:forge:{x}:{y}:{z}')
+
     def test_board_opens_once_and_rechecks_presence_after_menu(self):
         target = self.origin.moved(1, 0)
         sim = self.sim
@@ -204,11 +233,12 @@ class ContextActionTests(unittest.TestCase):
         pile = GroundPile(target.x, target.y, 0, items)
         self.sim.state.ground_piles[pos_key(target.x, target.y, 0)] = pile
         before = self.sim.state.to_dict()
-        # Dev91 appends personal actions after tile actions on the player's cell.
+        # The field menu retains one personal action. Wait lives in the Action Hub.
         term = _fake_term(['PGDN', 'END', 'PGUP', 'ESC'], size=(48, 16))
         self.assertEqual(app._world_context_menu(self.ctx, term, target), app.UI_BACK)
-        self.assertIn('Wait 10 minutes', term.frames[-2])
-        self.assertIn('Examine tile', term.frames[-1])
+        self.assertIn('Interact with this location', term.frames[-2])
+        self.assertIn('Examine tile', term.frames[-2])
+        self.assertIn('Page 2/3', term.frames[-1])
         self.assertEqual(self.sim.state.to_dict(), before)
         for frame in term.frames:
             self.assertLessEqual(len(frame.splitlines()), 16)

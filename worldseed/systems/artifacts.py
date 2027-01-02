@@ -82,8 +82,10 @@ class ArtifactSystem:
         if not a:return None
         gear_appearance.forget(self.state, a)
         old=a.owner;a.owner=to_owner
+        a.history.append(f'{reason} at minute {minute}.')
+        a.provenance.append({'minute':minute,'from':old,'to':to_owner,'reason':reason})
         gear_appearance.track(self.state, self.registry, a)
-        a.history.append(f'{reason} at minute {minute}.');a.provenance.append({'minute':minute,'from':old,'to':to_owner,'reason':reason});return a
+        return a
 
     def release_thrown(self, item_id, inv, impact, embedded_in=''):
         """Move the thrown instance alongside its already-debited stack unit."""
@@ -221,8 +223,7 @@ class ArtifactSystem:
         for v in a.components.values():
             if isinstance(v,dict) and 'condition' in v:v['condition']=max(0,int(v['condition'])-max(0,loss//2))
         if a.condition<=0:
-            gear_appearance.forget(self.state, a)
-            a.provenance.append({'minute':minute,'from':owner,'to':'destroyed','reason':'broken'});a.owner='destroyed'
+            self.transfer_uid(a.uid, "destroyed", minute, "broken")
         return a
 
     def tick_environment(self,owner:str,ambient_c:int,contamination:int=0)->None:
