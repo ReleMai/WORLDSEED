@@ -61,6 +61,9 @@ class ShorelineAndThatchTests(unittest.TestCase):
         self.assertGreaterEqual(outputs["core:pine_bough"],2)
         self.assertLessEqual(outputs["core:pine_bough"],4)
         self.assertEqual(inv.added["core:pine_bough"],outputs["core:pine_bough"])
+        timber=system.state.meal_grades["player"]["core:wood"]
+        self.assertEqual(sum(timber.values()),inv.added["core:wood"])
+        self.assertNotIn("core:pine_bough",system.state.meal_grades["player"])
 
     def test_older_resource_versions_are_unchanged(self):
         system=self.make_resources(version=4)

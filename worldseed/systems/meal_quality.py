@@ -29,6 +29,10 @@ def player_grade(skill, variety, station=0):
 def mark(state, holder, item, count, quality):
     if count <= 0:
         return
+    # Standalone harvest simulations can predate the optional grade ledger.
+    # Create it on delivery so even the first marked stack keeps its quality.
+    if not hasattr(state, "meal_grades"):
+        state.meal_grades = {}
     grades = state.meal_grades.setdefault(holder, {}).setdefault(item, {})
     key = str(int(quality))
     grades[key] = grades.get(key, 0) + count
