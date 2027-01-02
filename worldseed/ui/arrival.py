@@ -12,6 +12,8 @@ STORIES = {
                    "Your pack is empty. Gather branches and fiber before dark."),
     "village": ("A stranger at the gate", "You arrive with empty pockets and a whole village to meet.",
                 "Ask a local for directions, or look for paid work on the town board."),
+    workshop_start.POTTER: ("The potter’s cottage", "You know the village tongue. Your wheel is ready.",
+                            "Right-click the wheel to shape your clay, then fire your piece in the kiln."),
     "capital": ("The capital", "Wagons crowd the road to the capital. You follow on foot.",
                 "Find the market and learn what the city needs."),
     "bandit": ("By the outlaw fire", "You have a place in a road company and a price on your head.",

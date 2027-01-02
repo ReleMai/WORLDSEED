@@ -94,6 +94,12 @@ class FieldInteractions(TestCase):
             sim.clock.minute = minute
             loose = tuple(scatter(sim,"chest",ids))
             self.assertEqual(6,len({p.item for p in loose if p.item}))
+            self.assertGreater(len(loose),60)
+            self.assertTrue(any(p.depth<0 for p in loose))
+            for good in (p for p in loose if p.item):
+                self.assertTrue(any(q.depth>0 and
+                    sum((a-b)**2 for a,b in zip(good.xy,q.xy))<(good.radius+q.radius)**2
+                    for q in loose))
             self.assertEqual(loose,tuple(scatter(sim,"chest",reversed(ids))))
             for p in loose:
                 if p.item:

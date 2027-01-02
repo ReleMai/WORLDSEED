@@ -14,6 +14,7 @@ uniform vec3 u_sky_grade;
 uniform vec2 u_horizon;
 uniform float u_low_mist;
 uniform int u_lanterns;
+uniform int u_spill_only;
 uniform sampler2D u_local_map;
 uniform sampler2D u_glass;
 uniform bool u_has_glass;
@@ -228,6 +229,7 @@ void main() {
         if (projected || lantern) {
             // Lantern glass sits 2.01 radii above the nominal cell center.
             vec4 wick = projected ? u_flame[i] : vec4(0.,-2.01,0.,.76);
+            bool fringe = (u_spill_only & (1 << i)) != 0;
             bool running = (u_runners & (1<<i))!=0;
             float phase = u_clock*(running?8.7:4.3)+float(i)*1.93;
             float pulse = 1.+(running?.19:lantern?.04:.078)*(sin(phase)+.52*sin(phase*2.31));
@@ -239,17 +241,27 @@ void main() {
             if (all(greaterThanEqual(uv,vec2(0.))) && all(lessThan(uv,vec2(1.)))) {
                 ivec2 cell = ivec2(floor(uv*5.));
                 int bit = cell.y*5+cell.x;
-                if (bit==12 || (u_light_spill[i] & (1<<bit))!=0) {
+                if ((!fringe && bit==12) || (u_light_spill[i] & (1<<bit))!=0) {
                     vec2 tile = vec2(i%4,i/4);
                     float shade = projected ?
                         texture(u_local_map,(tile+clamp(uv,.003,.997))/vec2(4.,6.)).r : 0.;
                     float dist = length(delta-mix(wick.zw,wick.xy,.27));
-                    pool = exp(-.118*dist*dist)*(1.-smoothstep(3.65,5.2,d))*(1.-.96*shade);
+                    pool = exp(-(lantern?.080:.118)*dist*dist)*(1.-smoothstep(3.65,5.2,d))*(1.-.96*shade);
+                    if (lantern) {
+                        // Feather the last admitted patch of road, without
+                        // bleeding through a wall or into remembered terrain.
+                        int mask = u_light_spill[i] | (fringe ? 0 : (1<<12));
+                        vec2 edge = fract(uv*5.);
+                        if (cell.x==0 || (mask & (1<<(bit-1)))==0) pool*=smoothstep(0.,.37,edge.x);
+                        if (cell.x==4 || (mask & (1<<(bit+1)))==0) pool*=smoothstep(0.,.37,1.-edge.x);
+                        if (cell.y==0 || (mask & (1<<(bit-5)))==0) pool*=smoothstep(0.,.37,edge.y);
+                        if (cell.y==4 || (mask & (1<<(bit+5)))==0) pool*=smoothstep(0.,.37,1.-edge.y);
+                    }
                 }
             }
             // Keep the core visible at the raised wick but stop the halo
             // outside of the admitted light footprint.
-            if (pool==0. && flame>1.) glow = vec3(0.);
+            if (fringe || (pool==0. && flame>1.)) glow = vec3(0.);
             vec3 bounce = pool*(original.rgb*vec3(1.64,.91,.32)+vec3(.15,.066,.014));
             scene += live*l.w*pulse*(glow+bounce*(.25+.80*night)*clamp(1.15-scene.r*.65,.4,1.));
             rainLight += live*(glow+bounce)*.42;

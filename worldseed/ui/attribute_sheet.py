@@ -222,3 +222,4 @@ def read(term,sim,nav,motion=None,index=None):
         nav.back()
         if hasattr(term,"_current_presentation"):
             term._current_presentation=""
+            term._folio_next_frame=0

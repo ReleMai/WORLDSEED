@@ -60,7 +60,7 @@ class IllustratedMenus(unittest.TestCase):
                 self.assertEqual(self.nav.current.route_id, 'journal-page')
                 self.assertEqual(self.t._floating_panel_id, 'lore_book')
                 self.assertFalse(any(k.startswith('UI_WINDOW') for _, k in self.t._pointer_targets))
-                self.assertIn('ESC', {k for _, k in self.t._pointer_targets})
+                self.assertIn('BOOK:return', {k for _, k in self.t._pointer_targets})
                 yield 'ESC'
                 self.assertEqual(self.nav.snapshot(), selection)
             yield 'ESC'
@@ -81,10 +81,17 @@ class IllustratedMenus(unittest.TestCase):
         before = deepcopy(state.to_dict())
         visible = [row for row in reading_list(self.sim)['People'] if row.key.startswith('person:')]
         self.assertEqual([row.key for row in visible], ['person:known'])
-        self.assertIn('Level ' + str(npc_progression.level(npc)), visible[0].kind)
-        self.assertIn('Blacksmithing', visible[0].text)
+        # A name alone no longer reveals a person's private skills or talents.
+        self.assertEqual(visible[0].kind, 'Known by name')
+        self.assertNotIn('Level ' + str(npc_progression.level(npc)), visible[0].kind)
+        self.assertNotIn('Blacksmithing', visible[0].text)
         for node in npc_progression.talents(npc):
-            self.assertIn(talents.lookup(node).title, visible[0].text)
+            self.assertNotIn(talents.lookup(node).title, visible[0].text)
+        self.assertEqual(before, state.to_dict())
+        state.introduced_npcs.append(npc.uid)
+        npc.backstory["answer_work"] = "Village smith"
+        before = deepcopy(state.to_dict())
+        self.assertIn("Village smith", reading_list(self.sim)['People'][0].kind)
         def sequence():
             yield 'BOOK:tab:World'
             yield 'BOOK:tab:People'

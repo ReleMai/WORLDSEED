@@ -254,7 +254,9 @@ class CraftingBrowserMixin:
     def _crafting_action_bar(self, recipe, detail, label, action):
         """Keep the quantity, time and full-order availability visible while scrolling."""
         x, y = detail.x + 12, detail.bottom - 43
-        if recipe.get("project"):
+        if recipe.get("wheel"):
+            label="Use wheel"
+        elif recipe.get("project"):
             label="Resume"
         count, limit = recipe.get('batches', 1), recipe.get('batch_limit', 1)
         if limit > 1:

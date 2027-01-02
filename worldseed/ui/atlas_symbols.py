@@ -18,6 +18,9 @@ REPORT_SYMBOLS = {"rumor": "?", "directions": "≈", "chart": "×", "landmark": 
 
 def glyph(pg, kind, color, size):
     """Draw at twice the design size before scaling to the requested pixels."""
+    if kind.startswith('sign:'):
+        from .atlas_trades import enamel
+        return enamel(pg,kind[5:],size)
     sheet = pg.Surface((64,64),pg.SRCALPHA)
 
     def line(*points, width=3):

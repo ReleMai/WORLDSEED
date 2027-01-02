@@ -315,6 +315,8 @@ class StealMarketCommand:
     item_id:str
     amount:int=1
     noise:int=0
+    via_minigame:bool=False
+    market_uid:str=""
 @dataclass(frozen=True,slots=True)
 class ToggleStealthCommand:
     actor:int
@@ -337,6 +339,7 @@ class StealContainerCommand:
     amount:int=1
     book_uid:str=""
     noise:int=0
+    via_minigame:bool=False
 @dataclass(frozen=True,slots=True)
 class LockpickDoorCommand:
     actor:int

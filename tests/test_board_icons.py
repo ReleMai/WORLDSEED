@@ -56,6 +56,26 @@ class BoardIcons(TestCase):
                              {0:'Mission board',1:'Bounty board',3:'Job board · Smithy',4:'Harbor Bulletin'})
             self.assertEqual([(m.x,m.name) for m in view.markers if m.kind=='landmark'],[(3,'Smithy')])
 
+    def test_every_building_gets_a_distinct_sign(self):
+        try:
+            import pygame as pg
+        except ImportError:
+            self.skipTest("pygame required")
+        from worldseed.systems.interior_templates import interior_profiles
+        from worldseed.ui.atlas_trades import sign
+        from worldseed.ui.atlas_symbols import glyph, INK
+        roles = {r for p in interior_profiles() for r in p["functions"]} - {"*"}
+        for size in (22,29):
+            stamps = set()
+            for role in roles:
+                key = sign(role.replace("_"," ").title())
+                self.assertNotEqual("building",key,role)
+                icon = glyph(pg,key,INK,size)
+                self.assertEqual((size,size),icon.get_size())
+                stamps.add(pg.image.tobytes(icon,"RGBA"))
+            self.assertEqual(len(roles),len(stamps))
+        self.assertEqual(sign("Modded Guild"),"building")
+
     def test_chart_symbols_have_distinct_ink_in_both_sizes(self):
         try:
             import pygame as pg

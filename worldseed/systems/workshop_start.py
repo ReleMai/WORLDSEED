@@ -14,6 +14,7 @@ from .state import CasingIntelState
 from .workshops import STATION_PIECE_ALIASES
 
 ORIGIN = "workshop"
+POTTER = "potter"
 COPPER = 30
 BASICS = ("stone_flake", "plant_cordage", "reclaim_plant_fiber", "crude_knife",
           "wicker_basket", "bandage", "splint", "craft_split_sound_wood")
@@ -73,6 +74,11 @@ TRADES = (
 )
 
 
+# The independent village start doesn't participate in the guild profession roll.
+POTTER_TRADE = Trade("Potter", "potter", "pottery", "pottery_wheel",
+                     (("clay_lump", 6),), ("throw_clay_pot",))
+
+
 def trade_for(seed: bytes, profession: str | None = None) -> Trade:
     """Only older, non-interactive launchers delegate this choice to the seed."""
     if profession is not None:
@@ -108,13 +114,19 @@ def _train(sim, trade):
         sim.crafting.record_recipe(recipe.id)
 
 
-def _introduce(sim, town, trade):
-    """Guilds consist of working residents. Standing follows their real trust."""
-    state = sim.state
+def _register_town(state, town):
+    # An open lot can sit just beyond the town's normal discovery radius.
     state.discovered_settlements = sorted(set(state.discovered_settlements) | {town.uid})
     state.visited_settlements = sorted(set(state.visited_settlements) | {town.uid})
     if town.faction_id in state.factions:
         state.discovered_factions = sorted(set(state.discovered_factions) | {town.faction_id})
+
+
+def _introduce(sim, town, trade):
+    """Guilds consist of working residents. Standing follows their real trust."""
+    state = sim.state
+    _register_town(state, town)
+    if town.faction_id in state.factions:
         state.player_faction_reputation[town.faction_id] = 12
     local = [n for n in state.npcs.values() if n.alive and n.settlement_id == town.uid]
     local.sort(key=lambda n: (hash_u64(sim.seed, "workshop.neighbours.v1", town.uid, n.uid), n.uid))
@@ -138,28 +150,49 @@ def _introduce(sim, town, trade):
 
 
 def begin(sim, profession=None):
-    """Only the fresh Workshop origin calls this, before the first play frame."""
+    """Place a new Workshop or Potter household before the first play frame."""
     from .workshop_home import settle
     if sim.state.homesteads or sim.interiors.player_presence():
         raise ValueError("A workshop household has already been settled.")
-    trade = trade_for(sim.seed, profession)
+    potter = sim.state.player_origin == POTTER
+    trade = POTTER_TRADE if potter else trade_for(sim.seed, profession)
     town, plan = settle(sim, trade)
     if town.culture_id:
         from .language import for_town
         code = for_town(sim.state,town) if town.culture_id in sim.state.cultures else town.culture_id
         sim.state.player_languages[code] = 100
-    _train(sim, trade)
-    count = _introduce(sim, town, trade)
+    if potter:
+        # Village clothes and the chosen character build are already equipped.
+        _register_town(sim.state, town)
+        inv = sim.entities.get(sim.player_id, Inventory)
+        for name, quantity in trade.kit:
+            inv.add("core:" + name, quantity)
+        sim.crafting.sync_discoveries(inv)
+        sim.crafting.record_recipe(trade.first_recipe)
+        if getattr(sim.world, "settlement_plan_version", 1) >= 22:
+            from .inn_staff import open_at_generation
+            open_at_generation(sim, (n for n in sim.state.npcs.values()
+                                     if n.alive and n.settlement_id == town.uid
+                                     and n.uid not in sim.state.interior_actors))
+    else:
+        _train(sim, trade)
+        count = _introduce(sim, town, trade)
     notes = dict(ownership="You", entry=plan.name, occupation=trade.name, work=town.name,
                  use="Private workshop", entrance=f"{plan.exterior_x}, {plan.exterior_y}",
                  residents="1", capacity="1", rent="None",
                  tool=sim.registry.items["core:" + trade.kit[0][0]].name)
     notes["station:" + trade.station] = sim.registry.settlement_pieces[trade.piece].name
+    if potter:
+        notes["tool"] = notes["station:" + trade.station]
+        notes["station:core:kiln"] = sim.registry.settlement_pieces["core:kiln_piece"].name
     sim.state.casing_intel[plan.building_id] = CasingIntelState(
         plan.building_id, town.uid, owner_uid="player", owner_known=True, entrance_known=True,
         last_observed_minute=sim.clock.minute, household_notes=notes)
     from .housing import investigate
     investigate(sim, plan.furniture[-1].uid)
+    if potter:
+        sim._message(f"Your home in {town.name} is ready. Shape your clay at the wheel, then fire it in the kiln.")
+        return sim.player_pos
     sim._message(f"{trade.name} of {town.name} · You know {count} locals and have the guilds’ trust.")
     recipe = sim.registry.recipes[trade.first_recipe]
     sim._message(f"Your first job is ready. Open Crafting and choose {recipe.name}.")

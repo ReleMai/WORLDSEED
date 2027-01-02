@@ -6,6 +6,8 @@ from . import encounter, listening, party
 
 WATCH = frozenset(("warden", "guard", "general", "scout", "soldier", "mercenary"))
 FLEE, ADVANCE, STRIKE = 1, 2, 3
+PURSUIT_MINUTES = 4
+SHELTER_MINUTES = 20
 
 
 def decisions(rows):
@@ -39,7 +41,7 @@ def _alarm(npc):
     return next((row for row in reversed(getattr(npc, "memories", ())) if row.get("type") == "beast_alarm"), None)
 
 
-def alert(npc, minute, *, duration=4):
+def alert(npc, minute, *, duration=PURSUIT_MINUTES):
     memory = _alarm(npc)
     if memory and 0 <= minute-memory["seen"] <= duration:
         return memory
@@ -213,7 +215,9 @@ def shelter(sim, npc, point):
 
 def step(sim, npc, minute):
     """Interrupt one routine step without discarding the worker's inventory or plan."""
-    memory = alert(npc, minute)
+    # A resident can still be on the way home after the predator leaves
+    # sight. A guard should abandon pursuit once the sighting goes stale.
+    memory = alert(npc, minute, duration=SHELTER_MINUTES)
     if (not memory or npc.z
             or (memory["response"] != FLEE and memory["subject"] not in sim.state.creatures)
             or not party._ready(sim.state, npc, minute)):
@@ -222,6 +226,8 @@ def step(sim, npc, minute):
     flee = memory["response"] == FLEE
     if flee and shelter(sim,npc,point):
         return True
+    if minute-memory["seen"] > PURSUIT_MINUTES:
+        return False
     if flee and (memory["subject"] not in sim.state.creatures or party._distance(npc, point) >= 9):
         return False
     if not flee and party._distance(npc, point) <= 1:

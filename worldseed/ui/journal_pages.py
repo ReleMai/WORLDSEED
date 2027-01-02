@@ -1,6 +1,6 @@
 """Child pages of the journal. Reports and the ledger never leave the binding."""
 from .book_spread import draw_reader
-from .lore_book import draw_book
+from .lore_book import draw_book, page_motion
 from .lore_entries import Entry
 from .session import RouteState
 from .page_sound import turn
@@ -29,13 +29,20 @@ def turn_index(term,route,rows,key):
     return False
 
 
+def _open_page(nav, route):
+    parent = nav.current.payload
+    route.payload.update(binding=parent.get("binding", {}), depth=parent.get("depth", 0) + 1)
+    return nav.push(route)
+
+
 def _full_text(term,nav,title,text,subtitle):
-    route=nav.push(RouteState('journal-page',title))
+    route=_open_page(nav,RouteState('journal-page',title))
     previous=None
     try:
         while True:
             last=draw_reader(term,title,text,route.scroll,subtitle=subtitle,back="BOOK:return")
             route.scroll=min(route.scroll,last)
+            page_motion(term, route, term._live_bounds)
             if route.scroll!=previous:
                 turn(term)
                 previous=route.scroll
@@ -74,7 +81,7 @@ def _ledger(term,sim,nav,category='categories'):
         title=category.title()
         rows=[Entry(uid,label.partition(' | ')[0],title,label.replace(' | ','\n'))
               for uid,label in _ledger_rows(sim,category)]
-    route=nav.push(RouteState('journal-ledger:'+category,title,payload={'tab':title,'ledger':category}))
+    route=_open_page(nav,RouteState('journal-ledger:'+category,title,payload={'tab':title,'ledger':category}))
     previous=None
     try:
         while True:
@@ -103,7 +110,7 @@ def _group(term,nav,entry):
     """A vocabulary or one speaker's exchanges, with its own index and leaf."""
     rows=entry.children
     parent=nav.current.payload["tab"]
-    route=nav.push(RouteState("journal-group",entry.title,payload={"tab":entry.title,"group":parent}))
+    route=_open_page(nav,RouteState("journal-group",entry.title,payload={"tab":entry.title,"group":parent}))
     previous=None
     try:
         while True:

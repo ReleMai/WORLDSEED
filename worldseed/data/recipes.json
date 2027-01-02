@@ -1058,17 +1058,17 @@
   },
   {
     "id": "core:clay_pot",
-    "name": "Shape and Fire Clay Pot",
+    "name": "Shape Clay Pot",
     "inputs": {
       "core:clay_lump": 2
     },
     "outputs": {
       "core:clay_pot": 1
     },
-    "minutes": 120,
-    "station": "core:campfire",
+    "minutes": 15,
+    "station": "core:pottery_wheel",
     "knowledge": null,
-    "description": "Shape a thick cooking pot and fire it slowly beside the coals.",
+    "description": "Shape an unfired pot on the wheel. Fire it in a kiln for 35 minutes before cooking.",
     "category": "pottery",
     "skill": "crafting",
     "difficulty": 2,
@@ -1640,10 +1640,10 @@
     "outputs": {
       "core:clay_pot": 1
     },
-    "minutes": 65,
+    "minutes": 15,
     "station": "core:pottery_wheel",
     "knowledge": null,
-    "description": "Center and throw prepared clay into a balanced vessel ready for firing.",
+    "description": "Shape an unfired pot on the wheel. Fire it in a kiln for 35 minutes before cooking.",
     "category": "pottery",
     "skill": "crafting",
     "difficulty": 2,

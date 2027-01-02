@@ -48,7 +48,8 @@ POOLS = {
     'talents': (rules.TALENT_DEFS, rules.TALENT_POINTS, 0, 1),
 }
 MODES = {'wilderness': 'Wilderness', 'village': 'Village', night_start.ORIGIN: night_start.LABEL,
-         workshop_start.ORIGIN: 'Workshop', 'bandit': 'A Bandit’s Life', 'capital': 'Capital'}
+         workshop_start.ORIGIN: 'Workshop', 'bandit': 'A Bandit’s Life',
+         workshop_start.POTTER: 'Potter', 'capital': 'Capital'}
 CHOICES = {'origin': tuple(MODES), 'sex': ('male', 'female'),
            'profession': tuple(t.name for t in workshop_start.TRADES),
            'preset': tuple(PRESETS), **APPEARANCE_CHOICES}

@@ -388,7 +388,7 @@ def _relocate_spawn_after_hydrology(world:World,pos:WorldPos,resources:ResourceS
 def _load_context(sel,progress=None,prepare_world:bool=True)->GameContext:
     from worldseed.systems import workshop_start
     if not (isinstance(sel,StartSelection) and sel.is_new and (
-            sel.origin in (workshop_start.ORIGIN,"bandit") or
+            sel.origin in (workshop_start.ORIGIN,workshop_start.POTTER,"bandit") or
             (prepare_world and sel.origin in ("village","capital") and not sel.path.exists()))):
         return _open_world(sel,progress,prepare_world)
     # Street clearance includes the actual residents, wildlife and resources.
@@ -486,7 +486,7 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
         state.player_literacy=max(20,min(100,28+intellect*6+scholar*3+(10 if 'quick_study' in state.player_talents else 0)))
     opening_night = is_new and state.player_origin == night_start.ORIGIN
     from worldseed.systems import workshop_start
-    opening_shop = is_new and state.player_origin == workshop_start.ORIGIN
+    opening_shop = is_new and state.player_origin in (workshop_start.ORIGIN, workshop_start.POTTER)
     spawn_resources=ResourceSystem(state,reg,seed,world)
     village_targets=()
     village_target=None
@@ -494,7 +494,8 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
         emit('Selecting viable starting region',0.06,'Scanning deterministic climate, terrain and primitive resources')
         if state.player_origin in ('village','capital','bandit') or opening_shop:
             if opening_shop:
-                targets=_village_targets(world,seed,reg,workshop_kind=workshop_start.town_kind(seed))
+                kind=workshop_start.town_kind(seed) if state.player_origin==workshop_start.ORIGIN else ""
+                targets=_village_targets(world,seed,reg,workshop_kind=kind)
                 village_targets=tuple(t for t in targets if (t.region_x,t.region_y) not in tried)
                 if not village_targets:
                     raise ValueError("No viable workshop town nearby. Try a different seed.")
@@ -539,7 +540,7 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
                     world.generator.attach_hydrology(hydrology)
                     world.prepare_coastal_mouths(bounds)
                     try:
-                        if opening_shop:
+                        if opening_shop and state.player_origin==workshop_start.ORIGIN:
                             tried.add((candidate.region_x,candidate.region_y))
                             chosen=_village_gateway_spawn(world,seed,reg,candidate,workshop=True)
                         elif state.player_origin=="bandit":
@@ -1341,19 +1342,22 @@ def _steal_property_storage_action(ctx:GameContext,term:Terminal,container)->str
     return sim.log[-1].message if sim.log else ''
 
 
-def _steal_market_action(ctx:GameContext,term:Terminal,town)->str:
+def _steal_market_action(ctx:GameContext,term:Terminal,town,*,market_uid="")->str:
     sim=ctx.sim;reg=ctx.registry;pid=ctx.player_id
     if not sim.state.player_stealth_mode:
         sim.execute(ToggleStealthCommand(pid,True))
         return sim.log[-1].message if sim.log else ''
+    if hasattr(term,"_panel_item_sprite"):
+        from worldseed.systems.market_theft import reach
+        from worldseed.ui.rummage import play
+        access=reach(sim,town,market_uid)
+        if not access.can_attempt:return access.reason
+        return play(ctx,term,town.stocks,town=town,market_uid=access.property_id) or UI_BACK
     rows=[]
     for iid,n in sorted(town.stocks.items()):
         if n<=0 or iid not in reg.items:continue
         value=sim.player_trade_price(town.uid,iid,True)
         rows.append((iid,f'{reg.items[iid].name} — stock {n} — value {value}c'))
-    if hasattr(term,"_panel_item_sprite"):
-        from worldseed.ui.rummage import play
-        return play(ctx,term,town.stocks,town=town) or UI_BACK
     iid=_select(
         term,'STEAL FROM MARKET',rows,
         subtitle='Sight cones use NPC facing plus real terrain, doors and generated building walls.',
@@ -1380,7 +1384,7 @@ def _steal_market_action(ctx:GameContext,term:Terminal,town)->str:
         subtitle=f'{amount} × {reg.items[iid].name}. {risk}',
     )
     if confirm!='confirm':return UI_BACK
-    sim.execute(StealMarketCommand(pid,town.uid,iid,amount))
+    sim.execute(StealMarketCommand(pid,town.uid,iid,amount,market_uid=market_uid))
     return sim.log[-1].message if sim.log else ''
 
 def _look_mode(ctx:GameContext,term:Terminal)->None:
@@ -1823,7 +1827,7 @@ def _caravan_click(ctx,term,target,display_uid):
 
 
 def _personal_choices():
-    return [('self:'+key,label.split('] ',1)[-1]) for key,label in ACTION_ROOT]
+    return [('self:'+key,label.split('] ',1)[-1]) for key,label in ACTION_ROOT if key=='interact']
 
 
 def _personal_action(ctx,term,choice):
@@ -3236,6 +3240,12 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         _view_text(term,box('WORKSHOP OBJECT',lines,screen_width(term.size()[0],92)))
         return UI_BACK
     if choice=='use_fixture' and fixture_station in WORKSHOP_PROFILES:
+        from worldseed.systems import pottery
+        piece=physical.fixture_piece_id
+        if piece in (pottery.WHEEL,pottery.KILN):
+            from worldseed.ui.pottery import play
+            action="throw" if piece==pottery.WHEEL else "fire"
+            return play(ctx,term,pottery.fixture_uid(physical,piece),action) or UI_BACK
         return _crafting_menu(ctx,term,'workshops',fixture_station)
     if choice=='inspect_property_storage' and container is not None:
         owner=sim.state.npcs.get(container.owner)
@@ -3290,7 +3300,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
         return _handle_menu(ctx,term,'o',market_uid=physical.settlement_id)
     if choice=='steal_market_here' and planned is not None and physical is not None:
         town=sim.state.settlements.get(physical.settlement_id)
-        if town:return _steal_market_action(ctx,term,town)
+        if town:return _steal_market_action(ctx,term,town,market_uid=planned.uid)
         return UI_BACK
     if choice=='inspect_crossing' and crossing is not None:
         condition=sim.route_planner.crossing_condition(crossing.route_id,crossing.uid)
@@ -3601,9 +3611,10 @@ def _inventory_ui_data(reg:ContentRegistry,inv:Inventory,sim:Simulation,include_
             volume_slots.add_slots(items,sim.state,book_owner)
     from worldseed.ui.stolen_markings import annotate
     annotate(sim.state, items, book_owner)
-    if getattr(inv,"projects",None) and include_artifacts:
+    vessel=getattr(sim.state,"unfired_vessel",None) if book_owner=="player" else None
+    if (getattr(inv,"projects",None) or vessel) and include_artifacts:
         from worldseed.ui import unfinished
-        for slot,entry in unfinished.pack(reg,inv):
+        for slot,entry in unfinished.pack(reg,inv,vessel):
             items[slot]=entry
             categories["unfinished"]=categories.get("unfinished",0)+1
             total_mass+=round(entry["mass_kg"]*1000)
@@ -3637,6 +3648,7 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
     from worldseed.systems.skill_catalog import SKILLS
     from worldseed.ui.material_choices import compare_materials, describe_output, order_preference
     from worldseed.ui.recipe_orders import explain_station
+    from worldseed.systems.pottery import POT_RECIPES
     stations=_player_station_ids(sim)
     station_notes={}
     rows={}
@@ -3651,6 +3663,10 @@ def _recipe_ui_data(reg:ContentRegistry,sim:Simulation,inv:Inventory,recipes,*,m
     for r in recipes:
         skill_level=int(skill_query(r.skill)) if callable(skill_query) else 0
         skill_name=SKILLS[r.skill].title if r.skill in SKILLS else r.skill.replace('_',' ').title()
+        if r.id in POT_RECIPES:
+            from worldseed.ui.pottery import order_quote
+            rows[r.id]=order_quote(sim,inv,r,stations,skill_name,skill_level)
+            continue
         job=getattr(sim.state,"player_unfinished_crafts",{}).get(r.id)
         if job:
             from worldseed.ui import unfinished
@@ -3972,10 +3988,10 @@ def _inventory_menu_terminal(ctx:GameContext,term:Terminal)->str:
             if meta.get('project'):
                 from worldseed.ui.unfinished import resume
                 page=nav.push(RouteState('inventory-project',meta['name']))
-                act=_stack_menu(term,nav,[('resume','Resume work')],subtitle=meta['description'])
+                act=_stack_menu(term,nav,[('resume',meta['use_label'])],subtitle=meta['description'])
                 if act=='resume':
                     nav.back()
-                    return resume(sim,meta['project'])
+                    return resume(sim,meta['project'],ctx,term)
                 continue
             nav.push(RouteState(f'inventory-item:{iid}',meta['name'],
                                 payload={'iid':meta.get('iid',iid),'book_uid':meta.get('book_uid','')}))
@@ -4131,7 +4147,7 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
         if meta.get('project'):
             if action=='use':
                 from worldseed.ui.unfinished import resume
-                status=resume(sim,meta['project'])
+                status=resume(sim,meta['project'],ctx,term)
             else:
                 status="That work is already reserved. Use Resume to finish."
             continue
@@ -4288,6 +4304,9 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
             return '', 'Select a learned recipe.'
         if not quote['ready']:
             return '', quote['missing'][0]
+        if quote.get('wheel'):
+            from worldseed.ui.pottery import play_nearby
+            return rid, play_nearby(ctx,term)
         return rid, _survival_feedback(sim,CraftCommand(pid,rid,quote['material_preference'],quote['batches']))
     workshop_station=str(initial_station or '')
     station_page=0
@@ -4317,6 +4336,9 @@ def _crafting_menu_graphical(ctx:GameContext,term:Terminal,initial_tab:str='reci
                 station_rows.append(row)
             all_station_recipes=recipes_for_station(reg,workshop_station) if workshop_station else []
             known_ids={r.id for r in sim.crafting.discovered_recipes(inv)}
+            if workshop_station=="core:pottery_wheel":
+                from worldseed.systems.pottery import distinct_patterns
+                all_station_recipes=distinct_patterns(all_station_recipes,known_ids)
             station_recipes=[r for r in all_station_recipes if r.id in known_ids]
             learned=len(station_recipes)
             station_recipes=[r for r in station_recipes if matches_recipe(reg,r,workshop_query)]
@@ -4592,6 +4614,10 @@ def _crafting_menu_terminal(ctx:GameContext,term:Terminal)->str:
     home_state=RouteState('crafting-home','CRAFTING MODE // WORKBENCH')
     nav=NavigationStack(home_state)
     def order_detail(r, verb):
+        from worldseed.systems.pottery import POT_RECIPES
+        if r.id in POT_RECIPES:
+            from worldseed.ui.pottery import play_nearby
+            return play_nearby(ctx,term)
         def quote(count):
             return _recipe_ui_data(reg,sim,inv,[r],order=RecipeOrder(r.id,count))['recipes'][r.id]
         result=terminal_order(term,nav,r,verb,inv,reg,quote)
@@ -5310,6 +5336,9 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             if booked(sim, plan, furniture.uid) and rest_minutes(sim, plan) >= 30:
                 rows.insert(0, ('sleep_inn', f'Sleep in your room · {rest_minutes(sim, plan)} min'))
         from worldseed.systems import pottery
+        if furniture.piece_id in (pottery.WHEEL,pottery.KILN):
+            rows=[("other_recipes","Other workshop recipes") if key=="use" else (key,title)
+                  for key,title in rows]
         if furniture.piece_id == pottery.WHEEL:
             rows.insert(0, ("throw","Throw clay · choose a pattern"))
         elif furniture.piece_id == pottery.KILN:
@@ -5483,7 +5512,7 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
                 from worldseed.ui.counter_trade import trade_with_person
                 return trade_with_person(ctx,term,nav,merchant,'buy')
         return 'Approach the attended side of the desk during business hours.'
-    elif choice=='use' and furniture is not None:
+    elif choice in ('use','other_recipes') and furniture is not None:
         station=STATION_PIECE_ALIASES.get(furniture.piece_id)
         if station:
             status=sim.interiors.furniture_use_status(furniture.uid)

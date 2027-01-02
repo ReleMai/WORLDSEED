@@ -12,6 +12,9 @@ SCENES = {
     'village': ('02.jpg', 'Village life',
                 'Arrive empty-handed near a village. You speak the local language and can ask for work.',
                 'Read the town board. Gather supplies for a neighbour and collect your first pay.'),
+    workshop_start.POTTER: ('02.jpg', 'Village craft',
+                           'You speak the local language. Your cottage has a bed, chest, pottery wheel and kiln.',
+                           'Right-click the wheel to shape your clay. Fire the finished piece in your kiln.'),
     night_start.ORIGIN: ('03.jpg', 'Night chase',
                          'It’s 10 PM. You wake bruised, without clothes or tools. Monsters are already hunting you.',
                          'Break their line of sight behind trees. Stay out of reach until sunrise.'),
@@ -52,7 +55,8 @@ def world(art, menu, rows, selected):
     art.text('Scenario', box(38,270,0,0).topleft, 23, GOLD, serif=True)
     art.text('Choose where you begin', box(517,270,0,0).topleft, 17, MUTED, align='midright')
     for i, (key, label) in enumerate(MODES.items()):
-        rect = box(38+(i%2)*246,297+(i//2)*56,238,49)
+        last = i == len(MODES)-1 and i%2 == 0
+        rect = box(38+(i%2)*246,297+(i//2)*43,484 if last else 238,38)
         active = key == d.origin
         hot = rect.collidepoint(art.term._last_mouse)
         ornaments = active and art.font(18,True).size(label)[0] <= rect.w-2*rect.h

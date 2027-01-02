@@ -337,6 +337,8 @@ def new_game_wizard(term)->StartSelection|None:
             MenuRow(workshop_start.ORIGIN, 'Workshop — choose a profession',
                     'Own a workshop with a bed, chest and station. Choose your trade, tools and recipes. You know most locals.'),
             MenuRow('bandit','A Bandits Life','Join an outlaw camp. The watch knows your colors.'),
+            MenuRow(workshop_start.POTTER, 'Potter — village cottage',
+                    'Speak the local language and own a small home with a bed, chest, pottery wheel and kiln.'),
             MenuRow('capital','Capital — city gates','Find the market, watch patrols and the villages supplying the city.'),
         ],subtitle='Choose how your survivor enters the world.')
         if not start_mode:continue

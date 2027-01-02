@@ -15,17 +15,25 @@ from worldseed.systems import beast_alarm as ba
 from worldseed.systems.state import CreatureState, LivingWorldState
 
 
-def stage(sim):
+def stage(sim, *, near_home=False):
     sim.clock.minute=sim.state.clock_minute=1260
     sim.state.last_monster_night=0
     sim.environment.weather=PreparedWeather('clear')
     p=sim.player_pos
-    sim.entities.get(1,Position).value=p.moved(0,4)
     ph=sim.settlement_physicalization
     doors=sorted([d for d in sim.state.door_security.values() if d.role=='entrance' and ph.structure_by_id(d.property_id).function=='residence'],key=lambda d:ba.party._distance(d,p))
     people=list(sim.state.npcs.values())
     for a in people[4:]:sim.state.npcs.pop(a.uid)
-    for a,(i,j,role) in zip(people,[(-1,1,'farmer'),(0,1,'carpenter'),(-2,2,'guard'),(1,3,'warden')]):
+    offsets = [(-1,1),(0,1),(-2,2),(1,3)]
+    animal = (-4,2)
+    if near_home:
+        # The new market is several streets away. Stage the short dash on
+        # the actual street outside the same residence.
+        p = p.moved(doors[0].x-p.x,doors[0].y-p.y)
+        offsets = [(2,1),(3,1),(4,1),(4,2)]
+        animal = (5,1)
+    sim.entities.get(1,Position).value=p.moved(3,2) if near_home else p.moved(0,4)
+    for a,(i,j),role in zip(people,offsets,('farmer','carpenter','guard','warden')):
         a.x,a.y=p.x+i,p.y+j
         a.occupation=role
         a.tasks=[]
@@ -37,7 +45,7 @@ def stage(sim):
             a.home_id=doors[0].property_id
             doors[0].locked=False
     sim.npcs.rebuild_spatial_index()
-    dog=CreatureState('night:0:0','core:rime_tusk',p.x-4,p.y+2,0,sim.registry.species['core:rime_tusk'].max_hp,behavior='calm')
+    dog=CreatureState('night:0:0','core:rime_tusk',p.x+animal[0],p.y+animal[1],0,sim.registry.species['core:rime_tusk'].max_hp,behavior='calm')
     sim.state.creatures[dog.uid]=dog
     sim._refresh_combat_candidates()
     return p,people[:4],dog,doors[0]
@@ -55,8 +63,7 @@ class GatehouseTests(unittest.TestCase):
 
     def test_rime_tusk_in_town(self):
         sim = self.village()
-        p, people, beast, door = stage(sim)
-        sim.entities.get(1,Position).value = p.moved(-1,2)
+        _, people, beast, door = stage(sim,near_home=True)
         initial = beast.hp
         sim._post_action()
         for _ in range(7):
@@ -71,9 +78,29 @@ class GatehouseTests(unittest.TestCase):
             self.assertEqual(sim.state.interiors[actor.space_id].building_id, person.home_id)
         self.assertTrue(all(n.uid not in sim.state.interior_actors for n in people[2:]))
 
+    def test_market_witnesses_finish_the_long_walk_home_after_losing_sight(self):
+        sim = self.village()
+        p, people, beast, door = stage(sim)
+        sim.entities.get(1,Position).value = p.moved(-1,2)
+        sim._post_action()
+        household = people[:2]
+        self.assertTrue(all(ba.party._distance(n,door)>7 for n in household))
+        for _ in range(ba.SHELTER_MINUTES):
+            before = [(n.x,n.y) for n in household]
+            sim.execute(WaitCommand(sim.player_id)) if sim.combat_active() else sim.advance_realtime(1)
+            for n,(x,y) in zip(household,before):
+                self.assertLessEqual(abs(n.x-x)+abs(n.y-y),1)
+            if all(n.uid in sim.state.interior_actors for n in household):
+                break
+        self.assertTrue(door.locked)
+        for person in household:
+            actor = sim.state.interior_actors[person.uid]
+            self.assertEqual(sim.state.interiors[actor.space_id].building_id,person.home_id)
+        self.assertTrue(all(not ba.alert(n,sim.clock.minute) for n in people[2:]))
+
     def test_fleeing_resident_never_repairs_a_broken_lock(self):
         sim = self.village()
-        _, people, beast, door = stage(sim)
+        _, people, beast, door = stage(sim,near_home=True)
         door.forced = True
         sim._post_action()
         for _ in range(6):

@@ -326,7 +326,7 @@ class Simulation:
             if self.state.player_origin == "bandit":
                 from worldseed.systems.outlaws import begin
                 start=begin(self)
-            elif self.state.player_origin == workshop_start.ORIGIN:
+            elif self.state.player_origin in (workshop_start.ORIGIN, workshop_start.POTTER):
                 start=workshop_start.begin(self, workshop_profession)
             else:
                 from worldseed.systems.town_arrivals import landing as town_landing, learn_local_language
@@ -670,6 +670,15 @@ class Simulation:
             self._message(self.interiors.exit());return result
         if isinstance(command,UseInteriorStairsCommand):
             self._message(self.interiors.use_stairs(command.stair_uid));return result
+        if isinstance(command,UseInteriorFurnitureCommand) and command.action in ("throw","fire"):
+            from worldseed.systems import pottery
+            result.chat_reply, duration = pottery.operate(self,command)
+            if duration:
+                self.turn += 1
+                self._advance_time(duration)
+                self._post_action()
+            self._message(result.chat_reply)
+            return result
         if indoor:
             if isinstance(command,MoveCommand):
                 message=self.interiors.move_player(command.dx,command.dy)
@@ -678,15 +687,6 @@ class Simulation:
             if isinstance(command,MoveFurnitureCommand):
                 self._message(self.interiors.rearrange(command.furniture_uid,command.x,command.y));return result
             if isinstance(command,UseInteriorFurnitureCommand):
-                if command.action in ("throw","fire"):
-                    from worldseed.systems import pottery
-                    result.chat_reply, duration = pottery.operate(self,command)
-                    if duration:
-                        self.turn += 1
-                        self._advance_time(duration)
-                        self._post_action()
-                    self._message(result.chat_reply)
-                    return result
                 if command.action=="wash":
                     from worldseed.systems.washbasin import wash
                     self._message(wash(self.interiors,command.furniture_uid))
@@ -1023,7 +1023,10 @@ class Simulation:
             self._message(commissions.handle(self, command))
             return result
         elif isinstance(command,BarterCommand):self._barter(command)
-        elif isinstance(command,StealMarketCommand):self._steal_market(command)
+        elif isinstance(command,StealMarketCommand):
+            self._steal_market(command)
+            if command.via_minigame:
+                minutes=0
         elif isinstance(command,StealContainerCommand):
             self._steal_container(command, PackReceipt(result.events, command.actor, self.player_pos))
             minutes=0
@@ -1143,7 +1146,7 @@ class Simulation:
         if free_interaction:
             return result
         if minutes==0 and isinstance(command,(PickupCommand,GatherCommand,StoreCommand,
-                TakeFromContainerCommand,StealContainerCommand)) and not combat_before and not self.combat_active():
+                TakeFromContainerCommand,StealContainerCommand,StealMarketCommand)) and not combat_before and not self.combat_active():
             # Inventory discovery and observed appearance still refresh after
             # collection. Do not tick wounds, AI, or zero-minute vitals: repeated
             # clicks and container transfers must not create unclocked simulation exchanges.
@@ -1833,6 +1836,7 @@ class Simulation:
     def _discover(self,pos:WorldPos,*,reward=True)->None:
         if getattr(self, "interiors", None) and self.interiors.player_presence() and self.interiors.current_space():
             self._visible_tile_set = set()
+            self.peripheral_lamps = ()
             return
         # Discovery is a real circular sight radius, not a rectangular reveal.
         # Conditions shrink/grow the circle before line-of-sight obstruction.
@@ -1860,6 +1864,16 @@ class Simulation:
                     newly.add(key)
         visible.add(pos_key(pos.x,pos.y,pos.z))
         self._visible_tile_set=visible
+        # A lantern just beyond the horizon can light visible ground. Record
+        # emitters independently, never admitting their tile or its contents.
+        from worldseed.systems.illumination import lamps_lit
+        self.peripheral_lamps=()
+        lookup=getattr(getattr(self,"settlement_physicalization",None),"cell_at",None)
+        if not pos.z and lookup and lamps_lit(self.clock.minute):
+            self.peripheral_lamps=tuple((pos.x+dx,pos.y+dy,0)
+                for dx,dy in Simulation._discovery_offsets(radius+2)
+                if dx*dx+dy*dy>radius*radius and
+                getattr(lookup(pos.moved(dx,dy)),"fixture_piece_id","")=="core:street_lantern")
         previous_cells = len(self._discovered_tile_set)
         self._record_discovered_tiles(newly)
         if newly and pos.z==0:
@@ -2674,6 +2688,10 @@ class Simulation:
         return max(1,job["total"]-job["spent"])
 
     def _craft(self,cmd:CraftCommand,result:TickResult|None=None)->int:
+        from worldseed.systems.pottery import POT_RECIPES, MANUAL
+        if cmd.recipe_id in POT_RECIPES:
+            self._message(MANUAL)
+            return 0
         if result is not None and cmd.recipe_id in self.state.player_unfinished_crafts:
             return self._resume_craft(cmd,result)
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
@@ -3752,6 +3770,8 @@ class Simulation:
         return False
 
     def _steal_container(self,cmd:StealContainerCommand,received=None)->None:
+        if cmd.via_minigame and (cmd.actor!=self.player_id or type(cmd.amount) is not int or cmd.amount!=1):
+            self._message("Only the player can lift one piece at a time.");return
         if self.state.player_hunting_stance!="stalk":
             self._message("Select Sneak mode before attempting theft.");return
         container=self._command_container(cmd.container_uid)
@@ -3770,7 +3790,7 @@ class Simulation:
         from worldseed.systems.rummage import disturb
         disturb(self,cmd)
         from worldseed.systems.skills import practice
-        practice(self,"stealing",3)
+        practice(self,"stealing",6 if cmd.via_minigame else 3)
         witnesses=list(self.stealth.witnesses(self.player_pos,self.clock.minute,town.uid))
         container.items[cmd.item_id]-=amount
         if container.items[cmd.item_id]<=0:

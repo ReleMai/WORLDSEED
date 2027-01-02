@@ -95,7 +95,7 @@ class RecipeOrder:
         return self.batches if rid == self.recipe_id else 1
 
     def adjust(self, recipe, action, quote=None):
-        if quote and quote.get('project'):
+        if quote and (quote.get('project') or quote.get('wheel')):
             return
         limit = 1 if recipe.process else MAX_BATCHES
         if action == 'UI_ACTION:batch:max':

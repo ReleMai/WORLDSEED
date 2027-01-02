@@ -138,7 +138,7 @@ primitive=[
 ('core:bone_needle','Carve Bone Needle',{'core:bone':1},{'core:bone_needle':2},40,'core:workbench','bonecraft','Shape and drill fine bone needles for stitching.',{'cut':2}),
 ('core:sinew_cord','Twist Sinew Cord',{'core:sinew':2},{'core:sinew_cord':1},20,None,'leatherwork','Twist cleaned sinew into a compact strong cord.',{}),
 ('core:rawhide_buckler','Build Rawhide Buckler',{'core:rawhide':1,'core:wood':1,'core:plant_cordage':1},{'core:rawhide_buckler':1},60,'core:workbench','leatherwork','Stretch stiff rawhide across a light wooden frame.',{'cut':1}),
-('core:clay_pot','Shape and Fire Clay Pot',{'core:clay_lump':2},{'core:clay_pot':1},120,'core:campfire','pottery','Shape a thick cooking pot and fire it slowly beside the coals.',{}),
+('core:clay_pot','Shape Clay Pot',{'core:clay_lump':2},{'core:clay_pot':1},15,'core:pottery_wheel','pottery','Shape an unfired pot on the wheel. Fire it in a kiln for 35 minutes before cooking.',{}),
 ('core:wooden_bowl','Carve Wooden Bowl',{'core:wood':1},{'core:wooden_bowl':1},45,'core:workbench','woodcraft','Hollow a small bowl from seasoned wood.',{'cut':2}),
 ('core:scrape_hide','Scrape Fresh Hide',{'core:fresh_hide':1},{'core:scraped_hide':1},35,None,'hide_processing','Remove membrane and clinging tissue before drying or tanning.',{'scrape':2}),
 ('core:sinew_from_offcuts','Clean Sinew',{'core:sinew':1},{'core:sinew':1},10,None,'hide_processing','Clean and separate tendon fibers for cordage.',{'cut':1}),

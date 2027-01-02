@@ -1,8 +1,8 @@
 # WORLDSEED gallery
 
-[![Clay and company](../evidence/clay/wheel.png)](clay.md)
+[![The potter and the pickpocket](../evidence/embers/chest.png)](embers.md)
 
-**[Clay and company](clay.md)**   ·   Throw a vessel, meet the keeper and try to leave a chest undisturbed.
+**[The potter and the pickpocket](embers.md)**   ·   Pick through a crowded chest, fire a clay pot and turn the pages of the journal.
 
 Open an update for clips and stills. Expand technical notes for implementation details. Archive dates use the latest recorded media change for each update.
 
@@ -10,6 +10,7 @@ Open an update for clips and stills. Expand technical notes for implementation d
 
 | Update | Films | GIFs | Images |
 | --- | ---: | ---: | ---: |
+| 2027-01-02 · [The potter and the pickpocket](embers.md) | 3 | 0 | 11 |
 | 2027-01-01 · [Clay and company](clay.md) | 0 | 0 | 6 |
 | 2027-01-01 · [First Light · A day in the life of Mara](winter.md) | 0 | 0 | 6 |
 | 2027-01-01 · [Wanderers](wanderers.md) | 0 | 8 | 0 |

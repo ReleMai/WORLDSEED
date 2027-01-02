@@ -9,6 +9,7 @@ from .journal_pages import read_more, turn_index
 
 
 def _edit(term, nav, journal, minute, note=None):
+    term._folio_next_frame = 0
     writing = note is None
     editor = nav.push(RouteState('write-note' if writing else 'remove-note',
         'Write a note' if writing else 'Delete note', payload={'text':'' if writing else note['text']}))
@@ -155,3 +156,4 @@ def open_journal(term, sim, nav, *, ctx=None):
     finally:
         nav.back()
         term._current_presentation = ''
+        term._folio_next_frame = 0

@@ -302,7 +302,7 @@ class ItemPanelMixin:
             height=action_top-top-6+(54 if m.get('book_uid') else 0)
             self._panel_detail('inventory:'+iid,pg.Rect(detail.x+12,top,detail.w-24,max(18,height)),lines)
             if m.get('project'):
-                button(self,(detail.x+12,action_top+60,detail.w-24,30),"Resume work [U]","UI_ACTION:use",prominent=True)
+                button(self,(detail.x+12,action_top+60,detail.w-24,30),m.get("use_label","Resume work")+" [U]","UI_ACTION:use",prominent=True)
             else:
                 if m.get('iid')!='core:book':
                     amount=self._inventory_action_amount(data,iid,m)

@@ -197,7 +197,7 @@ def link(term,rect,token,label,*,main=False,size=15):
 class Turn:
     old: object
     direction: int
-    start: int
+    start: int | None
     leaves: int = 1
 
 
@@ -205,6 +205,9 @@ def turn_frame(term,cover,motion,now):
     """Curve the moving recto into its verso, keeping the opposite leaf stationary."""
     if not motion or motion.old.get_size()!=cover.size or getattr(term,'_reduced_motion',False):
         return False
+    # First use can load a chapter's artwork. Start the clock on its first frame.
+    if motion.start is None:
+        motion.start = now
     leaves = motion.leaves
     elapsed = max(0,now-motion.start)
     period = 270 if leaves==1 else 198

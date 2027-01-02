@@ -215,11 +215,11 @@ def draw(term,sim,route):
 
 
 def _turn(term,route,direction,leaves=1):
-    """Capture one old spread on explicit page turns, never on direct jumps."""
+    """Capture the outgoing spread before painting the destination."""
     if not getattr(term,'_reduced_motion',False):
         cover=route.payload['cover']
         route.payload['turn']=skill_binding.Turn(
-            term.screen.subsurface(cover).copy(),direction,term.pg.time.get_ticks(),leaves)
+            term.screen.subsurface(cover).copy(),direction,None,leaves)
 
 
 def _switch(index,tab):
@@ -248,8 +248,8 @@ def _index_input(term,nav,index,key,rows):
     elif key in ('BOOK:prev','BOOK:next','PGUP','PGDN'):
         step=-1 if key in ('BOOK:prev','PGUP') else 1
         target=data['page']+step
+        _turn(term,index,step)
         if 0<=target<data['count']:
-            _turn(term,index,step)
             offset=target*data['capacity']
             start=data['split']
             if offset<start and (index.selected<start or offset>=len(rows)-start):
@@ -262,10 +262,15 @@ def _index_input(term,nav,index,key,rows):
     elif key in ('UP','DOWN','HOME','END'):
         step={'UP':-1,'DOWN':1,'HOME':-len(rows),'END':len(rows)}[key]
         index.selected=max(0,min(len(rows)-1,index.selected+step))
+        row = index.selected if index.selected < data['split'] else index.selected-data['split']
+        page = row // data['capacity']
+        if page != data['page']:
+            _turn(term,index,1 if page>data['page'] else -1)
 
 
 def _read_input(term,sim,nav,route,key,rows):
     data=route.payload
+    old = route.selected, route.scroll
     if route.route_id=="skill-chapter" and rows[route.selected]=="salvaging" and key in ("BOOK:mastery","m","M"):
         nav.push(RouteState("salvage-mastery","Salvage mastery",payload={"tab":data["tab"]}))
     elif route.route_id=="salvage-mastery" and key in ("BOOK:buy","ENTER","\r","\n"):
@@ -288,9 +293,11 @@ def _read_input(term,sim,nav,route,key,rows):
         dest=route.selected+(len(rows) if key in ('HOME','END') else 1)*step
         target=max(0,min(len(rows)-1,dest))
         if target!=route.selected:
-            _turn(term,route,step)
             route.selected=target
             route.scroll=0
+    current = route.selected, route.scroll
+    if old != current:
+        _turn(term, route, 1 if current > old else -1)
 
 
 def show(term,sim,nav=None,*,attributes=False):
@@ -339,7 +346,7 @@ def show(term,sim,nav=None,*,attributes=False):
             if key.startswith('BOOK:tab:') and key[9:] in skill_pages.TABS:
                 while nav.current is not index:
                     nav.back()
-                if not index.payload.pop('returning',False) and key[9:] != route.payload['tab']:
+                if not index.payload.pop('returning',False) and (key[9:] != route.payload['tab'] or route is not index):
                     tabs = skill_pages.FOLIO_TABS
                     _turn(term,route,1 if tabs.index(key[9:])>tabs.index(route.payload['tab']) else -1)
                     index.payload['turn']=route.payload.get('turn')
@@ -352,6 +359,10 @@ def show(term,sim,nav=None,*,attributes=False):
                 _read_input(term,sim,nav,route,key,rows)
                 if route.route_id=='skill-chapter':
                     index.selected=route.selected
+            if (route is not nav.current and not key.startswith('BOOK:tab:')
+                    and 'talent-tree' not in (route.route_id, nav.current.route_id)):
+                _turn(term, route, -1 if key in ('ESC','BOOK:index') else 1)
+                nav.current.payload['turn'] = route.payload.pop('turn', None)
     finally:
         while nav.depth>depth:
             nav.back()

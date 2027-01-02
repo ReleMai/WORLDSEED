@@ -40,6 +40,7 @@ class Bench:
 
     def begin(self,iid):
         self.work = clay.Throw(self.sim,iid)
+        self.cost = clay.clay_cost(self.sim,iid)
         self.pattern = self.work.pattern
         self.top = BASE-self.pattern.height
         self.ideals = self.pattern.speed,self.pattern.angle,55
@@ -173,7 +174,8 @@ class Bench:
         text("Kiln" if self.fire else "Potter’s wheel",30,39,24,GOLD,title=True)
         text(name,295,39,21,CREAM,"center",True)
         if not self.fire:
-            text(f"Clay   {self.balls} held   /   {self.pattern.clay} needed",525,39,16)
+            cost = self.cost
+            text(f"Clay   {self.balls} held   /   {cost} needed" if cost else "Clay already reserved",525,39,16)
         self.button("close",(812,20,92,36),"Exit")
         self.rect((26,69,490,383),DEEP,RULE)
         self.rect((531,69,375,383),INK,RULE)
@@ -181,11 +183,11 @@ class Bench:
             for y in range(111,BASE,24):
                 pg.draw.line(self.canvas,(32,53,44),(108,y),(500,y))
             for i,iid in enumerate(self.items):
-                box = pg.Rect(34,77+37*i,55,34)
+                box = pg.Rect(34,79+33*i,55,31)
                 hit = box.collidepoint(self.point)
                 self.rect(box,SELECT if iid==work.iid else TIDE if hit else INK,
                           GOLD if iid==work.iid else RULE if hit else None)
-                self.icon(iid,*box.center,34)
+                self.icon(iid,*box.center,31)
                 self.buttons[iid] = box
                 if hit:
                     text(self.ctx.registry.items[iid].name,114,90,15,GOLD,bold=True)
@@ -227,17 +229,41 @@ class Bench:
         text(tip,31,482,16)
         text(f"Shaped {len(work.touched)} / {clay.BANDS} rings",32,542,16,MUTED)
         self.button("reset",(324,516,145,50),"Start again")
-        enough = self.balls>=self.pattern.clay
+        enough = self.balls>=cost
         self.button("commit",(615,516,272,50),"Lift vessel   ·   15 min" if enough else "More clay needed",
                     enough and len(work.touched)>=clay.BANDS//2,True)
         return self.canvas
 
 
+def order_quote(sim, inv, recipe, stations, skill_name, skill_level):
+    """Wheel output is one wet vessel. Its finish depends on the player's contacts."""
+    paid = clay.reserved_order(sim.state)
+    missing = sim.crafting.missing_requirements(paid or recipe.id, inv, stations)
+    if not missing and next(clay.stations(sim,clay.WHEEL),None) is None:
+        missing = ["Stand beside a free pottery wheel."]
+    inputs = [dict(id=clay.CLAY, name=sim.registry.items[clay.CLAY].name + (" (paid)" if paid else ""),
+                   have=inv.count(clay.CLAY), need=clay.clay_cost(sim,clay.POT), paid=bool(paid))]
+    return dict(name=recipe.name, category=recipe.category, description=recipe.description,
+                wheel=True, ready=not missing, missing=missing, minutes=15, batches=1, batch_limit=1,
+                max_batches=int(not missing),
+                new=recipe.id in sim.state.player_unseen_recipes, skill=recipe.skill,
+                skill_name=skill_name,skill_level=skill_level,difficulty=recipe.difficulty,
+                station=sim.registry.structures[recipe.station].name, inputs=inputs,tools=[],
+                material_preference="auto",consumed={} if paid else {clay.CLAY:inputs[0]["need"]},consumed_items=[],
+                outputs=[dict(id=clay.POT,name="Unfired "+sim.registry.items[clay.POT].name,qty=1)])
+
+
+def play_nearby(ctx,t,action="throw"):
+    piece = clay.KILN if action == "fire" else clay.WHEEL
+    return play(ctx,t,next(clay.stations(ctx.sim,piece),None),action)
+
+
 def play(ctx,t,furniture,action):
     sim = ctx.sim
     fire = action=="fire"
-    if not sim.interiors.furniture_in_reach(furniture.uid):
-        return "Move closer to use the kiln." if fire else "Move closer to use the wheel."
+    uid = getattr(furniture,"uid",furniture)
+    if uid not in clay.stations(sim,clay.KILN if fire else clay.WHEEL):
+        return "Stand beside a free kiln." if fire else "Stand beside a free pottery wheel."
     if fire and not sim.state.unfired_vessel:
         return "Throw a vessel at a wheel first."
     if not fire and sim.state.unfired_vessel:
@@ -276,7 +302,7 @@ def play(ctx,t,furniture,action):
                     if key=="commit":
                         if fire:
                             sound(t,"kiln")
-                        command = UseInteriorFurnitureCommand(ctx.player_id,furniture.uid,action,
+                        command = UseInteriorFurnitureCommand(ctx.player_id,uid,action,
                                                               bench.work.iid,tuple(bench.work.contacts))
                         result = sim.execute(command)
                         if "cracked in the kiln" in result.chat_reply:

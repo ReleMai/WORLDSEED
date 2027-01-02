@@ -4,6 +4,7 @@ from __future__ import annotations
 from . import atlas_borders
 from .atlas_panel import _bearing, _distance
 from .atlas_relief import WEATHER_COLORS
+from .atlas_trades import sign
 from .atlas_symbols import DARK, REPORT_SYMBOLS
 from .field_style import CREAM as INK, DEEP as PANEL, GOLD, RULE as EDGE, TIDE as LIFT
 from .forester_hud import MUTED
@@ -175,7 +176,7 @@ def _places(ui,sim,state,box):
         if m.kind in ('note','bandit_camp','bounty'):
             ui.icon(m.kind,(row.x+5+size//2,row.centery),size-4,GOLD)
         elif m.kind in ('landmark','board'):
-            ui.icon("building" if m.kind=="landmark" else "board",(row.x+5+size//2,row.centery),size-4,INK)
+            ui.icon(sign(m.name) if m.kind=="landmark" else "board",(row.x+5+size//2,row.centery),size-4,INK)
         elif m.kind in REPORT_SYMBOLS:
             ui.label(REPORT_SYMBOLS[m.kind],
                      (row.x+5+size//2,row.centery), 22, GOLD, True, 'center')

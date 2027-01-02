@@ -1417,8 +1417,8 @@ class InteriorSystem:
                 actor.last_need_minute += elapsed_hours * 60
             speaking = getattr(getattr(self.sim, "npcs", None), "speaking", None)
             if npc.home_id == plan.building_id and npc.memories:
-                from .beast_alarm import alert, FLEE
-                warning = alert(npc, minute, duration=20)
+                from .beast_alarm import alert, FLEE, SHELTER_MINUTES
+                warning = alert(npc, minute, duration=SHELTER_MINUTES)
                 if warning and warning["response"] == FLEE:
                     continue
             if reserved(self.state,uid,minute) or (speaking and speaking(npc)):

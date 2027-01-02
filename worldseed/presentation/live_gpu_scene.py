@@ -65,6 +65,7 @@ class LiveFire:
     lantern: bool = False
     torch_id: str = ""
     fuel: int | None = None
+    spill_only: bool = False
 
 
 def fire_spill(source, open_cells):
@@ -149,12 +150,12 @@ def facade_ports(sim,buildings,terrain,resources,current):
 
 def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=None):
     """Only live, exposed sources contribute. Keep the hot center separate."""
+    from worldseed.systems.illumination import lamps_lit
     fires=list(fires)
     lit={f.cell for f in fires}
     for obj in objects:
         if obj.foot.cell in lit or obj.foot.cell not in current:continue
         if obj.kind=='settlement_piece' and obj.content_id=='core:street_lantern':
-            from worldseed.systems.illumination import lamps_lit
             if lamps_lit(sim.clock.minute):
                 fires.append(LiveFire(obj.foot.cell,86,structure=True,lantern=True))
                 lit.add(obj.foot.cell)
@@ -173,12 +174,17 @@ def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=Non
                 peak = min(96,max(72,definition.warmth*6))
                 fires.append(LiveFire(obj.foot.cell,max(1,peak*power//1000),structure=True,fuel=left))
                 lit.add(obj.foot.cell)
+    fringe = getattr(sim,"peripheral_lamps",())
+    if fringe and current and lamps_lit(sim.clock.minute):
+        for cell in fringe:
+            if cell not in current and fire_spill(cell,current):
+                fires.append(LiveFire(cell,86,structure=True,lantern=True,spill_only=True))
     if not fires:return ()
     if viewer is not None and len(fires)>MAX_LIGHTS:
         # Allocate the bounded pools by proximity. Keep render order stable
         # while walking past the same set of lights.
         x,y,_ = viewer.cell
-        fires.sort(key=lambda f:(not f.dawn_burn,(f.cell[0]-x)**2+(f.cell[1]-y)**2,f.cell))
+        fires.sort(key=lambda f:(f.spill_only,not f.dawn_burn,(f.cell[0]-x)**2+(f.cell[1]-y)**2,f.cell))
     # Additional live fire sprites remain visible even without a light slot.
     sources=sorted(fires[:MAX_LIGHTS],key=lambda f:(not f.dawn_burn, f.cell))+fires[MAX_LIGHTS:]
     nearby={(x+i,y+j,z) for fire in sources[:MAX_LIGHTS] for x,y,z in (fire.cell,)
@@ -300,7 +306,7 @@ class LiveGpuSnapshot:
             lights.append(WorldLight(px, py, max(1., self.camera.scale*.48),
                                      min(1.5, fire.intensity/85.),spill=fire.spill,
                                      dawn_burn=fire.dawn_burn, lantern=fire.lantern,
-                                     torch_id=fire.torch_id))
+                                     torch_id=fire.torch_id,spill_only=fire.spill_only))
         weather = dict(self.weather)
         # The simulation uses rain 0..10 and v8 direction vectors +/-1024;
         # weather_frame accepts percent precipitation and a shader wind vector.

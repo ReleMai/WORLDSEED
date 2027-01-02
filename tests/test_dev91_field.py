@@ -32,7 +32,7 @@ class FieldTests(unittest.TestCase):
         from worldseed.app import _personal_choices, _personal_action, ACTION_ROOT
         self.assertEqual([classify_key(k).kind for k in ('\r','\n','\t')],['actions','actions','console'])
         self.assertEqual(classify_key(dict(HUD_BUTTONS)['Skills']).value,'skills')
-        self.assertEqual({key for key,_ in _personal_choices()},{'self:'+key for key,_ in ACTION_ROOT})
+        self.assertEqual(_personal_choices(),[('self:interact','Interact with this location')])
         ctx=Box(sim=Box(state=Box()))
         with patch('worldseed.app._stack_menu',return_value=None) as select:
             self.assertEqual(_personal_action(ctx,None,'self:combat'),'')

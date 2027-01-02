@@ -179,6 +179,34 @@ def _reading(term, route, page, entry, marks):
         _button(term,pg.Rect(page.x+i*(width+spacing),actions,width,32),'BOOK:'+action,caption,main=i==0)
 
 
+def page_motion(term, route, cover):
+    """Keep one clean spread across the journal, its indexes and full reports."""
+    from .skill_binding import Turn, turn_frame
+    book = route.payload.setdefault("binding", {})
+    if getattr(term, "_reduced_motion", False):
+        book.clear()
+        term._folio_next_frame = 0
+        return
+    data = route.payload
+    stamp = (data.get("depth", 0), route.route_id, data.get("tab"), route.selected, route.scroll)
+    old = book.get("leaf")
+    if not old or old[0] != stamp or old[1].get_size() != cover.size:
+        if old and old[0] != stamp:
+            face = old[1]
+            # Reports use the whole binding, while the index reserves a tab strip.
+            if face.get_size() != cover.size:
+                face = term.pg.transform.scale(face, cover.size)
+            back = old[0][0] > stamp[0] or (old[0][:3] == stamp[:3] and old[0][3:] > stamp[3:])
+            book["turn"] = Turn(face, -1 if back else 1, term.pg.time.get_ticks())
+        book["leaf"] = stamp, term.screen.subsurface(cover).copy()
+    now = term.pg.time.get_ticks()
+    if turn_frame(term, cover, book.get("turn"), now):
+        term._folio_next_frame = now + 16
+    else:
+        book.pop("turn", None)
+        term._folio_next_frame = 0
+
+
 def draw_book(term,route,rows,marks):
     pg=term.pg
     data=route.payload
@@ -216,21 +244,7 @@ def draw_book(term,route,rows,marks):
     _index(term,route,index,rows,marks)
     _reading(term,route,details,entry,marks)
     data['reading_box']=details
-    from .skill_binding import Turn, turn_frame
-    stamp = tab, route.selected, route.scroll, data.get('page'), data.get('group')
-    if not getattr(term,'_reduced_motion',False):
-        old = data.get('leaf')
-        if old and old[0] != stamp:
-            direction = -1 if old[0][0]==tab and old[0][1:3]>stamp[1:3] else 1
-            data['turn'] = Turn(old[1],direction,pg.time.get_ticks())
-        if not old or old[0]!=stamp:
-            data['leaf'] = stamp,term.screen.subsurface(cover).copy()
-        now=pg.time.get_ticks()
-        if turn_frame(term,cover,data.get('turn'),now):
-            term._folio_next_frame=now+16
-        else:
-            data.pop('turn',None)
-            term._folio_next_frame=0
+    page_motion(term, route, cover)
     pg.display.flip()
 
 

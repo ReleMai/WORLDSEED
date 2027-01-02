@@ -9,6 +9,7 @@ from worldseed.systems.state import LivingWorldState
 from worldseed.systems import arrows
 from worldseed.systems import workshop_perks as workshop
 from worldseed.systems import crafting_variants as variants
+from worldseed.systems.pottery import POT_RECIPES, MANUAL, distinct_patterns
 from worldseed.systems.gear_traits import craft_notice
 from worldseed.systems.crafting_ingredients import allocate_tag_inputs, resolve_recipe_inputs, signature_matches, token_matches
 
@@ -72,6 +73,9 @@ class CraftingSystem:
 
     def player_order(self,recipe,inv,*,preference="auto"):
         """Rebuild from the pinned definition so repeat inspections never stack discounts."""
+        if recipe.id in POT_RECIPES and getattr(self.state, 'player_talent_tree', None):
+            from .pottery import CLAY, POT, pot_clay
+            return replace(recipe, inputs={CLAY:pot_clay(self.state,recipe.outputs[POT])})
         if getattr(self.state, 'player_talent_tree', None) and recipe.id in workshop.BY_RECIPE:
             source = self.registry.recipes[recipe.id]
             product = next(iter(source.outputs))
@@ -204,6 +208,9 @@ class CraftingSystem:
         known = set(self.state.player_discovered_recipes)
         hinted = {h.get("recipe_id"): h.get("station_id") for h in self.state.player_crafting_hints}
         for r in self.registry.recipes.values():
+            # Keep legacy learned IDs valid without teaching two identical patterns.
+            if r.id in POT_RECIPES and r.id not in known and known.intersection(POT_RECIPES):
+                continue
             if station_id and r.station != station_id:
                 continue
             if r.id in known:
@@ -280,6 +287,7 @@ class CraftingSystem:
         if not self._valid_samples(items, inv):
             return False,'Place 1–5 items you actually carry in the experiment grid.',5
         candidates=self.pot_candidates(items,inv,station_id=station_id)
+        candidates=distinct_patterns(candidates,{r.id for r in candidates})
         if not candidates:
             return False,'These materials reveal no new recipe in this discovery tab.',3
         # A sample studied in the field can point to several workshops.
@@ -326,10 +334,9 @@ class CraftingSystem:
         return recipe_id in set(self.state.player_discovered_recipes)
 
     def discovered_recipes(self, inv:Inventory|None=None):
-        if not self.state.player_crafting_discovery_enabled:
-            return list(self.registry.recipes.values())
-        known=set(self.state.player_discovered_recipes)
-        return [r for r in self.registry.recipes.values() if r.id in known]
+        known = (set(self.state.player_discovered_recipes) if self.state.player_crafting_discovery_enabled
+                 else self.registry.recipes.keys())
+        return distinct_patterns((r for r in self.registry.recipes.values() if r.id in known),known)
 
     def researchable_recipes(self, inv:Inventory|None=None):
         # Legacy caller compatibility: the pot owns discovery choice and must
@@ -364,6 +371,8 @@ class CraftingSystem:
         """Use optional known IDs and tool qualities only within one UI projection."""
         r=self.registry.recipes.get(recipe_id);out=[]
         if not r:return ["unknown recipe"]
+        if recipe_id in POT_RECIPES and getattr(self.state,"unfired_vessel",None):
+            return ["Fire the previous vessel in a kiln first."]
         if preference not in variants.PRIORITIES and preference not in variants.options(r,self.registry):
             return ["Invalid material for this pattern."]
         job=getattr(self.state,"player_unfinished_crafts",{}).get(recipe_id)
@@ -417,6 +426,8 @@ class CraftingSystem:
         return True,""
 
     def craft(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str="player",skill_level:int=0,work_bonus:int=0,*,preference:str="auto",batches=1,reserve_minutes=0)->tuple[bool,str,int]:
+        if creator == "player" and recipe_id in POT_RECIPES:
+            return False, MANUAL, 0
         if preference not in variants.PREFERENCES:return False,"Choose a valid material preference.",0
         ok,why=self.can_craft(recipe_id,inv,nearby_structures,preference=preference)
         if not ok:return False,why,0
@@ -434,6 +445,8 @@ class CraftingSystem:
 
     def finish_project(self,name,inv,minute,*,received=None):
         from .craft_projects import owner
+        if name in POT_RECIPES:
+            return False, MANUAL, 0
         job=self.state.player_unfinished_crafts.get(name)
         if not job or job["spent"]<job["total"]:
             return False,"That order is not finished.",0

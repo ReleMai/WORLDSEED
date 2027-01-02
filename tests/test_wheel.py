@@ -32,6 +32,127 @@ def trace(sim, iid, dry=False):
 
 
 class PotteryTests(TestCase):
+    def test_player_built_wheel_uses_exact_location_and_cannot_fire(self):
+        from worldseed.systems.state import StructureInstance, pos_key
+        sim,*_ = training_ground(self)
+        pos = sim.player_pos
+        inv = sim.entities.get(sim.player_id,Inventory)
+        inv.add(clay.CLAY,2)
+        key = pos_key(pos.x,pos.y,pos.z)
+        sim.state.structures[key] = StructureInstance("core:pottery_wheel",pos.x,pos.y,pos.z)
+        uid = next(clay.stations(sim,clay.WHEEL))
+        lift = Use(sim.player_id,uid,"throw",clay.POT,tuple(trace(sim,clay.POT).contacts))
+        station = sim.state.structures.pop(key)
+        sim.execute(lift)
+        self.assertEqual(inv.count(clay.CLAY),2)
+        sim.state.structures[key] = station
+        sim.execute(lift)
+        sim.execute(Use(sim.player_id,uid,"fire"))
+        self.assertEqual(inv.count(clay.CLAY),0)
+        self.assertEqual(inv.count(clay.POT),0)
+        self.assertEqual(sim.state.unfired_vessel["id"],clay.POT)
+
+    def test_no_timed_pots_even_from_an_old_save(self):
+        from worldseed.sim.commands import CraftCommand, WorkQueueCommand
+        from worldseed.systems import craft_projects
+        sim,*_ = training_ground(self)
+        inv = workshop(sim)
+        sim.state.player_crafting_discovery_enabled = True
+        sim.state.player_discovered_recipes = list(clay.POT_RECIPES)
+        self.assertEqual([r.id for r in sim.crafting.discovered_recipes(inv)],["core:throw_clay_pot"])
+        before = sim.clock.minute
+        for rid in clay.POT_RECIPES:
+            self.assertFalse(sim.crafting.craft(rid,inv,{"core:campfire","core:pottery_wheel"})[0])
+            sim.execute(CraftCommand(1,rid))
+            sim.execute(WorkQueueCommand(1,"add","craft",rid))
+        self.assertEqual(sim.clock.minute,before)
+        self.assertFalse(sim.state.player_work_queue)
+        self.assertFalse(sim.state.player_unfinished_crafts)
+        self.assertEqual(inv.count(clay.CLAY),4)
+        self.assertEqual(inv.count(clay.POT),0)
+        ok,_,_ = craft_projects.reserve(sim.crafting,clay.POT,inv,{clay.CLAY:4},120,before,batches=2)
+        self.assertTrue(ok)
+        sim.execute(CraftCommand(1,clay.POT))
+        self.assertEqual(sim.clock.minute,before)
+        lift = Use(1,"wheel","throw",clay.POT,tuple(trace(sim,clay.POT).contacts))
+        sim.execute(lift)
+        self.assertEqual(inv.projects[clay.POT]["inputs"],{clay.CLAY:2})
+        self.assertEqual(inv.count(clay.POT),0)
+        with mock.patch.object(clay,"crack_risk",return_value=0):
+            sim.execute(Use(1,"kiln","fire"))
+        sim.execute(lift)
+        self.assertFalse(inv.projects)
+        self.assertEqual(inv.count(clay.POT),1)
+        self.assertEqual(inv.count(clay.CLAY),0)
+
+    def test_old_hearth_recipe_needs_actual_available_wheel_not_kiln_alias(self):
+        from worldseed import app
+        sim,*_ = training_ground(self)
+        inv = workshop(sim)
+        sim.state.player_crafting_discovery_enabled = True
+        sim.state.player_discovered_recipes = [clay.POT]
+        recipes = sim.crafting.discovered_recipes(inv)
+        self.assertEqual([r.id for r in recipes],[clay.POT])
+        self.assertEqual(recipes[0].station,"core:pottery_wheel")
+        before = sim.state.to_dict()
+        def quote():
+            return app._recipe_ui_data(sim.registry,sim,inv,recipes)["recipes"][clay.POT]
+        self.assertTrue(quote()["ready"])
+        self.assertEqual(quote()["batch_limit"],1)
+        self.assertEqual(quote()["outputs"][0]["name"],"Unfired Clay Pot")
+        with mock.patch.object(sim.interiors,"furniture_use_status",return_value="busy"):
+            self.assertFalse(quote()["ready"])
+            self.assertEqual(clay.operate(sim,Use(1,"wheel","throw",clay.POT,
+                                                   tuple(trace(sim,clay.POT).contacts)))[1],0)
+        self.assertEqual(sim.state.to_dict(),before)
+        sim.interiors.current_plan().furniture.pop(0)
+        self.assertFalse(quote()["ready"])
+
+    def test_context_recipe_and_pack_route_through_live_pointer_controls(self):
+        try:
+            import pygame as pg
+        except ImportError:
+            self.skipTest("Requires pygame")
+        from worldseed import app
+        from worldseed.ui import pottery, unfinished
+        pg.font.init()
+        sim,*_ = training_ground(self)
+        inv = workshop(sim)
+        sim.state.player_crafting_discovery_enabled = True
+        sim.state.player_discovered_recipes = ["core:throw_clay_pot"]
+        ctx = Box(sim=sim,registry=sim.registry,player_id=sim.player_id,entities=sim.entities)
+        term = Box(pg=pg,screen=pg.Surface(tuple(n+12 for n in pottery.SIZE)),size=lambda:(120,40))
+        def select_wheel(title_term,title,rows,**kw):
+            self.assertEqual(rows[0][0],"throw")
+            return "throw"
+        esc = pg.event.Event(pg.KEYDOWN,key=pg.K_ESCAPE)
+        with mock.patch.object(app,"_select",side_effect=select_wheel), mock.patch.object(pg.display,"flip"), \
+                mock.patch.object(pg.event,"get",side_effect=[[esc]]) as events:
+            app._interior_context_menu(ctx,term,1800,2500,"furniture","wheel")
+            events.assert_called_once()
+        self.assertFalse(sim.state.unfired_vessel)
+        self.assertEqual(inv.count(clay.CLAY),4)
+
+        def click(x,y,kind=pg.MOUSEBUTTONDOWN):
+            return pg.event.Event(kind,button=1,pos=(x+6,y+6))
+        drag = [click(pottery.AXIS+90,pottery.BASE-216),click(pottery.AXIS+77,pottery.BASE,pg.MOUSEBUTTONUP)]
+        for tab,action in (("recipes","UI_ACTION:craft"),("workshops","UI_ACTION:workshop_craft")):
+            keys = iter([action,"ESC"])
+            term.read_key=lambda:next(keys)
+            term.present_feature_menu=lambda *a,**kw:None
+            with mock.patch.object(pg.display,"flip"), mock.patch.object(pg.event,"get",side_effect=[drag,[click(750,540)]]):
+                app._crafting_menu_graphical(ctx,term,tab,"core:pottery_wheel")
+            self.assertEqual(sim.state.unfired_vessel["id"],clay.POT)
+            slots = app._inventory_ui_data(sim.registry,inv,sim)["items"]
+            self.assertEqual(slots[unfinished.BAT]["name"],"Unfired Clay Pot")
+            self.assertEqual(inv.count(clay.POT),int(tab=="workshops"))
+            with mock.patch.object(pg.display,"flip"), mock.patch.object(pg.event,"get",side_effect=[[click(740,517)]]), \
+                    mock.patch.object(clay,"crack_risk",return_value=0):
+                unfinished.resume(sim,unfinished.BAT,ctx,term)
+            self.assertNotIn(unfinished.BAT,app._inventory_ui_data(sim.registry,inv,sim)["items"])
+        self.assertEqual(inv.count(clay.POT),2)
+        self.assertEqual(inv.count(clay.CLAY),0)
+
     def test_expertise_in_normal_craft_preview_and_output(self):
         sim,*_ = training_ground(self)
         sim.state.player_knowledge.append("tech:smelting")
@@ -76,14 +197,15 @@ class PotteryTests(TestCase):
     def test_profiles_precision_and_training(self):
         sim,*_ = training_ground(self)
         before = sim.state.to_dict()
-        self.assertEqual(len({tuple(p.profile()) for p in clay.PATTERNS.values()}),10)
+        self.assertEqual(len({tuple(p.profile()) for p in clay.PATTERNS.values()}),11)
         for iid,pattern in clay.PATTERNS.items():
             a = trace(sim,iid)
             b = trace(sim,iid)
             self.assertEqual(a.widths,b.widths)
             self.assertGreater(a.quality,trace(sim,iid,True).quality)
             self.assertGreater(a.fit,72)
-            proc = sim.registry.settlement_processes[iid.replace("wheel_","fire_")]
+            proc = sim.registry.settlement_processes["core:pottery_work" if iid == clay.POT
+                                                    else iid.replace("wheel_","fire_")]
             self.assertEqual(proc.outputs,{iid:1})
             self.assertEqual(proc.inputs,{clay.CLAY:pattern.clay})
         self.assertEqual(before,sim.state.to_dict())

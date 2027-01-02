@@ -61,6 +61,25 @@ class DaylightTests(TestCase):
         sim.clock.minute=360
         self.assertEqual(exterior_lights(sim, [], [lamp], (), (), {cell}),())
 
+    def test_lamp_beyond_sight_only_lights_current_open_ground(self):
+        from worldseed.presentation.live_gpu_scene import exterior_lights
+        sim = SimpleNamespace(clock=SimpleNamespace(minute=1299),peripheral_lamps=((0,0,0),),
+            building=SimpleNamespace(blocks_sight=lambda p:False),
+            registry=SimpleNamespace(terrains={"road":SimpleNamespace(blocks_sight=False)}))
+        near,far = (0,1,0),(0,2,0)
+        terrain = [(near,"road"),(far,"road")]
+        current = {near,far}
+        light, = exterior_lights(sim,[],[],terrain,(),current)
+        self.assertTrue(light.spill_only)
+        self.assertEqual(light.spill,(1<<17)|(1<<22))
+        self.assertEqual(current,{near,far})
+        sim.building.blocks_sight=lambda p:p.y==1
+        blocked, = exterior_lights(sim,[],[],terrain,(),current)
+        self.assertEqual(blocked.spill,0)
+        self.assertFalse(exterior_lights(sim,[],[],terrain,(),{far}))
+        sim.clock.minute=720
+        self.assertFalse(exterior_lights(sim,[],[],terrain,(),current))
+
     def test_solar_motion_is_continuous_clipped_and_does_not_predict_time(self):
         from dataclasses import replace
         from worldseed.presentation.gl_worldspace import SpriteCommand

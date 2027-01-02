@@ -52,13 +52,15 @@ def _street_sites(sim, town, skeleton):
                 yield site
 
 
-def _building_lot(sim):
+def _building_lot(sim, *, village=False):
     physical, start = sim.settlement_physicalization, sim.player_pos
     towns = [sim.state.settlements[k] for k in physical.active_settlement_ids]
     towns.sort(key=lambda t: (abs(start.x-t.x)+abs(start.y-t.y), t.uid))
     for town in towns:
         skeleton = physical.skeleton_for(town.uid)
-        if not skeleton or not (town.is_capital or skeleton.plan.rank in ("village", "hamlet")):
+        if not skeleton or (village and town.is_capital):
+            continue
+        if not village and not (town.is_capital or skeleton.plan.rank in ("village", "hamlet")):
             continue
         for site in _street_sites(sim, town, skeleton):
             # The construction check includes the owner among local occupants.
@@ -77,13 +79,16 @@ def _building_lot(sim):
 
 
 def _interior(site, trade):
+    from .workshop_start import POTTER_TRADE
     plan = module_plan(site)
-    plan.name = trade.name + "’s Workshop"
+    plan.name = "Potter’s Cottage" if trade is POTTER_TRADE else trade.name + "’s Workshop"
     plan.function = "workshop"
     plan.rooms[0].name = plan.name
-    for name, piece, x, y in (("station", trade.piece, 1350, 1400),
-                               ("bed", "core:single_bed_piece", 4500, 1350),
-                               ("chest", "core:house_chest_piece", 1650, 4400)):
+    fixtures = [("station", trade.piece, 1350, 1400), ("bed", "core:single_bed_piece", 4500, 1350)]
+    if trade is POTTER_TRADE:
+        fixtures.append(("kiln", "core:kiln_piece", 4700, 4650))
+    fixtures.append(("chest", "core:house_chest_piece", 1650, 4400))
+    for name, piece, x, y in fixtures:
         furniture = candidate(piece, x, y)
         # Fit a full-size work surface and a bed outside the door apron for
         # every orientation, including tools that normally use a stool footprint.
@@ -100,7 +105,8 @@ def _interior(site, trade):
 
 
 def settle(sim, trade):
-    town, site = _building_lot(sim)
+    from .workshop_start import POTTER_TRADE
+    town, site = _building_lot(sim, village=trade is POTTER_TRADE)
     site["uid"] = sim.state.uid("homestead")
     site["stored"] = materials(site)
     sim.homestead.sites[site["uid"]] = site

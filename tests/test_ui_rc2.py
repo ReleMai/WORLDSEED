@@ -96,6 +96,18 @@ class AtlasTravelNavigationTests(unittest.TestCase):
 
 
 class GraphicalStartupNavigationTests(unittest.TestCase):
+    def test_potter_is_an_independent_village_scenario(self):
+        from worldseed.ui.new_world import Draft
+        from worldseed.ui.scenario_art import description
+        from worldseed.systems.appearance import starting_gear
+        draft = Draft(origin="workshop", profession="Farmer")
+        draft.cycle("origin", 1, "potter")
+        selected = draft.selection()
+        self.assertEqual(selected.origin, "potter")
+        self.assertIsNone(selected.profession)
+        self.assertEqual(starting_gear(selected.origin), starting_gear("village"))
+        self.assertIn("kiln", description(draft)[2])
+
     def test_workshop_choice_overrides_seed_and_survives_back_navigation(self):
         import os
         from unittest.mock import patch
@@ -1609,6 +1621,13 @@ class UIRC4RealFlowTests(UIRC3FlowTests):
 
 
 class GPUPrimaryNavigationTests(unittest.TestCase):
+    def test_personal_actions_stay_in_the_action_hub(self):
+        from worldseed.app import _personal_choices, ACTION_ROOT
+        self.assertEqual([key for key,_ in ACTION_ROOT],
+                         ['interact','survival','work','combat','world','wait'])
+        self.assertEqual([key for key,_ in _personal_choices()],['self:interact'])
+
+
     """GPU candidate retains the same global key and hierarchy contracts."""
 
     def test_gpu_main_backend_uses_existing_main_ui_and_explicit_launcher_route(self):

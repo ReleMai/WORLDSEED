@@ -20,7 +20,7 @@ def controls(term, panel, data, rows, selected, *, salvage=False):
         key = getattr(rows[selected], "key", "")
     recipe = (data.get("recipes") or {}).get(key) or {}
     count = recipe.get("batches", 1)
-    usable = recipe.get("ready", False) and not recipe.get("project")
+    usable = recipe.get("ready", False) and not recipe.get("project") and not recipe.get("wheel")
     if salvage:
         preview = (data.get("previews") or {}).get(key) or {}
         usable = preview.get("quick_can_start", False)

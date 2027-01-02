@@ -8,6 +8,10 @@ from . import skills
 WHEEL = "core:pottery_wheel_piece"
 KILN = "core:kiln_piece"
 CLAY = "core:clay_lump"
+POT = "core:clay_pot"
+# Both IDs can occur in learned recipes, queued jobs and paid orders in older saves.
+POT_RECIPES = ("core:throw_clay_pot", POT)
+MANUAL = "Shape the pot at a pottery wheel, then fire it in a kiln."
 BANDS = 25
 MAX_CONTACTS = 1500
 
@@ -26,6 +30,7 @@ class Pattern:
 
 
 PATTERNS = {
+    POT: Pattern(2,216,(90,75,86,118,135,129,116,96,77),48,35),
     "core:wheel_salt_dish": Pattern(1,94,(131,124,120,115,108,98,85,78,77),42,25),
     "core:wheel_reed_cup": Pattern(1,191,(95,89,87,84,82,80,75,69,69),55,35),
     "core:wheel_river_bowl": Pattern(1,148,(148,144,140,132,120,106,83,62,61),46,30),
@@ -115,13 +120,82 @@ def crack_risk(quality, firing):
     return max(1, 72-quality*7//10-firing)
 
 
+def stations(sim, piece):
+    """Keep wheel and kiln distinct even though both share a workshop tab."""
+    studio = sim.interiors
+    if studio.player_presence() is not None:
+        plan = studio.current_plan()
+        if plan:
+            for f in plan.furniture:
+                if f.piece_id == piece and studio.furniture_use_status(f.uid) == "available":
+                    yield f.uid
+        return
+    pos, building = sim.player_pos, sim.building
+    if piece == WHEEL:
+        for s in building._nearby_structures(pos, 2):
+            if (s.structure_id == "core:pottery_wheel" and s.z == pos.z
+                    and max(abs(s.x-pos.x), abs(s.y-pos.y)) <= 2 and not building.damped_station(s)):
+                yield f"{s.structure_id}:{s.x}:{s.y}:{s.z}"
+    overlay = building.settlement_overlay
+    if overlay is not None and pos.z == 0:
+        for c in overlay.cells_in_bounds(pos.x-2, pos.y-2, pos.x+2, pos.y+2):
+            if piece in (c.fixture_piece_id, c.structure_piece_id):
+                yield fixture_uid(c, piece)
+
+
+def fixture_uid(cell, piece):
+    return f"{cell.structure_id}:{cell.x}:{cell.y}:{piece}"
+
+
+def distinct_patterns(recipes, known):
+    """Prefer the wheel ID unless this save learned only the old hearth ID."""
+    preferred = next((rid for rid in POT_RECIPES if rid in known), POT_RECIPES[0])
+    return [r for r in recipes if r.id not in POT_RECIPES or r.id == preferred]
+
+
+def reserved_order(state):
+    """A pre-wheel save may already have paid for one or more pots."""
+    return next((rid for rid in POT_RECIPES if rid in state.player_unfinished_crafts), None)
+
+
+def pot_clay(state, batches=1):
+    """Retain the one-lump saving earned on either version of the recipe."""
+    from .workshop_perks import rank_for
+    saving = max(rank_for(state,rid,"trim") for rid in POT_RECIPES)
+    return PATTERNS[POT].clay*batches - min(batches,saving)
+
+
+def clay_cost(sim, iid):
+    if iid == POT:
+        return 0 if reserved_order(sim.state) else pot_clay(sim.state)
+    return PATTERNS[iid].clay
+
+
+def _spend_clay(sim, iid, inv):
+    # Lift exactly one of the already paid pieces per trip to the kiln.
+    rid = reserved_order(sim.state) if iid == POT else None
+    if not rid:
+        return inv.remove(CLAY, clay_cost(sim,iid))
+    job = sim.state.player_unfinished_crafts[rid]
+    if job["inputs"].get(CLAY,0) < job["batches"]:
+        return False
+    if job["batches"] > 1:
+        job["inputs"][CLAY] -= job["inputs"][CLAY] // job["batches"]
+        job["batches"] -= 1
+    else:
+        del sim.state.player_unfinished_crafts[rid]
+        queue = sim.state.player_work_queue
+        if job.get("queued") and queue and queue[0]["id"] == rid:
+            from .work_queue import consume_first
+            consume_first(queue)
+    return True
+
+
 def operate(sim, command):
     """Validate at commit. Keep one unfired piece on a carrying bat between stations."""
-    state, studio = sim.state, sim.interiors
-    plan = studio.current_plan()
+    state = sim.state
     station = KILN if command.action=="fire" else WHEEL
-    if not (plan and any(f.uid==command.furniture_uid and f.piece_id==station for f in plan.furniture)
-            and studio.furniture_in_reach(command.furniture_uid)):
+    if command.actor != sim.player_id or command.furniture_uid not in stations(sim, station):
         return "Stand beside the kiln." if station==KILN else "Stand beside the potter’s wheel.", 0
     inv = sim.entities.get(sim.player_id,Inventory)
     if station==WHEEL:
@@ -139,9 +213,13 @@ def operate(sim, command):
             work.touch(*contact)
         if len(work.touched)<BANDS//2:
             return "Shape at least half the vessel before lifting it.", 0
-        if not inv.remove(CLAY,work.pattern.clay):
+        if not _spend_clay(sim,iid,inv):
             return "You need more clay.", 0
         state.unfired_vessel = dict(id=iid,quality=work.quality,profile=work.widths[:])
+        if iid == POT:
+            for rid in POT_RECIPES:
+                if rid in state.player_unseen_recipes:
+                    state.player_unseen_recipes.remove(rid)
         record(state,iid)
         skills.practice(sim,"pottery",8)
         skills.practice(sim,"crafting",3)

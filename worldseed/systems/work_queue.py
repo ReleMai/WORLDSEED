@@ -43,6 +43,9 @@ def low_reserves(sim):
 
 
 def _blocker(sim, job):
+    from .pottery import POT_RECIPES, MANUAL
+    if job["kind"] == "craft" and job["id"] in POT_RECIPES:
+        return MANUAL
     inv = sim.entities.get(sim.player_id, Inventory)
     if sim.state.player_salvage_session:
         return "Finish your active salvage first."

@@ -8,6 +8,7 @@ from worldseed.world.atlas_survey import read_survey
 
 from .atlas_map import ZOOM_STEPS, pointer_cell, view_height
 from .atlas_relief import RELIEF_RAMP, UNKNOWN, WEATHER_COLORS, render_landscape
+from .atlas_trades import sign
 from .atlas_symbols import ChartUI, DARK, DIM, EDGE, GOLD, INK, LIFT, MUTED, PANEL, REPORT_SYMBOLS, TEAL, OUTLINE
 from . import atlas_borders, atlas_travel, atlas_contacts
 
@@ -274,7 +275,7 @@ def _marks(ui,sim,state,rect):
     above = chart.top + (67 if state.weather or state.influence else 54)
     selected = state.selected_marker()
     markers = view.markers if state.places else tuple(m for m in view.markers if m.kind=='note')
-    buildings = {(m.x,m.y) for m in markers if m.kind=='landmark'}
+    buildings = {(m.x,m.y):sign(m.name) for m in markers if m.kind=='landmark'}
     notices = {(m.x,m.y) for m in markers if m.kind=='board'}
     # A selected marker wins its screen bucket. Every entry still appears
     # in the pageable list, including overlapping places.
@@ -297,12 +298,12 @@ def _marks(ui,sim,state,rect):
         elif m.kind in ('landmark','board') and (m.x,m.y) in buildings and (m.x,m.y) in notices:
             # A pinned job notice shares the building's exact threshold.
             # The collision bucket admits one target, so show both symbols.
-            ui.icon("building",(target.centerx-2,target.centery-2),24,INK)
+            ui.icon(buildings[m.x,m.y],(target.centerx-2,target.centery-2),27,INK)
             badge = target.centerx+8,target.centery+7
             pg.draw.circle(s,PANEL,badge,9)
             ui.icon("board",badge,16,INK)
         elif m.kind in ('landmark','board'):
-            ui.icon("building" if m.kind=="landmark" else "board",target.center,25,INK)
+            ui.icon(sign(m.name) if m.kind=="landmark" else "board",target.center,29,INK)
         elif m.kind in REPORT_SYMBOLS:
             ui.label(REPORT_SYMBOLS[m.kind],
                      target.center, 22, GOLD, True, 'center')

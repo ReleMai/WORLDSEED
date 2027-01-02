@@ -3,7 +3,18 @@ from worldseed.systems import arrows, craft_projects
 from worldseed.systems.crafting_variants import TIERS
 
 
-def pack(registry, inv):
+BAT = "work:unfired_vessel"
+
+
+def pack(registry, inv, vessel=None):
+    if vessel:
+        item = registry.items[vessel["id"]]
+        yield BAT, dict(
+            iid=vessel["id"], project=BAT, name="Unfired " + item.name,
+            count=1, category="unfinished", mass_kg=item.mass_g/1000, unit_mass_kg=item.mass_g/1000,
+            volume_l=item.volume_ml/1000, unit_volume_l=item.volume_ml/1000, can_use=True,
+            use_label="Fire at kiln", description="On your carrying bat. Take it to a kiln before use.",
+            detail_lines=[f"Finish {vessel['quality']}/100", "Firing takes 35 minutes."])
     for rid, job in inv.projects.items():
         product = arrows.product(craft_projects.product(registry, rid), job.get("preference"))
         if product not in registry.items:
@@ -22,8 +33,14 @@ def pack(registry, inv):
             detail_lines=[f"{item.name} x{n}" for item,n in paid])
 
 
-def resume(sim, rid):
+def resume(sim, rid, ctx=None, term=None):
     from worldseed.sim.commands import CraftCommand, ComponentCraftCommand
+    from worldseed.systems.pottery import POT_RECIPES
+    if rid == BAT or rid in POT_RECIPES:
+        if ctx is None or not hasattr(term,"pg"):
+            return "Use the kiln in graphical mode." if rid == BAT else "Use the wheel in graphical mode."
+        from .pottery import play_nearby
+        return play_nearby(ctx,term,"fire" if rid == BAT else "throw")
     job = sim.state.player_unfinished_crafts.get(rid)
     if not job:
         return "That work has already ended."

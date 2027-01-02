@@ -35,6 +35,10 @@ def player_load(state, registry, inventory):
         if item and count > 0:
             mass += item.mass_g * count
             volume += item.volume_ml * count
+    if vessel := getattr(state,"unfired_vessel",None):
+        item = registry.items[vessel["id"]]
+        mass += item.mass_g
+        volume += item.volume_ml
     for job in getattr(inventory,"projects",{}).values():
         for iid,count in job["inputs"].items():
             item = registry.items.get(iid)

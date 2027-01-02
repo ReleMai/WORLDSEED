@@ -24,7 +24,7 @@ class WorkbenchOrderTests(TestCase):
     def hearth(self):
         sim, plan, hearth, inv, _ = stations.InteriorWorkstationUITests.fixture(
             self, 'core:house_hearth_piece', {'core:wood': 4, 'core:fiber': 3})
-        sim.state.player_discovered_recipes = ['core:soap', 'core:clay_pot']
+        sim.state.player_discovered_recipes = ['core:soap', 'core:cooked_meat', 'core:clay_pot']
         self.assertIn('core:campfire', sim._player_station_ids())
         return sim, plan, hearth, inv
 
@@ -105,7 +105,7 @@ class WorkbenchOrderTests(TestCase):
         term = SimpleNamespace(size=lambda:(120,40), read_key=lambda:next(keys),present_feature_menu=frame)
         with patch.object(app,'prompt_text',return_value=self.registry.items['core:fiber'].name):
             app._crafting_menu_graphical(ctx,term,'workshops','core:campfire')
-        self.assertEqual(frames[0][1],['core:soap','core:clay_pot'])
+        self.assertEqual(frames[0][1],['core:soap','core:cooked_meat'])
         self.assertEqual(frames[1][1],['core:soap'])
         self.assertEqual(frames[1][0]['locked_count'],frames[0][0]['locked_count'])
         self.assertEqual(frames[3][0]['recipes']['core:soap']['batches'],2)
