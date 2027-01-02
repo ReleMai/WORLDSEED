@@ -80,7 +80,8 @@ class CraftingQueryTests(TestCase):
         self.assertNotIn(recipe.name, str(clue))
         self.assertEqual(craft.experiment_status(samples, inv, recipe.station)["state"], "ready")
         self.assertTrue(craft.combine_in_pot(samples, inv, b"field", station_id=recipe.station)[0])
-        self.assertEqual(inv.count("core:soap"), 1)  # One prototype, not the normal two.
+        self.assertEqual(inv.count("core:soap"), 0)
+        self.assertTrue(all(inv.count(i)>0 for i in samples))
         self.assertEqual(state.player_discovered_recipes, [recipe.id])
 
     def test_a_known_match_does_not_hide_remaining_outcomes_or_reveal_names(self):

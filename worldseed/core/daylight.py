@@ -19,6 +19,9 @@ def native():
         for fn, count in ((lib.ws_rays_v1, 3), (lib.ws_watch_v1, 2)):
             fn.argtypes = [ct.c_void_p, ct.c_size_t] * count
             fn.restype = ct.c_int32
+        if hasattr(lib, 'ws_hearing_v1'):
+            lib.ws_hearing_v1.argtypes = [ct.c_void_p, ct.c_size_t]*2
+            lib.ws_hearing_v1.restype = ct.c_int32
         if hasattr(lib, 'ws_fuel_v1'):
             lib.ws_fuel_v1.argtypes = [ct.c_void_p, ct.c_size_t]*2
             lib.ws_fuel_v1.restype = ct.c_int32
@@ -80,3 +83,14 @@ def fuel_levels(rows):
         raise ValueError('Invalid fuel capacity or ember duration')
     fn = getattr(native(),'ws_fuel_v1',None)
     return _batch(fn,len(rows)//3,rows) if fn and rows else fuel_reference(rows)
+
+
+def hearing_reference(rows):
+    return array('i', (int(d <= r*r) for d, r in rows))
+
+
+def hearing(rows):
+    lib = native()
+    if not rows or not hasattr(lib, 'ws_hearing_v1') or len(rows)>64:
+        return hearing_reference(rows)
+    return _batch(lib.ws_hearing_v1, len(rows), array('i', (n for pair in rows for n in pair)))

@@ -226,7 +226,9 @@ class SalvagePanelRenderingTests(unittest.TestCase):
         self.term._present_salvaging_unified('SALVAGING',rows,0,data=data)
         actions={k:r for r,k in self.term._pointer_targets if k.startswith("UI_ACTION:salvage:")}
         self.assertIn("UI_ACTION:salvage:all",actions)
-        self.assertIn("UI_ACTION:salvage:filter",actions)
+        groups = {k:r for r,k in self.term._pointer_targets if k.startswith("UI_ACTION:keepgroup:")}
+        self.assertEqual({k.split(":")[-1] for k in groups}, {"Books","Gear","Weapons","Tools","Other"})
+        actions.update(groups)
         self.assertNotIn("UI_ACTION:salvage:perks",actions)
         self.assertFalse(any("act:" in k for k in actions))
         for key,rect in actions.items():

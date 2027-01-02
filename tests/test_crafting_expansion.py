@@ -75,7 +75,7 @@ class CraftingExpansionTests(unittest.TestCase):
                         self.assertEqual(len(learned),1)
                     learned_id=state.player_crafting_log[-1]['recipe_id']
                     self.assertIn(learned_id,learned)
-                    expected={iid:1 for iid,n in self.registry.recipes[learned_id].outputs.items() if n>0}
+                    expected=dict(Counter(samples))
                     self.assertEqual(inv.items,expected)
                     if crafting.recipe_is_discovered(recipe.id):
                         break

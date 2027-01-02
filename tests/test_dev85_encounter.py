@@ -28,6 +28,16 @@ class TacticalEncounterTests(TestCase):
         self.sim.visible_tiles_set.add(pos_key(x,9,0))
         return npc
 
+    def test_surrender_and_advantage_parley(self):
+        sim = self.sim
+        foe = self.resident(hp=60)
+        for verb in ('parley', 'surrender'):
+            sim.state.tactical_foe = foe.uid
+            self.assertTrue(encounter.upper_hand(sim, foe))
+            sim.execute(TacticalCommand(1, foe.uid, verb))
+            self.assertFalse(sim.state.tactical_foe)
+            self.assertEqual(foe.hp, 60)
+
     def bear(self, x=10, hp=100):
         bear = CreatureState("bear:local","core:brown_bear",x,9,0,hp,behavior="pursue",alertness=100)
         self.sim.state.creatures[bear.uid] = bear

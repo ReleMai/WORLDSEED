@@ -16,7 +16,9 @@ class PointerUI:
             if mode == 'ui' and getattr(self, '_local_sound', None):
                 self._local_sound.quiet()
                 if getattr(self, '_current_presentation', '') != 'inventory_unified':
-                    self._local_sound.play('click', .14)
+                    self._local_sound.play('unfold', .33)
+            elif mode == 'world' and getattr(self,'_input_mode',None)=='ui' and getattr(self,'_local_sound',None):
+                self._local_sound.play('shut', .31)
             live = getattr(self, '_live_panels', None)
             walking = (live and not live.clock.effective_paused and
                        {self._input_mode,mode} == {'ui','world'} and

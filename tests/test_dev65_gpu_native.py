@@ -62,7 +62,7 @@ class GPUDev65NativeTests(unittest.TestCase):
         with patch.object(term, '_panel_item_sprite', wraps=term._panel_item_sprite) as sprite:
             self.present()
             notice = term._pickups
-            self.assertEqual(notice.heading, 'CHEST LOOT')
+            self.assertEqual(notice.heading, 'LOOTED')
             self.assertEqual(notice.duration, LIFETIME + DETAIL_MS)
             self.assertTrue(any(call.args[0] == iid and call.args[2] == piece.material
                                 for call in sprite.call_args_list if len(call.args) > 2))

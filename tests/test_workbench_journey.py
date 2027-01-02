@@ -53,7 +53,7 @@ class FirstCraftTests(unittest.TestCase):
             if token == 'UI_ACTION:mix':
                 self.assertEqual((sim.state.to_dict(), sim.clock.minute, self.inv.items), before)
             if token == 'UI_ACTION:view_recipe':
-                self.assertEqual(self.inv.count('core:stone_flake'), 1)
+                self.assertEqual(self.inv.items, before[2])
                 self.assertEqual(sim.state.player_unseen_recipes, ['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
             if token == 'UI_ACTION:craft':
                 self.assertEqual(sim.state.player_unseen_recipes, ['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
@@ -66,8 +66,8 @@ class FirstCraftTests(unittest.TestCase):
             app._crafting_menu(self.ctx, term, 'discovery')
         self.assertEqual([c.args[0] for c in calls.call_args_list], [
             DiscoveryPotCommand(sim.player_id, ('core:stone',)), CraftCommand(sim.player_id, 'core:stone_flake')])
-        self.assertEqual(self.inv.count('core:stone_flake'), 3)
-        self.assertEqual(self.inv.count('core:stone'), 3)
+        self.assertEqual(self.inv.count('core:stone_flake'), 2)
+        self.assertEqual(self.inv.count('core:stone'), 4)
         self.assertEqual(frames[-1], 'discovery_pot')
         restored = LivingWorldState.from_dict(sim.state.to_dict())
         self.assertEqual(restored.player_crafting_log[-1]['recipe_id'], 'core:stone_flake')
@@ -125,8 +125,8 @@ class FirstCraftTests(unittest.TestCase):
         with patch.object(sim,'execute',wraps=sim.execute) as commands:
             app._crafting_menu(self.ctx,term)
         self.assertEqual([type(c.args[0]) for c in commands.call_args_list], [DiscoveryPotCommand,CraftCommand])
-        self.assertIn('Prototype ×1', '\n'.join(term.frames))
-        self.assertEqual(self.inv.count('core:stone_flake'),3)
+        self.assertIn('Idea recorded, samples kept', '\n'.join(term.frames))
+        self.assertEqual(self.inv.count('core:stone_flake'),2)
         self.assertFalse(term.keys)
         for frame in term.frames:
             self.assertLessEqual(len(frame.splitlines()),14,frame)

@@ -3,6 +3,11 @@
   "indoor_ambient_percent": 22,
   "sources": {
     "core:lamp_stand_piece": {"radius": 5900, "intensity": 49500},
+    "core:brick_cookstove_piece": {"radius": 5400, "intensity": 48500},
+    "core:bakery_oven_piece": {"radius": 5900, "intensity": 52500},
+    "core:hooded_forge_piece": {"radius": 5700, "intensity": 50100},
+    "core:forge_piece": {"radius": 6200, "intensity": 53000},
+    "core:kiln_piece": {"radius": 5100, "intensity": 47200},
     "core:brazier_piece": {"radius": 4800, "intensity": 45000},
     "core:house_hearth_piece": {"radius": 4500, "intensity": 42000},
     "core:mine_lamp_post_piece": {"radius": 4500, "intensity": 42000}

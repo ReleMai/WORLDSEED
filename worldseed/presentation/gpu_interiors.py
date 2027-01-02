@@ -112,6 +112,7 @@ class PreparedInterior:
     ambient: int = 0
     cell_gates: tuple = ()
     door_states: tuple = ()
+    windows: tuple = ()
 
     def hit_test(self, x: float, y: float):
         """Observational stable IDs; commands still revalidate physical reach."""
@@ -145,7 +146,7 @@ def _floor_samples(width,height,walls,rooms,ambient,sources):
 
 
 def _shade(light):
-    return round((65535-light)*(.39*24/65535))/24
+    return round((65535-light)*(.59*24/65535))/24
 
 
 def _merge_spans(rects):
@@ -378,12 +379,14 @@ def capture_interior(sim, camera):
         if workroom_doors.guest_room(plan,room):
             plaque = room.name.removeprefix("Guest bedroom ") + ("" if locked else " · Yours")
         states.append((uid,workroom_doors.opened(sim,room),plaque))
+    from .room_lights import window_views
+    windows = window_views(sim, plan, player, admitted) if not modular else ()
     return PreparedInterior(plan.uid, plan.name, plan.function,
         getattr(plan, 'floor_material', ''), getattr(plan, 'wall_material', ''),
         getattr(plan, 'floor_index', 0), getattr(plan, 'floor_count', 1),
         tuple(tiles), tuple(visible_walls), tuple(objects), tuple(actors),
         tuple(memory_tiles), tuple(memory_walls), tuple(memory_objects),
-        visible_lights,tuple(visible_wall_kinds),tuple(memory_wall_kinds),ambient,gates,tuple(states))
+        visible_lights,tuple(visible_wall_kinds),tuple(memory_wall_kinds),ambient,gates,tuple(states),windows)
 
 
 def _texture(materials, category, content_id):
@@ -528,7 +531,7 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     if show_explored_memory:
         floors(remembered,memory_clips,True)
     floors(tiles,clips,False)
-    # Static source-driven glow is never painted into unseen/private space.
+    # Source-driven glow is never painted into unseen/private space.
     # Its circle uses the exact admitted live-floor mask, not room bounds.
     for source in scene.visible_lights[:MAX_VISIBLE_HALO_SOURCES]:
         sx,sy=camera.to_screen(WorldFoot(source.x/UNIT,source.y/UNIT,z))
@@ -562,6 +565,10 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                         shadow,contact,opacity=.78)))
             scenery.append(((-1., 'wall:'+str(index)), SpriteCommand('interior-wall:'+str(index),
                 *source, bounds, wall_parts)))
+    if scene.windows and hasattr(materials, "pg"):
+        from .room_lights import panes
+        for cmd in panes(scene, materials, screen_rect):
+            scenery.append(((-.98,cmd.visual_id),cmd))
     if scene.cell_gates and hasattr(materials, "pg"):
         from .cell_gates import texture
         from .room_thresholds import gate_art
@@ -575,9 +582,8 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
                 else:
                     opened,plaque = states.get(uid,(False,""))
                     leaf,bounds = gate_art(materials.pg,bounds,camera.scale,eye,locked,opened,plaque)
-                    parts = admitted_clips(bounds)
-                    if not parts:
-                        continue
+                    # Once the sill is visible, keep its whole door anchored to it.
+                    parts = (bounds,)
                 scenery.append(((-1.,uid),SpriteCommand('interior-bars:'+uid,
                     *leaf,bounds,parts)))
     object_rows=tuple((row,False) for row in scene.objects)
@@ -586,7 +592,13 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     for row,remembered in object_rows:
         category = {'furniture': 'interiors', 'stairs': 'interior_stairs',
                     'exit': 'building_doors', 'pile': 'items'}[row.kind]
-        if deck and row.kind == "furniture" and row.uid.endswith((":helm",":mast")):
+        if (row.content_id == "core:lamp_stand_piece" and hasattr(materials, "asset")
+                and hasattr(materials, "pg")):
+            from .room_lights import lamp_style
+            from worldseed.config import PACKAGE_ROOT
+            style = lamp_style(scene.function, scene.floor_index)
+            source = materials.asset(PACKAGE_ROOT / "assets" / "lamps" / (style + ".png"), indoor_copy=True)
+        elif deck and row.kind == "furniture" and row.uid.endswith((":helm",":mast")):
             source = deck_texture(materials.pg,row.uid.rsplit(":",1)[1])
         elif row.kind == "furniture" and hasattr(materials,"pg") and not hasattr(materials,"interior"):
             from .trade_art import texture as fixture_frame, kind
@@ -614,6 +626,9 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
             a,b,c,d=bounds
             bounds=(a+dx,b+dy,c+dx,d+dy)
         object_clips=admitted_clips(bounds,remembered)
+        if (row.kind == 'exit' and not remembered and hasattr(camera, 'space')
+                and row.uid in camera.space.shell.door_uids and hasattr(materials, 'pg')):
+            object_clips = (bounds,)
         if not object_clips:
             continue
         if (row.kind=="furniture" and not remembered and scene.function=="bakery"
@@ -703,7 +718,8 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
     ground=base+ground
     commands=[replace(c,sight_mask=known_mask if c.remembered else live_mask)
               if not c.visual_id.startswith(('interior-wall:','interior-memory-wall:',
-                   'interior:','interior-memory-object:','interior-actor:'))
+                   'interior:','interior-memory-object:','interior-actor:',
+                   'interior-bars:','window:'))
               else c for c in commands]
     # Composite people in foot order above the ground-plane light and walls.
     # The player's own silhouette remains on top, as on the street.

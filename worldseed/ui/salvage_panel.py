@@ -49,6 +49,7 @@ def run_salvage_panel(ctx, term, *, browser=None, open_pack=None):
         route = nav.current
         inv = ctx.entities.get(ctx.player_id, Inventory)
         data = salvage_panel_data(ctx, inv, query=route.payload['query'], result=result)
+        data['keep_groups'] = salvage_orders.kept(route.payload)
         rows = [(iid, row['name']) for iid, row in data['items'].items()]
         if not rows:
             rows = [('__empty__', 'No salvageable items in your pack')]
@@ -83,6 +84,14 @@ def run_salvage_panel(ctx, term, *, browser=None, open_pack=None):
             status = handle(ctx.sim, term, route, choice, selected_item, salvage=True)
             if ctx.sim.state.salvaging_attempts > before and ctx.sim.state.player_salvage_log:
                 result = deepcopy(ctx.sim.state.player_salvage_log[-1])
+            continue
+        if choice.startswith("UI_ACTION:keepgroup:"):
+            group = choice.split(":")[-1]
+            if group in salvage_orders.GROUPS:
+                groups = salvage_orders.kept(route.payload)
+                groups.symmetric_difference_update((group,))
+                route.payload["keep_groups"] = tuple(sorted(groups))
+                status = "Keep during bulk salvage  ·  " + (", ".join(sorted(groups)) or "No filters")
             continue
         if choice in ("UI_ACTION:salvage:filter", "UI_ACTION:salvage:all"):
             before = ctx.sim.state.salvaging_attempts
@@ -175,12 +184,22 @@ class SalvagePanelMixin:
         pg, screen, th = self.pg, self.screen, self._theme
         x, y, w, h, cx, cy, cw = self._workbench_shell('Salvaging', 'salvaging')
         from worldseed.ui.work_queue import controls
-        self._button((cx + cw - 138, y+88, 138, 27), 'Filter [F]', 'UI_ACTION:salvage:filter')
+        step = min(105, max(34, (cw-178)//len(salvage_orders.GROUPS)))
+        start = cx+cw-step*len(salvage_orders.GROUPS)
+        for i,(group,icon) in enumerate(salvage_orders.GROUPS.items()):
+            box = pg.Rect(start+i*step,y+88,step-3,27)
+            keep = group in data.get('keep_groups', ('Books',))
+            token = 'UI_ACTION:keepgroup:'+group
+            self._button(box, '', token, prominent=keep)
+            self._draw_item_icon(icon,pg.Rect(box.x+3,box.y+1,24,24))
+            if step >= 77:
+                self._panel_text(group,(box.x+29,box.y+3,box.w-30,21),
+                                 color=th['accent'] if keep else th['muted'],max_lines=1)
         self._button((cx + cw - 104, cy, 104, 30), 'SEARCH', 'UI_ACTION:search')
         label = f"Salvaging Lv {data.get('skill_level', 0)} · XP {data.get('skill_xp', 0)}/{data.get('skill_threshold', 24)}"
         if data.get('query'):
             label += ' · Search: ' + data['query']
-        self._panel_text(label, (cx, y + 91, cw-148, 22), color=th['accent'], max_lines=1)
+        self._panel_text(label, (cx, y + 91, start-cx-4, 22), color=th['accent'], max_lines=1)
         geo = self._salvage_browser_geometry()
         grid, detail, game = geo['grid'], geo['detail'], geo['game']
         for rect in (grid, detail, game):
@@ -237,7 +256,7 @@ class SalvagePanelMixin:
                      "UI_ACTION:salvage:begin", enabled=bool(session or preview.get("quick_can_start")))
         self._button((game.x+18+half, game.bottom-45, half, 32), "Salvage all [G]",
                      "UI_ACTION:salvage:all", enabled=bool(items and not session))
-        self._draw_floating_footer(x, y, w, h, subtitle or "Select a find   /   F filters bulk orders   /   Esc returns")
+        self._draw_floating_footer(x, y, w, h, subtitle or "Lit icons keep categories   /   F bulk filters   /   Esc returns")
         self._draw_crafting_tab_tooltip()
         pg.display.flip()
         self.clock.tick(120)

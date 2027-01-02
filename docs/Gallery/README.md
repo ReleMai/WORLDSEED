@@ -21,6 +21,7 @@ Open an update to browse its clips and stills. Each preview uses the original fi
 | [Dev72 · Weather and exposure](dev72.md) | 0 | 0 | 6 |
 | [Dev73 · Surveying](dev73.md) | 0 | 0 | 3 |
 | [Dev75 · The notice board](dev75.md) | 0 | 0 | 6 |
+| [The night watch and the inn](gatehouse.md) | 1 | 1 | 9 |
 | [Gear fit](gear-fit.md) | 0 | 3 | 0 |
 | [Gear review](gear-review.md) | 0 | 0 | 11 |
 | [Gear upgrade](gear-upgrade.md) | 0 | 0 | 13 |

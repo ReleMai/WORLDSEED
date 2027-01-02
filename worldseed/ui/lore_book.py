@@ -183,11 +183,11 @@ def draw_book(term,route,rows,marks):
     tab=data['tab']
     ledger=data.get('ledger')
     if ledger:
-        _,index,details=open_spread(term)
+        cover,index,details=open_spread(term)
     else:
         # Parchment layout keeps the illustrated index under the right hand.
         active = chapter(data.get('group') or tab)
-        _,details,index=bound_spread(term,active,tuple(CHAPTERS),journal=True)
+        cover,details,index=bound_spread(term,active,tuple(CHAPTERS),journal=True)
     entry=rows[route.selected] if rows else None
     commands=[]
     if ledger:
@@ -214,6 +214,21 @@ def draw_book(term,route,rows,marks):
     _index(term,route,index,rows,marks)
     _reading(term,route,details,entry,marks)
     data['reading_box']=details
+    from .skill_binding import Turn, turn_frame
+    stamp = tab, route.selected, route.scroll, data.get('page'), data.get('group')
+    if not getattr(term,'_reduced_motion',False):
+        old = data.get('leaf')
+        if old and old[0] != stamp:
+            direction = -1 if old[0][0]==tab and old[0][1:3]>stamp[1:3] else 1
+            data['turn'] = Turn(old[1],direction,pg.time.get_ticks())
+        if not old or old[0]!=stamp:
+            data['leaf'] = stamp,term.screen.subsurface(cover).copy()
+        now=pg.time.get_ticks()
+        if turn_frame(term,cover,data.get('turn'),now):
+            term._folio_next_frame=now+16
+        else:
+            data.pop('turn',None)
+            term._folio_next_frame=0
     pg.display.flip()
 
 

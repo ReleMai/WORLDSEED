@@ -89,10 +89,13 @@ class DiscoveryPanelMixin:
         self._panel_text(f'Research   {len(placed)} / 5', (x + 35, y + 11, 148, 22), color=th['accent'])
         tabs = data.get('discovery_stations') or [{'id': '', 'name': 'Field'}]
         index = next((i for i, entry in enumerate(tabs) if entry['id'] == data.get('discovery_station')), 0)
+        if tabs[index]['id']:
+            from .gatehouse import station_icon
+            station_icon(self, tabs[index]['id'], (x+148,y+4))
         self._button((x + 181, y + 6, width - 181, 27),
                      tabs[index]['name'] + ('  ›' if len(tabs) > 1 else ''),
                      'UI_ACTION:discovery_station:' + tabs[(index + 1) % len(tabs)]['id'],
-                     enabled=len(tabs) > 1)
+                     prominent=bool(index), enabled=len(tabs) > 1)
         pitch = (width + 5) // 5
         slots = [pg.Rect(x + i * pitch, y + 39, pitch - 5, 48) for i in range(5)]
         for i, slot in enumerate(slots):
@@ -135,11 +138,11 @@ class DiscoveryPanelMixin:
                 self._panel_item_icon(outputs[0]['id'], result)
             self._bench_symbol('learned', (x + 12, y + 15))
             count=latest.get('learned_together',1)
-            title=latest['name'] if count==1 else f"{count} learned  ·  {latest['name']}"
+            title='Idea to craft '+latest['name']
             self._panel_text(title, (x + 49, y + 8, width - 84, 21), color=th['good'], max_lines=1)
             self._button((rect.right - 155, y + 36, 144, 30), 'View recipe [V]', 'UI_ACTION:view_recipe', prominent=True)
             batch = sum(item['qty'] for item in outputs)
-            self._panel_text(f'Prototype ×{len(outputs)} received',
+            self._panel_text(f'{count} learned · Kept samples',
                              (x + 49, y + 30, width - 199, 19), max_lines=1)
             self._panel_text(f'Normal batch ×{batch}',
                              (x + 49, y + 50, width - 199, 19), color=th['muted'], max_lines=1)
@@ -150,6 +153,8 @@ class DiscoveryPanelMixin:
         # Fixed header and a separate, clipped reading area even at 740 × 500.
         pg.draw.line(self.screen, th['edge'], (x, y + 78), (rect.right - 11, y + 78))
         lines = []
+        if latest and not clue:
+            lines.extend(('text', 'Needs  ·  '+need, th['accent']) for need in latest.get('requires',()))
         if material:
             lines.append(('text', material['name'], th['accent']))
             uses = material.get('known_recipes', ())

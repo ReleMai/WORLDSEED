@@ -251,6 +251,24 @@ def _marks(ui,sim,state,rect):
             occupied.setdefault(key,[]).append(box)
         return True
 
+    if state.places:
+        from .atlas_map import _prepared_settlement_skeleton
+        for mark in view.markers:
+            if mark.kind not in ("village","city","town","capital"):
+                continue
+            plan = _prepared_settlement_skeleton(sim,mark.uid)
+            for site in getattr(plan,"structures",()):
+                if site.function != "residence" or not site.entrance:
+                    continue
+                prop = sim.state.properties.get(site.uid)
+                if prop and prop.owner_uid == "player":
+                    px,py = _position(view,rect,*site.entrance)
+                    badge = pg.Rect(px-49,py-28,98,23)
+                    if rect.contains(badge) and reserve(badge):
+                        pg.draw.rect(s,PANEL,badge,border_radius=4)
+                        pg.draw.rect(s,GOLD,badge,1,border_radius=4)
+                        ui.label("Your home", badge.center, 14, GOLD, True, "center")
+                        pg.draw.circle(s,GOLD,(px,py),4)
     # Keep settlement names clear of the raised key and north rose.
     chart = ui.term._atlas_rect
     above = chart.top + (67 if state.weather or state.influence else 54)

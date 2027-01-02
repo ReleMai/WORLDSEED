@@ -141,8 +141,9 @@ class InteriorEngineTests(unittest.TestCase):
         self.assertGreater(sim.clock.minute, minute)
         self.assertIn("core:mill_flour", sim.state.player_discovered_recipes)
         self.assertEqual(sim.state.player_crafting_experiments, 1)
-        self.assertEqual(inv.count("core:wheat"), 0)
-        self.assertEqual(inv.count("core:flour"), 1)
+        self.assertEqual(inv.items, before)
+        self.assertEqual(inv.count("core:wheat"), 2)
+        self.assertEqual(inv.count("core:flour"), 0)
 
     def test_station_use_context_checks_actual_reach_and_wall_before_opening_craft_ui(self):
         from worldseed import app

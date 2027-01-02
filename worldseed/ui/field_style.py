@@ -15,7 +15,7 @@ def face(owner, size=15, *, display=False, bold=False):
     cache = owner.__dict__.setdefault('_field_faces', {})
     key = size, display, bold
     if key not in cache:
-        font = owner.pg.font.Font(str(ART / ('title.ttf' if display else 'body.ttf')), size)
+        font = owner.pg.font.Font(str(ART / ('gatehouse/Gatehouse.ttf' if display else 'body.ttf')), size)
         font.set_bold(bold)
         cache[key] = font
     return cache[key]

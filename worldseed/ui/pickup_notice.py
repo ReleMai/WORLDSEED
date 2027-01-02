@@ -22,7 +22,7 @@ def _heading(command):
     if isinstance(command, (CraftCommand, ComponentCraftCommand, DiscoveryPotCommand)):
         return 'CRAFTED'
     if isinstance(command, (TakeFromContainerCommand, StealContainerCommand, FrontierCommand)):
-        return 'CHEST LOOT'
+        return 'LOOTED'
     if isinstance(command, TacticalCommand):
         return 'RECOVERED' if command.verb == 'extract' else 'BODY LOOT'
     if isinstance(command, ProcessCarcassCommand):

@@ -599,6 +599,14 @@ class Simulation:
             result.reading_notice=examine(self,command)
             self._message(" · ".join(result.reading_notice.splitlines()))
             return result
+        if isinstance(command,ProtectStackCommand):
+            from worldseed.systems.quick_equipment import protect
+            if command.actor == self.player_id:
+                self._message(protect(self.state,self.entities.get(self.player_id,Inventory),self.registry,command.item_id))
+            return result
+        if isinstance(command,DropCommand) and command.item_id in self.state.protected_stacks:
+            self._message("Protected stack. Unlock it in your pack first.")
+            return result
         if isinstance(command,BindQuickSlotCommand):
             from worldseed.systems.quick_equipment import bind
             if command.actor == self.player_id:
@@ -707,7 +715,7 @@ class Simulation:
                               else 'No matching floor items are within reach.')
                 return result
             indoor_resolution = isinstance(command,TacticalCommand) and command.verb in (
-                "finish", "plunder", "press", "release", "loot_body", "strike", "sneak", "restrain", "capture")
+                "finish", "plunder", "press", "release", "loot_body", "strike", "sneak", "restrain", "capture", "surrender", "parley")
             if not indoor_resolution and not isinstance(command,(WaitCommand,RestCommand,EatCommand,EatMealCommand,DrinkCommand,CookMealCommand,EquipCommand,
                                        UnequipCommand,TreatWoundCommand,TreatDiseaseCommand,ReadBookCommand,FurnishHomeCommand,
                                        SetHuntingStanceCommand,ReadyWeaponCommand,ClearReadyWeaponCommand,

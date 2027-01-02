@@ -206,10 +206,12 @@ def light_description(light: int) -> str:
 
 
 def indoor_actor_visible(plan, px: int, py: int, nx: int, ny: int, minute: int, *,
-                         ambient_light: int | None = None, max_range: int = 16500) -> bool:
+                         ambient_light: int | None = None, max_range: int = 22000) -> bool:
     """Player sight uses the same target light and wall occlusion as NPC sight."""
     if not segment_clear(plan,px,py,nx,ny):
         return False
     light = indoor_light(plan,nx,ny,minute,ambient_light=ambient_light)
-    radius = max(1000,int(max_range)*detection_scale(light)//Q)
+    # Retain the close recognition limit in darkness. Lit halls get the full reach.
+    reach = min(max_range, 16500 + max(0, light - 9000) * 5500 // 15000)
+    radius = max(1000, int(reach) * detection_scale(light) // Q)
     return (nx-px)**2+(ny-py)**2 <= radius*radius

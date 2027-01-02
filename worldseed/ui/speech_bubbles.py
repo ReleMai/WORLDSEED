@@ -186,6 +186,11 @@ def draw(term, viewport, rows, anchors, names=None):
         if box.height > bounds.h:
             continue
         box.centerx = x
+        if row.tone in ("shout","pain"):
+            # Leave the active combat lane clear even as speakers turn and run.
+            box.right = x - 96
+            if box.left < bounds.left:
+                box.left = x + 96
         box.clamp_ip(bounds)
         key = (row.uid,row.space,row.until,row.text)
         start = previous.get(key, now+95*sum(k not in previous for k in starts))
@@ -205,7 +210,7 @@ def draw(term, viewport, rows, anchors, names=None):
             fill, edge, color = INK.get(row.tone,INK["normal"])
             shake = row.tone in ("shout","pain") and not reduced and area.h == box.h
             # A single speaker gets a short pointer. Crowds use paired markers.
-            if len(stack)==1 and 0 < y-area.bottom <= 16 and area.h == box.h:
+            if len(stack)==1 and box.left <= x <= box.right and 0 < y-area.bottom <= 16 and area.h == box.h:
                 tip = max(box.left+11,min(x,box.right-11))
                 tail = ((tip-5,box.bottom-1),(x,y-2),(tip+5,box.bottom-1))
                 pg.draw.polygon(screen,fill,tail)

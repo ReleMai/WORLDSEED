@@ -47,28 +47,33 @@ def ornament(pg, canvas, x, y, extent, radius):
     pg.draw.polygon(canvas, GOLD, [(x-radius,y),(x,y-radius),(x+radius,y),(x,y+radius)])
 
 
-def mosaic():
-    """A decorative relief inlaid one tile at a time, never a location preview."""
+def mosaic(world=None, center=None):
+    """Private loader snapshot of already completed cells, never a world read by the renderer."""
+    from worldseed.core.coords import split_world
     rows = []
-    inks = ((29,71,93),(42,115,135),(83,166,169),(223,190,129),
-            (141,171,97),(87,137,85),(50,98,76),(129,125,115),(203,194,167),(250,239,200))
     for i in range(-13,14):
         for j in range(-13,14):
-            r = (i*i+j*j)**.5
-            # Tributaries, broken coast, two snowlines and one little green basin.
-            coast = r + 1.8*sin(i*.7) + 1.4*cos(j*.56) + .8*sin((i-j)*.81)
-            floor = 4.8 + 1.2*sin(i*.7+j*.38) + cos(j*.87)
-            hills = max(0,5-abs(i+4)-abs(j+6)) + max(0,4-abs(i-6)-abs(j+4))
-            river = abs(i-1-2.4*sin(j*.44))
-            level = min(9,int(floor+hills))
-            if coast > 10.5:
-                level = max(0,3-int((coast-10.5)*.84))
-            if river < (1.6 if j>5 else .74):
-                level = min(level,1 if j>4 else 2)
-            ink = inks[level]
-            rank = max(abs(i),abs(j)) + .72*sin(i*14.6+j*45.1) + r*.23
-            rows.append((rank,i,j,ink))
-    return sorted(rows)
+            color = (24,48,54)
+            if world is not None:
+                key,x,y = split_world(center.moved(i*6,j*6))
+                chunk = world.cache.peek(key)
+                if chunk is not None:
+                    tid = world.registry.terrain_id(chunk.get(x,y))
+                    color = terrain_ink(tid)
+            rows.append((max(abs(i),abs(j)),i,j,color))
+    return tuple(sorted(rows))
+
+
+def terrain_ink(tid):
+    for names, ink in (
+        (('deep','ocean'),(30,68,102)), (('river','water','lake','sea','stream'),(63,150,182)),
+        (('ice','snow','glacier'),(225,237,222)), (('desert','sand','beach','dune'),(222,183,114)),
+        (('forest','wood','pine','jungle'),(45,91,69)), (('marsh','swamp'),(69,113,104)),
+        (('mountain','stone','rock','cliff','cave'),(143,134,123)), (('road','path'),(166,122,83)),
+        (('hill','shrub'),(108,130,71)), (('steppe','savanna'),(191,168,86))):
+        if any(name in tid for name in names):
+            return ink
+    return (143,172,92)
 
 
 class LoadingArt:
@@ -129,8 +134,11 @@ class LoadingArt:
         pg.draw.rect(screen,(141,115,75),edge,1)
         for x,y in (edge.topleft,edge.topright,edge.bottomleft,edge.bottomright):
             pg.draw.rect(screen,GOLD,(x-n(2),y-n(2),n(5),n(5)))
-        count = int(len(self.cells)*value)
-        for k,(_,i,j,color) in enumerate(self.cells):
+        from .gatehouse import border
+        border(pg, screen, edge.inflate(n(48),n(42)), "land")
+        cells = getattr(term, '_loading_cells', None) or self.cells
+        count = int(len(cells)*value)
+        for k,(_,i,j,color) in enumerate(cells):
             if k >= count:
                 ink = (24,48,54)
             elif not still and value<1 and k > count-21:
@@ -157,6 +165,10 @@ class Progress:
     def __init__(self):
         self.latest = ("Preparing world", 0., "")
         self.database = None
+        self.cells = ()
+
+    def terrain(self, world, center):
+        self.cells = mosaic(world, center)
 
     def __call__(self, phase, value, detail=""):
         self.latest = (phase, min(1.,max(0.,float(value))), detail)
@@ -193,6 +205,7 @@ def load(term, selection, prepare, announce, *, on_close=None):
                 except WindowCloseRequested:
                     # Don't abandon an open SQLite transaction or repeat startup.
                     closing = True
+                term._loading_cells = status.cells
                 phase, value, detail = status.latest
                 now = monotonic()
                 # Ease discrete loader updates without claiming future progress.
@@ -209,6 +222,7 @@ def load(term, selection, prepare, announce, *, on_close=None):
                 raise WindowCloseRequested()
             announce(*status.latest)
         result = job.result()
+        term._loading_cells = status.cells
         if closing:
             if on_close is not None:
                 on_close(result)
@@ -222,3 +236,4 @@ def load(term, selection, prepare, announce, *, on_close=None):
         raise
     finally:
         term._loading_art = None
+        term._loading_cells = ()

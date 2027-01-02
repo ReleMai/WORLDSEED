@@ -563,7 +563,10 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
                 pos=_relocate_spawn_after_hydrology(world,pos,spawn_resources)
         elif village_target is not None:
             pos=_village_gateway_spawn(world,seed,reg,village_target)
-        def terrain_progress(i,total,detail):emit('Carving rivers / shaping terrain',0.22+0.33*(i/max(1,total)),f'{detail}  •  {i}/{total} chunks')
+        def terrain_progress(i,total,detail):
+            if hasattr(progress,"terrain") and (i==total or i%4==1):
+                progress.terrain(world,pos)
+            emit('Carving rivers / shaping terrain',0.22+0.33*(i/max(1,total)),f'{detail}  •  {i}/{total} chunks')
         # Keep the prepared watershed footprint above intact. Only bake the
         # near field of terrain and resource tiles before handing over control.
         radius=min(radius, max(3, LOAD_WARM_CHUNK_RADIUS))
@@ -581,7 +584,10 @@ def _open_world(sel,progress,prepare_world,*,workshop_db=None,tried=None,reloadi
             hydrology.prepare_world_bounds(*bounds,persist=True,progress=hydro_warm)
             world.generator.attach_hydrology(hydrology)
             world.prepare_coastal_mouths(bounds)
-        def warm_terrain(i,total,detail):emit('Warming nearby terrain',0.24+0.28*(i/max(1,total)),f'{detail}  •  {i}/{total}')
+        def warm_terrain(i,total,detail):
+            if hasattr(progress,"terrain") and (i==total or i%4==1):
+                progress.terrain(world,pos)
+            emit('Warming nearby terrain',0.24+0.28*(i/max(1,total)),f'{detail}  •  {i}/{total}')
         world.warm_region(pos,warm,warm_terrain)
         def warm_resources(i,total,detail):emit('Warming nearby resources',0.52+0.30*(i/max(1,total)),f'{detail}  •  {i}/{total}')
         spawn_resources.pre_generate(pos,warm,warm_resources,persist=True)
@@ -2438,7 +2444,7 @@ def _transfer_contents(ctx,term,container):
         if choice.startswith('UI_STANCE:'):
             stance=choice.split(':',1)[1]
             if stance in ('normal','stalk','aggressive'):
-                sim.execute(SetHuntingStanceCommand(pid,stance))
+                sim.execute(SetHuntingStanceCommand(pid,'normal' if sim.state.player_hunting_stance == stance else stance))
                 status=sim.log[-1].message if sim.log else 'Movement stance updated.'
                 # Replace the cached world frame even when the clock is paused.
                 live = getattr(term, '_live_panels', None)
@@ -4041,6 +4047,8 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
     while True:
         inv=ctx.entities.get(pid,Inventory);route=nav.current
         data=_inventory_ui_data(reg,inv,sim)
+        for stack,info in data['items'].items():
+            info['protected'] = info.get('iid',stack) in sim.state.protected_stacks
         visible_items=visible_stacks(reg,data['items'],active_filter,query,order)
         data.update(query=query,sort=order)
         rows=[(iid,f"{meta['name']} x{meta['count']}") for iid,meta in visible_items]
@@ -4120,7 +4128,10 @@ def _inventory_menu(ctx:GameContext,term:Terminal,*,focus_book:str='')->str:
             action_amount=max(1,(count+1)//2)
             status=f'Quantity set to half: {action_amount} of {count}. Drop or store will use that amount.'
             continue
-        if action=='drop':
+        if action=='protect':
+            from worldseed.sim.commands import ProtectStackCommand
+            sim.execute(ProtectStackCommand(pid,selected_iid))
+        elif action=='drop':
             sim.execute(DropCommand(pid,selected_iid,min(action_amount,count),copy_id))
         elif action in ('store','quick_store'):
             if not data['near_storage']:
@@ -5671,7 +5682,8 @@ def run_game(ctx:GameContext,term:Terminal)->str:
                     last = activate(ctx, term, intent)
                     continue
                 if intent.kind=='stance':
-                    ctx.sim.execute(SetHuntingStanceCommand(ctx.player_id,str(intent.value)))
+                    mode = str(intent.value)
+                    ctx.sim.execute(SetHuntingStanceCommand(ctx.player_id,'normal' if ctx.sim.state.player_hunting_stance == mode else mode))
                     last=ctx.sim.log[-1].message if ctx.sim.log else ''
                     continue
                 if intent.kind=='console':_world_console(ctx,term);continue

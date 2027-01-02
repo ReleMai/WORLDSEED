@@ -127,13 +127,14 @@ class CraftedItemLifecycleTests(unittest.TestCase):
         self.assertEqual((state.to_dict(), inv.items), before)
         self.assertIsNone(artifacts.best_owned(component.base_item))
 
-    def test_experiment_and_component_design_retire_inputs(self):
+    def test_research_keeps_the_original_and_component_design_retires_inputs(self):
         state, artifacts, stone = self.make('core:stone')
         state.player_crafting_discovery_enabled = True
         crafting = CraftingSystem(state, self.registry, artifacts)
         inv = Inventory({'core:stone': 1})
         self.assertTrue(crafting.combine_in_pot(('core:stone',), inv, b'lifecycle-pot', 40)[0])
-        self.assertNotIn(stone.uid, state.artifacts)
+        self.assertIs(state.artifacts[stone.uid],stone)
+        self.assertEqual(inv.items,{"core:stone":1})
         state, artifacts, wood = self.make('core:wood')
         state.player_knowledge += ['tech:smelting', 'tech:steelmaking']
         crafting = CraftingSystem(state, self.registry, artifacts)

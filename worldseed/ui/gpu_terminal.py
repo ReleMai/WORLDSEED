@@ -500,6 +500,9 @@ class GpuTerminal(PygameTerminal):
         from worldseed.presentation.local_sound import work_cue
         if getattr(self, "_local_sound", None):
             tool_cue = {'chop':'chop','mine':'pick'}.get(self._gesture.action)
+            if type(command).__name__ == "FishingCommand":
+                self._local_sound.score.fishing_until = time.monotonic()+35.
+                self._local_sound.score.update(self._local_sound,"fish",time.monotonic())
             self._local_sound.play(tool_cue or work_cue(command, self._snapshot))
         from worldseed.presentation.action_resource_fade import capture_resource_fade
         self._action_resource_fade=capture_resource_fade(command,self._snapshot,
@@ -666,6 +669,14 @@ class GpuTerminal(PygameTerminal):
         vit = entities.try_get(player_id, Vitals) or Vitals()
         forester_hud.draw(self, sim, vit, message, place, dict(snapshot.weather))
         self._draw_target_overlays(snapshot,viewport,camera,cursor,combat_overlay,stealth_overlay)
+        from worldseed.presentation.audible_motion import listen
+        cue = listen(self,sim,snapshot)
+        if cue:
+            note = self.small_font.render(cue,True,(253,221,146))
+            box = note.get_rect(midtop=(viewport.centerx,viewport.y+106)).inflate(26,12)
+            pg.draw.rect(self.screen,(20,36,38),box,border_radius=6)
+            pg.draw.rect(self.screen,(195,150,70),box,1,border_radius=6)
+            self.screen.blit(note,note.get_rect(center=box.center))
         if snapshot.meters or snapshot.fires:
             from .fire_controls import gauge
             gauge(self,snapshot,viewport)

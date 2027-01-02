@@ -23,7 +23,9 @@ def choices(sim, target, route):
         from worldseed.systems.frontier_actions import choices as terms
         return [("terms:"+action,line) for action,line in terms(sim,target)]+[("back","Back")]
     if key == "tavern":
-        return [(f"tavern:{i}", line) for i, (line, _) in enumerate(route.payload["terms"])] + [("back", "Back")]
+        room = route.payload.get("room")
+        return [(f"tavern:{i}", line) for i, (line, cmd) in enumerate(route.payload["terms"])
+                if not room or cmd.item_id == room] + [("back", "Back")]
     if key == "chat":
         lessons = language_talk.choices(sim, target)
         if any(language.level(sim.state,code)<100 for code in language_talk.study_codes(sim.state,target)):
@@ -41,7 +43,7 @@ def choices(sim, target, route):
             return [("introduce","Introduce yourself"), ("confront","Confront")]
         rows = list(PURPOSES.items()) + lessons
         if target.occupation == "innkeeper":
-            rows.insert(0, ("tavern", "Food and rooms for rent"))
+            rows[0:0] = [("tavern", "Do you have a room for the night?"), ("inn_food", "What’s on the menu?")]
         if target.workplace_id:
             from worldseed.systems.workplace_hiring import supervisor
             if board := supervisor(sim, target):
@@ -62,7 +64,7 @@ def choices(sim, target, route):
         rows = [*conversation.LOCAL.items(), ("resources","What goods come from your town?"),
                 ("surroundings",conversation.QUESTIONS["surroundings"])]
         if not language.barrier(sim.state,target,"place"):
-            rows.insert(1, ("places", "Find a board, shop or farm"))
+            rows.insert(1, ("places", "Could you point me to a shop, farm or noticeboard?"))
         return [(k, line) for k, line in rows if k=="places" or not language.barrier(sim.state, target, k)]
     if key == "rapport":
         rows = [("rapport:"+k, line) for k,line in rapport.choices(target, sim.clock.minute)]
@@ -74,7 +76,7 @@ def choices(sim, target, route):
     if key == "personal":
         rows = [(k, line) for k,line in conversation.PERSONAL.items()
                 if k not in ("bluff","flatter") and not language.barrier(sim.state,target,k)]
-        rows.extend([("rapport","Improve relationship"), ("gift","Offer a gift")])
+        rows.extend([("rapport","Can we talk for a moment?"), ("gift","Offer a gift")])
         if language.barrier(sim.state,target):
             return rows
         if any(language.level(sim.state,code)<100 for code in language_talk.study_codes(sim.state,target)):
@@ -91,14 +93,14 @@ def choices(sim, target, route):
         if sim.interiors.player_presence():rows.append(("punch","Throw a punch"))
         return rows
     if key == "trade":
-        rows = [("buy","What can you sell me?"), ("sell","Will you buy something?"),
+        rows = [("buy","May I see what you’re selling?"), ("sell","Would you take a look at my goods?"),
                 ("market_news",conversation.QUESTIONS["market_news"]), ("jobs","Do you have work for me?")]
         if target.occupation == "farmer":
             from worldseed.systems.harvest_rights import offer
             if job := offer(sim, target):
                 rows.append(("harvest_job", job))
         if target.occupation == "innkeeper":
-            rows[0] = ("tavern", "Food and rooms for rent")
+            rows.extend([("tavern", "May I see the rooms?"), ("inn_food", "What’s on the menu?")])
         if language.barrier(sim.state,target):
             return [row for row in rows if not language.barrier(sim.state,target,row[0])]
         if target.occupation == "merchant":
@@ -111,7 +113,7 @@ def choices(sim, target, route):
         rows.append(("guild", conversation.QUESTIONS["guild"]))
         town = sim.state.settlements.get(target.settlement_id)
         if town and (target.occupation in ("merchant", "farmer", "steward") or target.uid in town.property_owners.values()):
-            rows.append(("deeds", "Fields, buildings and rent"))
+            rows.append(("deeds", "Which homes and properties are available?"))
         return rows
     if key == "gift":
         rows = []
@@ -182,7 +184,11 @@ def speak(ctx, term, target):
     nav = NavigationStack(RouteState("chat", "Conversation", payload={"reply":conversation.greeting(sim, target)}))
     native = hasattr(term, "_floating_feature_shell")
     portrait = app._npc_portrait(sim, target)
+    if getattr(term, '_local_sound', None):
+        from worldseed.presentation.score import voice
+        term._local_sound.play(voice(target,'hail'),.62,interval=5.)
     last = app.UI_BACK
+    topics = set()
     while conversation.speaker(sim, uid) is target:
         route = nav.current
         payload = route.payload
@@ -230,11 +236,50 @@ def speak(ctx, term, target):
                 data["opening"] += "\nSmall talk 25% · Trade and local basics 40% · Details 75%"
         if route.route_id == "gift":
             data["items"] = {f"item:{i}":lot.item for i,lot in enumerate(payload["offers"])}
+        if native:
+            if route.route_id in ("chat", *PURPOSES) and known and not foreign:
+                if route.route_id == "chat":
+                    topics = set(dict(rows))
+                data["tabs"] = [(k,v) for k,v in (("local","Town"), ("trade","Trade"),
+                    ("personal","Personal"), ("confront","Conflict")) if k in topics]
+            if route.route_id == "deeds" or route.route_id == "tavern" and payload.get("rooms"):
+                from . import property_maps
+                reader = property_maps.land if route.route_id == "deeds" else property_maps.lodging
+                data.update(plan_map=reader(sim,target,route),offers=[v for k,v in rows if k != "back"],
+                            plot_indexes=[int(k.split(":")[1]) for k,_ in rows if k != "back"])
+            if len(rows)>1:
+                rows = [(k,v) for k,v in rows if (k,v) != ("back","Back")]
+            elif rows == [("back","Back")]:
+                rows = [("back","Nothing available today")]
+            data["start_button"] = nav.depth > 1
         choice = app._stack_menu(term, nav, rows,
                                  presentation="conversation" if native else "npc_dialogue",
                                  presentation_data=data)
         if choice is None:
+            if getattr(term, '_local_sound', None):
+                term._local_sound.play(voice(target,'bye'),.50,interval=6.)
             return last
+        if native and choice.startswith("UI_ACTION:plot:") and data.get("plan_map"):
+            index = choice.split(":")[-1]
+            if index.isdigit():
+                if payload.get("rooms") and int(index) < len(payload["terms"]):
+                    payload["room"] = payload["terms"][int(index)][1].item_id
+                    route.selected = route.scroll = 0
+                elif int(index) < len(rows):
+                    route.selected = int(index)
+            continue
+        if native and choice.startswith("UI_ACTION:chat:"):
+            topic = choice.split(":")[-1]
+            if topic == "root":
+                nav.reset_to_root()
+                continue
+            if topic not in dict(data.get("tabs",())):
+                continue
+            nav.reset_to_root()
+            route = nav.current
+            payload = route.payload
+            choice = topic
+            rows = choices(sim,target,route)
         if choice == "__BACK__":
             continue
         if choice == "UI_ACTION:portrait_zoom" and native:
@@ -259,9 +304,18 @@ def speak(ctx, term, target):
             branch = town_directions.script()["places"]
             nav.push(RouteState("places", line, payload=dict(reply=branch["text"],question=branch["label"])))
             continue
-        if choice == "tavern":
+        if choice in ("tavern","inn_food"):
             from .tavern import counter
-            nav.push(counter(sim, target))
+            offer = counter(sim, target)
+            rooms = choice == "tavern"
+            offer.payload.update(rooms=rooms, terms=[(v,c) for v,c in offer.payload["terms"]
+                                                      if (c.subject == "inn_room") == rooms])
+            if rooms and offer.payload["terms"] and native:
+                offer.payload["room"] = offer.payload["terms"][0][1].item_id
+            offer.title = "Rent a room" if rooms else "Food and drink"
+            if not rooms:
+                offer.payload["reply"] = "What would you like?" if offer.payload["terms"] else "The kitchen is closed."
+            nav.push(offer)
             continue
         if choice.startswith("tavern:"):
             text, cmd = payload["terms"][int(choice.split(":")[1])]
@@ -327,6 +381,8 @@ def speak(ctx, term, target):
             nav.push(RouteState(choice, line, payload={"reply":payload["reply"], "question":payload.get("question","")}))
             continue
         if choice in ("buy","sell"):
+            if getattr(term, "_local_sound", None) and target.sex == "male":
+                term._local_sound.play("oath_trade",.48,interval=10.)
             from .counter_trade import trade_with_person
             reply = trade_with_person(ctx,term,nav,target,choice)
         elif choice == "gift":
@@ -359,7 +415,12 @@ def speak(ctx, term, target):
                 return reply
             line = payload["confirm"]
             nav.back()
-            if nav.current.route_id in ("deeds", "tavern"):
+            if nav.current.route_id == "deeds" and command.subject == "buy_building" and native:
+                fresh = land_titles.offers(sim,target)
+                nav.current.payload["deeds"] = fresh
+                nav.current.selected = next((i for i,d in enumerate(fresh)
+                                             if d.parcel == command.item_id.split("|")[0]),0)
+            elif nav.current.route_id in ("deeds", "tavern"):
                 nav.back()
             if nav.current.route_id == "gift":
                 offers = personal_trade.offers(sim, target, command.subject)

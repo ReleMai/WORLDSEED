@@ -108,6 +108,9 @@ class TitleScreen:
         self.art.draw(self, *self.frame)
 
     def animate(self, now):
+        if getattr(self.term,"_local_sound",None):
+            from time import monotonic
+            self.term._local_sound.score.update(self.term._local_sound,"harbor",monotonic())
         if (self.frame and self.page in ('home', 'world') and not self.term._reduced_motion
                 and getattr(self.term, '_focused', True) and now - self.art.last_frame >= 45):
             self.art.draw(self, *self.frame)
@@ -182,6 +185,12 @@ class TitleScreen:
             while self.nav.can_go_back and self.page != target:
                 self.nav.back()
             return
+        if choice == 'UI_ACTION:clear' and page == 'training':
+            d.preset = 'Custom'
+            d.build = {key: [] if key == 'talents' else {row[0]: minimum for row in defs}
+                       for key,(defs,_,minimum,_) in POOLS.items()}
+            self.message = 'Choose a pool to spend points.'
+            return
         if choice == 'UI_ACTION:next':
             return self._advance()
         if choice == 'UI_ACTION:name':
@@ -231,6 +240,9 @@ class TitleScreen:
     def run(self):
         term = self.term
         term._title_screen = self
+        if getattr(term,'_local_sound',None):
+            from time import monotonic
+            term._local_sound.score.update(term._local_sound, 'harbor', monotonic())
         term._set_input_mode('ui')
         term._current_presentation = 'title'
         term._ui_context = term._menu_header_base = None

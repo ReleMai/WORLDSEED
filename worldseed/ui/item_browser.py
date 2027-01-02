@@ -316,8 +316,9 @@ class ItemPanelMixin:
                     else:self._panel_text(label,pg.Rect(rect).inflate(-8,-8),color=(213,184,147),max_lines=1)
                 use_label = str(m.get('use_label','Use')).removeprefix('Use · ')
                 action((detail.x+12,action_top+60,aw,30),use_label+' [U]','UI_ACTION:use',m.get('can_use',False))
-                action((detail.x+17+aw,action_top+60,aw,30),'Drop [X]','UI_ACTION:drop',True)
-                action((detail.x+12,action_top+97,detail.w-24,30),'Store [E]' if data.get('near_storage') else 'No storage nearby','UI_ACTION:store',bool(data.get('near_storage')))
+                action((detail.x+17+aw,action_top+60,aw,30),'Drop [X]','UI_ACTION:drop',not m.get('protected'))
+                action((detail.x+17+aw,action_top+97,aw,30),'Unlock stack' if m.get('protected') else 'Protect stack','UI_ACTION:protect',True)
+                action((detail.x+12,action_top+97,aw,30),'Store [E]' if data.get('near_storage') else 'No storage','UI_ACTION:store',bool(data.get('near_storage')))
         else:self._panel_text('Select an item to see its details.',detail.inflate(-24,-36),color=(213,184,147))
         self._panel_text('Right-click for actions   ·   Arrows to select   ·   Shift-click to store   ·   Esc closes',
                          (x+47,y+h-34,w-94,21),color=(238,206,157),center=True,max_lines=1)

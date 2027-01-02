@@ -72,7 +72,8 @@ def draw(term, box, title, elapsed, total, fraction, interruptible=False):
     stamp = f"{elapsed}/{total} min"
     if sim:
         minute = sim.clock.minute % 1440
-        stamp += f"   {minute // 60:02d}:{minute % 60:02d}"
+        from worldseed.core.clock import civil_time
+        stamp += "   "+civil_time(minute)
     if warning and box.w > 470:
         stamp = reserve_warning(warning) + "    " + stamp
     summary = font.render(stamp, True, accent)

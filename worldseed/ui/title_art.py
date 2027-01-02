@@ -25,7 +25,6 @@ class TitleArt:
         self.last_frame = 0
         self.fonts = {}
         self.character = None
-        self._mode_plates = None
 
     def n(self, value):
         return round(value * self.scale)
@@ -36,7 +35,7 @@ class TitleArt:
     def font(self, size, serif=False):
         key = max(1, self.n(size)), serif
         if key not in self.fonts:
-            path = ASSETS / ('title.ttf' if serif else 'body.ttf')
+            path = ASSETS / ('gatehouse/Gatehouse.ttf' if serif else 'body.ttf')
             self.fonts[key] = self.pg.font.Font(str(path), key[0])
         return self.fonts[key]
 
@@ -250,13 +249,17 @@ class TitleArt:
         self.pg.draw.rect(self.screen,(158,115,65),rect.inflate(-14,-14),1)
         self.text(d.preset,self.box(787,180,0,0).topleft,25,(72,44,23),serif=True,align='center')
         self.text('Starting skills',self.box(645,228,0,0).topleft,17,(130,58,32))
-        for i,(k,n) in enumerate(sorted(d.build['skills'].items(),key=lambda kv:-kv[1])[:5]):
+        for i,(k,n) in enumerate(sorted(((k,n) for k,n in d.build['skills'].items() if n),key=lambda kv:-kv[1])[:5]):
             y=266+i*43
             self.text(k.replace('_',' ').title(),self.box(645,y,0,0).topleft,17,INK,limit=self.n(144))
             for j in range(10):
                 self.diamond(*self.box(794+j*11,y,0,0).topleft,4,(48,83,50) if j<n else (186,151,96))
             self.text(str(n),self.box(925,y,0,0).topleft,18,INK,align='center')
-        self.block(row.hint,615,520,345,size=16,lines=4)
+        self.text("Choose any of "+str(len(d.build['skills']))+" skills",self.box(38,425,0,0).topleft,20,GOLD,serif=True)
+        self.block("Start from a profession or clear the board. Spend your points across trades, fighting styles and lore.",38,448,540,size=17,lines=3)
+        self.button(self.box(616,551,190,43),'Clear points','UI_ACTION:clear')
+        self.text('Unspent  '+str(sum(d.left(k) for k in POOLS)), self.box(825,571,0,0).topleft,17,GOLD)
+
 
     def _panel(self, menu, rows, selected, start, total):
         from worldseed.ui.title_screen import STEPS, NEXT
@@ -265,13 +268,17 @@ class TitleArt:
         veil = pg.Surface(self.screen.get_size(),pg.SRCALPHA)
         veil.fill((7,21,16,134))
         self.screen.blit(veil,(0,0))
-        frame(self.term,rect,106)
-        self.text(menu.nav.current.title, self.box(38, 63, 0, 0).topleft, 35, IVORY, serif=True)
+        if page in STEPS or page in POOLS:
+            from .gatehouse import border
+            border(pg, self.screen, rect, 'map' if page == 'world' else 'folk')
+        else:
+            frame(self.term,rect,106)
+        self.text(menu.nav.current.title, self.box(56, 63, 0, 0).topleft, 35, IVORY, serif=True)
         if page in STEPS or page in POOLS:
             current = 'training' if page in POOLS else page
             for j, label in enumerate(('World', 'Appearance', 'Training', 'Review')):
                 color = GOLD if STEPS[j] == current else MUTED
-                x = 460 + j*134
+                x = 427 + j*134
                 self.text(f'0{j+1}  {label}', self.box(x,63,0,0).topleft, 17, color)
                 if j < STEPS.index(current) or (page in POOLS and current == STEPS[j]):
                     self.term._ui_target(self.box(x-6,41,121,47), 'UI_ACTION:step:'+STEPS[j])

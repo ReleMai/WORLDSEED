@@ -151,7 +151,7 @@ def terminal_experiment(term, nav, sim, reg, inv, nearby, submit, order_detail):
             if latest:
                 actions.append(('view', f"View recipe · {latest['name']}"))
             if data['state'] == 'ready':
-                actions.append(('mix', 'Try this mix · spends samples on success'))
+                actions.append(('mix', 'Research this mix · keep samples'))
             if len(tabs) > 1:
                 actions.append(('station', 'Change site · ' + tabs[(index + 1) % len(tabs)]['name']))
             for i, iid in enumerate(samples):
@@ -184,7 +184,7 @@ def terminal_experiment(term, nav, sim, reg, inv, nearby, submit, order_detail):
                 if rid:
                     outputs = reg.recipes[rid].outputs
                     count = 1+len(sim.state.player_crafting_log[-1].get('also_learned',()))
-                    feedback = f'Prototype \u00d7{len(outputs)} received   /   {count} learned'
+                    feedback = f'Idea recorded, samples kept   /   {count} learned'
                 else:
                     feedback = clue or outcome
                 tray.selected = 0

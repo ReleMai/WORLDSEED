@@ -18,12 +18,12 @@ def counter(sim, npc):
                 sim.player_id, npc.uid, row.subject, row.key, price, count)))
     stay = taverns.active(sim.state, sim.clock.minute)
     if not taverns.on_duty(sim, npc):
-        reply = "Meet me inside the tavern between 07:00 and 21:30."
+        reply = "Meet me inside the tavern between 7 AM and 9:30 PM."
     elif stay:
         remaining = stay["until"] - sim.clock.minute
-        reply = f"You already have a room. Checkout at 10:00, in {remaining//60}h {remaining%60}m."
+        reply = f"You already have a room. Checkout at 10 AM, in {remaining//60}h {remaining%60}m."
     elif any(c.subject == "inn_room" for _, c in terms):
-        reply = "Rooms are upstairs. Use your bed to sleep. Checkout is at 10:00."
+        reply = "Rooms are upstairs. Use your bed to sleep. Checkout is at 10 AM."
     else:
         reply = "No upstairs room is available today."
     if taverns.on_duty(sim, npc):

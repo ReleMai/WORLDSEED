@@ -98,7 +98,7 @@ class TaggedCraftingTests(unittest.TestCase):
         self.assertIn(recipe,system.pot_candidates(('core:plant_scraps',),inv))
         ok,message,_=system.combine_in_pot(('core:plant_scraps',),inv,b'tag-discovery',minute=42)
         self.assertTrue(ok,message)
-        self.assertEqual(inv.count('core:plant_scraps'),0)
+        self.assertEqual(inv.items,{'core:plant_scraps':1})
         self.assertEqual(state.player_crafting_log[-1]['minute'],42)
         self.assertEqual(state.player_crafting_log[-1]['ingredients'],['core:plant_scraps'])
 

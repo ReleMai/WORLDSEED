@@ -76,7 +76,8 @@ def _show(t,sim,pick,data,note):
     from .quick_equipment import prompt_key
     pg=t.pg
     t._current_presentation='encounter'
-    time=f'{sim.clock.minute//60%24:02}:{sim.clock.minute%60:02}'
+    from worldseed.core.clock import civil_time
+    time=civil_time(sim.clock.minute)
     x,y,w,h,l,top,width=t._floating_feature_shell('encounter','Combat',f'Your turn   /   {time}',show_heading=False)
     t._panel_reset_input_regions()
     bottom=y+h-16
@@ -173,6 +174,10 @@ def _show(t,sim,pick,data,note):
         elif not animal:
             hostile=target.uid in assault_response.opponents(sim.state)
             title=f'Parley  {encounter.parley_chance(sim,target)}%' if hostile else 'Talk'
+            if hostile:
+                if encounter.upper_hand(sim,target):
+                    title = 'Parley · Talk'
+                buttons.append(('surrender','Surrender',False))
             buttons.append(('parley',title,False))
         if allies and not pick.attack_fallen:
             order=sim.state.party_order
@@ -218,7 +223,7 @@ def _resolve(sim,pick,data,key):
     if key.startswith('style:') and key[6:] in fighting.STYLES:pick.style=key[6:]
     if intent.kind=='actions':key='advance' if fighting.distance(sim,target)>q.reach else 'strike'
     if pick.ambush and key=='strike':key='sneak'
-    if key in ('strike','sneak','advance','withdraw','parley','focus','retreat','follow'):
+    if key in ('strike','sneak','advance','withdraw','parley','surrender','focus','retreat','follow'):
         if pick.attack_fallen and key=='strike':
             key='strike_fallen'
         return TacticalCommand(sim.player_id,pick.uid,key,pick.weapon,pick.part,pick.move,pick.style)
@@ -292,6 +297,10 @@ def panel(ctx,t,uid='',*,initial='open'):
             if data:
                 target=data[0]
                 counter='pounce' if isinstance(target,CreatureState) else encounter.npc_move(sim,target)[1].motion
+            talks = (key=='parley' and data and not isinstance(target,CreatureState)
+                     and encounter.upper_hand(sim,target))
+            if getattr(t,'_local_sound',None) and getattr(command,'verb','') in ('strike','sneak','strike_fallen'):
+                t._local_sound.play('cut',.42)
             result=sim.execute(command)
             note=sim.log[-1].message if sim.log else ''
             if before==sim.turn:continue
@@ -345,5 +354,8 @@ def panel(ctx,t,uid='',*,initial='open'):
                 pick.attack_fallen=False
                 continue
             if sim.interiors.player_presence() and verb in ("strike","sneak"):continue
+            if talks and not sim.combat_active():
+                from worldseed import app
+                return app._talk_action(ctx,t,target.uid)
             if not sim.combat_active() and verb!='advance':return note
     return note

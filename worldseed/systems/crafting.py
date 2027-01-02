@@ -274,7 +274,7 @@ class CraftingSystem:
         return result
 
     def combine_in_pot(self,items:tuple[str,...],inv:Inventory,world_seed:bytes,minute:int=0,station_id:str="",*,received=None) -> tuple[bool,str,int]:
-        """One paid trial produces one seeded prototype, even if it teaches several recipes."""
+        """Study a sample without consuming stock. Production goes through normal crafting."""
         if not self.state.player_crafting_discovery_enabled:
             return False,'This world uses the legacy crafting catalog.',5
         if not self._valid_samples(items, inv):
@@ -302,11 +302,6 @@ class CraftingSystem:
             name=station.name if station else recipe.station.split(':')[-1].replace('_',' ').title()
             self.state.player_crafting_experiments=attempt+1
             return True,f'I could probably make something with this at a {name}. Hint added to known hints.',3
-        counts=Counter(items)
-        inv.consume(dict(counts))
-        from worldseed.systems.crafting_quality import retire_consumed_artifacts
-        retire_consumed_artifacts(self.state,self.registry,counts,minute=minute,reason='Used in crafting experiment')
-        if self.metallurgy:self.metallurgy.consume_inputs(dict(counts),'player')
         learned={r.id for r in ready} if len(items)==1 else {recipe.id}
         self._record_recipes(learned)
         self.state.player_crafting_experiments=attempt+1
@@ -315,25 +310,9 @@ class CraftingSystem:
             entry["also_learned"]=sorted(learned-{recipe.id})
         self.state.player_crafting_log.append(entry)
         self.state.player_crafting_log=self.state.player_crafting_log[-80:]
-        # Experiment rewards are deliberately weaker than normal crafting.
-        # A successful recipe produces one prototype per distinct output.
-        samples=[]
-        for iid,n in sorted(recipe.outputs.items()):
-            if n<=0 or iid not in self.registry.items:continue
-            inv.add(iid,1)
-            samples.append(self.registry.items[iid].name)
-            sample = None
-            # A trial portion or shaft is consumed from its stack. A durable
-            # artifact would outlive the last bite or shot.
-            if (self.artifact_system is not None and iid not in arrows.STACKS
-                    and self.registry.items[iid].category != "food"):
-                sample = self.artifact_system.create(iid,"experiment",minute,owner="player",experimental=True)
-            if received:
-                received(iid, 1, [sample] if sample else ())
         self.sync_discoveries(inv)
-        detail=", ".join(samples) if samples else "no physical sample"
-        discovery=recipe.name if len(learned)==1 else f'{len(learned)} recipes'
-        return True,f'You discover {discovery}! Experimental, lower-quality prototype received: {detail}.',max(10,9+recipe.difficulty*3)
+        name = recipe.name if len(learned)==1 else f'{len(learned)} recipes'
+        return True, f'Idea to craft {name}. Check Recipes for materials. Samples kept.', max(10,9+recipe.difficulty*3)
 
     def record_recipe(self, recipe_id):
         self._record_recipes({recipe_id})

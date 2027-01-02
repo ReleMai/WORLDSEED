@@ -76,6 +76,18 @@ class PropertyTests(unittest.TestCase):
     def execute(self, offer):
         return self.sim.execute(ConverseCommand(1, self.seller.uid, offer.action, offer.token, offer.price)).chat_reply
 
+    def test_property_map_marks_the_same_home_after_payment(self):
+        from worldseed.ui.property_maps import land
+        from worldseed.ui.session import RouteState
+        def first():
+            state = RouteState("deeds","",payload=dict(deeds=land_titles.offers(self.sim,self.seller)))
+            return land(self.sim,self.seller,state)[1][0]
+        self.assertFalse(first()[-1])
+        self.execute(self.offer("buy_building"))
+        self.assertTrue(first()[-1])
+        self.assertIn("Your home",first())
+        self.assertIn("value",first()[-2])
+
     def test_vacant_sale_updates_real_doors_fixtures_and_keys_without_repairing_locks(self):
         self.door.picked = True
         before = deepcopy(self.sim.state.to_dict())

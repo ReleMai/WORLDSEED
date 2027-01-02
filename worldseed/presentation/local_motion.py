@@ -36,6 +36,8 @@ class LocalMotion:
         self.stations = {}
         self.dummies = {}
         self._animated = {}
+        self._seen = None
+        self._arrivals = {}
 
     def with_fallen(self, previous, snapshot, state):
         """Death is resolved before a frame can be presented. Keep only a
@@ -134,10 +136,19 @@ class LocalMotion:
                         self.dummies.setdefault('object:'+prop.uid, []).append((uid, x-a, y-b))
         from .station_motion import capture_stations
         self.stations = capture_stations(snapshot,current,self.viewer_id,state,commands)
+        # Only fade in currently admitted sprites. The instant a sight gate closes,
+        # discard the visual ID. Never retain an actor texture beyond visibility.
+        admitted = {c.visual_id for c in commands if not c.remembered and
+                    c.visual_id.startswith(("interior:", "interior-actor:npc:", "actor:npc:", "actor:creature:"))}
+        self._arrivals = {k:t for k,t in self._arrivals.items() if k in admitted and 0 <= clock-t <= .18}
+        if self._seen is not None:
+            self._arrivals.update((k,clock) for k in admitted-self._seen)
+        self._seen = admitted
+        self.settle |= bool(self._arrivals)
         self.indices = tuple(i for i,c in enumerate(commands) if not c.remembered and
                              (c.visual_id.removeprefix('sun-shadow:cast:') in current
-                              or i in self.stations or c.visual_id in self.dummies
-                              or c.visual_id.startswith(("fire:","building-door:"))))
+                              or c.visual_id in self._arrivals or i in self.stations or c.visual_id in self.dummies
+                              or c.visual_id.startswith(("fire:","building-door:","interior-glow:"))))
 
     def _pose(self, uid, original, now, timed_pose, *, reduced=False, wall=None):
         if reduced:
@@ -203,6 +214,10 @@ class LocalMotion:
             elif c.visual_id.startswith("building-door:"):
                 rows[i] = self.doors.animated(c,now,self.materials)
                 self.settle |= rows[i] is not c
+            elif c.visual_id.startswith("interior-glow:"):
+                phase = now * 5.9 + i
+                rows[i] = replace(c, opacity=c.opacity*(1. + .048*sin(phase) + .027*sin(phase*2.4)))
+                self.settle = True
             elif c.visual_id.startswith("fire:"):
                 from worldseed.presentation.gl_worldspace import MAX_COMMANDS, SpriteCommand
                 phase = now*1.3 + i*.27
@@ -244,5 +259,11 @@ class LocalMotion:
                         self.settle |= pose.phase >= 0 or pose.action=='strike'
                 if not reduced and c.visual_id == self.viewer_id and (now if wall is None else wall) < self.hit_until:
                     rows[i] = replace(rows[i], opacity=c.opacity*.70)
+                    self.settle = True
+            if c.visual_id in self._arrivals and not reduced:
+                elapsed = (now if wall is None else wall)-self._arrivals[c.visual_id]
+                if 0 <= elapsed < .18:
+                    t = elapsed/.18
+                    rows[i] = replace(rows[i],opacity=rows[i].opacity*(.28+.72*t*t*(3-2*t)))
                     self.settle = True
         return tuple(rows)

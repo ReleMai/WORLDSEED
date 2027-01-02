@@ -10,13 +10,13 @@ LOCAL = {
     "market": "Where can I trade?",
     "roads": "Where do the roads lead?",
     "conditions": "Is it safe to travel?",
-    "animals": "What animals do you know?",
-    "plants": "What do people grow?",
+    "animals": "What wildlife should I watch for around here?",
+    "plants": "Which crops grow well here?",
 }
 PERSONAL = {
     "well": "How are you feeling?",
-    "work": "What do you do?",
-    "family": "Do you have family?",
+    "work": "How do you earn your living?",
+    "family": "Do you have family nearby?",
     "bond": "How do you feel about me?",
     "bluff": "The council sent me.  ·  Lie",
     "flatter": "Everyone here looks up to you.  ·  Flatter",

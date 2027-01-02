@@ -39,9 +39,9 @@ def _alarm(npc):
     return next((row for row in reversed(getattr(npc, "memories", ())) if row.get("type") == "beast_alarm"), None)
 
 
-def alert(npc, minute):
+def alert(npc, minute, *, duration=4):
     memory = _alarm(npc)
-    if memory and 0 <= minute-memory["seen"] <= 4:
+    if memory and 0 <= minute-memory["seen"] <= duration:
         return memory
 
 
@@ -183,16 +183,46 @@ def respond(sim, creatures):
             sim._message("A defender brings down the attacking beast.")
 
 
+def shelter(sim, npc, point):
+    """Walk to the resident's real front door and secure only their private home."""
+    if not npc.home_id:
+        return False
+    security = sim.property_security
+    doors = [d for d in security.doors_for_property(npc.home_id)
+             if d.role == "entrance" and d.z == npc.z]
+    if not doors:
+        return False
+    door = min(doors,key=lambda d: (party._distance(npc,d),d.uid))
+    target = WorldPos(door.x,door.y,door.z)
+    if party._distance(npc,target)>1:
+        return party.advance(sim,npc,target,avoid=point)
+    if not sim.interiors.enter_npc(npc,door.uid):
+        return False
+    plan = sim.state.interiors[sim.state.interior_actors[npc.uid].space_id]
+    if plan.function == 'residence':
+        secured = False
+        if not door.locked:
+            secured, _ = security.set_locked_with_key(door.uid,npc.uid,True)
+        if door.locked:
+            sim.interiors.door_open_until.pop(door.uid, None)
+        if (secured and party._distance(sim.player_pos,target)<=6
+                and not sim.interiors.player_presence()):
+            sim._message("A latch snaps shut inside the house.")
+    return True
+
+
 def step(sim, npc, minute):
     """Interrupt one routine step without discarding the worker's inventory or plan."""
     memory = alert(npc, minute)
     if (not memory or npc.z
-            or memory["subject"] not in sim.state.creatures
+            or (memory["response"] != FLEE and memory["subject"] not in sim.state.creatures)
             or not party._ready(sim.state, npc, minute)):
         return False
     point = WorldPos(memory["x"], memory["y"], 0)
     flee = memory["response"] == FLEE
-    if flee and party._distance(npc, point) >= 9:
+    if flee and shelter(sim,npc,point):
+        return True
+    if flee and (memory["subject"] not in sim.state.creatures or party._distance(npc, point) >= 9):
         return False
     if not flee and party._distance(npc, point) <= 1:
         return True

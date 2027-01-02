@@ -74,7 +74,7 @@ def enlist(sim, uid, dismiss=False):
     return f"{npc.name} joins your party. They will follow you outdoors."
 
 
-def advance(sim, npc, goal, *, retreat=False):
+def advance(sim, npc, goal, *, retreat=False, avoid=None):
     """One cardinal step over prepared, legal terrain with an indexed commit."""
     minute = sim.clock.minute
     start = WorldPos(npc.x,npc.y,npc.z)
@@ -86,6 +86,11 @@ def advance(sim, npc, goal, *, retreat=False):
     occupied, _ = walking.traffic(sim.state,actors,start,min(TRAIL_DISTANCE, distance+8),npc.uid)
     occupied.add((sim.player_pos.x,sim.player_pos.y))
     occupied.add((goal.x,goal.y))
+    if avoid is not None:
+        # A resident may escape a corner but must not path through the attacker.
+        occupied.add((avoid.x, avoid.y))
+        if _distance(start, avoid) > 1:
+            occupied.update((avoid.x+i,avoid.y+j) for i,j in ((0,1),(0,-1),(1,0),(-1,0)))
 
     def cost(p):
         if (p.x,p.y) in occupied or sim.world.prepared_tile_at(p) is None:

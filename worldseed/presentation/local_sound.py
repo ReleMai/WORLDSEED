@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import time
 
+from .score import Score, context, sounds_of_battle
 from .weather_sound import BEDS, WeatherBus, levels
 
 
@@ -60,6 +61,7 @@ class LocalSound:
             if isinstance(channels, int) and channels < 18:
                 pg.mixer.set_num_channels(18)
         self.sounds = {}
+        self.score = Score()
         self.weather = WeatherBus()
         self.thunder_at = 0.
         self.last = {}
@@ -92,7 +94,9 @@ class LocalSound:
             channel.set_volume(gain * min(1., 1.-pan), gain * min(1., 1.+pan))
             channel.play(self.sounds[name], fade_ms=fade_ms)
             self.last[name] = now
-        except (OSError, self.pg.error):
+        except OSError:
+            return
+        except self.pg.error:
             # Losing the device cannot interrupt a committed action.
             self.enabled = False
 
@@ -105,6 +109,10 @@ class LocalSound:
     def quiet(self):
         try:
             self.weather.quiet()
+            for name in ("shower","crickets","copse"):
+                if name in self.sounds:
+                    self.sounds[name].fadeout(450)
+            self.last.pop("outdoors",None)
         except self.pg.error:
             self.enabled = False
         self.next_ambient = 0.
@@ -163,9 +171,10 @@ class LocalSound:
         if previous:
             old, inside, hp, thirst, meal, fight, _, pack = previous
             if hp > vitals.hp:
-                self.play("hit", .7)
+                self.play("wound", .68)
             elif fight is not combat and combat:
-                self.play("clash", .56)
+                self.play("clash", .43)
+                self.play(("cut","brace","steel")[sim.turn%3], .56)
             if recent is not meal and recent:
                 self.play("eat")
             elif vitals.thirst < thirst:
@@ -189,6 +198,19 @@ class LocalSound:
         if (snapshot.interior and foot.z == 0
                 and hasattr(getattr(sim, "environment", None), "visual_conditions")):
             weather, _ = sim.environment.visual_conditions(snapshot.minute, sim.player_pos)
+        if hasattr(snapshot, "minute"):
+            group = context(snapshot, sim, now < self.score.fishing_until)
+            self.score.update(self, group, now)
+            if not snapshot.interior:
+                sounds_of_battle(self, sim, snapshot, now)
+                wild = "shower" if weather.get("rain") else "crickets" if snapshot.minute%1440//60 not in range(6,19) else "copse"
+                if group != "cave" and now - self.last.get("outdoors", -100.) > 23:
+                    self.play(wild, .20, fade_ms=450)
+                    self.last["outdoors"] = now
+            if getattr(sim, "log", ()) and "A latch snaps shut" in sim.log[-1].message:
+                if self.last.get("barred") != sim.turn:
+                    self.play("latch", .38)
+                    self.last["barred"] = sim.turn
         suffix, gain = ("_inside", .46) if snapshot.interior else ("", 1.)
         if previous and previous[1] != snapshot.interior:
             self.quiet()

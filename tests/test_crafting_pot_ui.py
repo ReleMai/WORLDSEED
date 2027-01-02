@@ -40,21 +40,21 @@ class PotRulesTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertEqual(state.to_dict(),before)
 
-    def test_reproducible_result_consumes_only_placed_items_and_roundtrips(self):
+    def test_reproducible_result_keeps_samples_and_roundtrips(self):
         outcomes=[]
         for _ in range(2):
             system,state,inv=self.make()
             ok,msg,minutes=system.combine_in_pot(('core:stone',),inv,b'fixed-world')
             self.assertTrue(ok,msg)
             self.assertGreaterEqual(minutes,10)
-            self.assertEqual(inv.count('core:stone'),2)
+            self.assertEqual(inv.count('core:stone'),3)
             restored=LivingWorldState.from_dict(state.to_dict())
             self.assertEqual(restored.player_discovered_recipes,state.player_discovered_recipes)
             self.assertEqual(restored.player_crafting_experiments,1)
             outcomes.append(state.player_discovered_recipes)
         self.assertEqual(outcomes[0],outcomes[1])
 
-    def test_world_seeds_vary_prototype_but_teach_the_complete_one_sample_pool(self):
+    def test_world_seeds_vary_lead_idea_but_teach_the_complete_one_sample_pool(self):
         results=set()
         for value in range(12):
             system,state,inv=self.make()
@@ -124,9 +124,9 @@ class PotRulesTests(unittest.TestCase):
         sim.building=SimpleNamespace(nearby_station_ids=lambda pos:set())
         minutes=sim._discovery_pot(DiscoveryPotCommand(pid,('core:stone',)))
         self.assertEqual(state.player_discovered_recipes,['core:craft_sift_crushed_stone','core:sling_stone','core:stone_flake'])
-        self.assertEqual(entities.get(pid,Inventory).count('core:stone'),1)
+        self.assertEqual(entities.get(pid,Inventory).count('core:stone'),2)
         self.assertGreaterEqual(minutes,10)
-        self.assertIn('discover',sim.log[-1].message.lower())
+        self.assertIn('idea to craft',sim.log[-1].message.lower())
 
     def test_graphical_route_mixes_and_returns_to_tabs(self):
         system,state,inv=self.make()

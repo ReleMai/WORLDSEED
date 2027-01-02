@@ -42,6 +42,15 @@ class TavernTests(TestCase):
     def terms(self, subject):
         return [c for _, c in counter(self.sim, self.target).payload["terms"] if c.subject == subject]
 
+    def test_room_map_is_observational_and_selects_only_lodging(self):
+        before = deepcopy(self.sim.state.to_dict())
+        frames = chat.ChatTests.graphical(self, ["UI_SELECT:0", "UI_ACTION:plot:0", "UI_ACTION:chat:root", "ESC"])
+        data = frames[1][0]
+        self.assertTrue(data["plan_map"][1])
+        self.assertTrue(all("night" in row for row in data["offers"]))
+        self.assertEqual(frames[3][0]["topic"],"chat")
+        self.assertEqual(before,self.sim.state.to_dict())
+
     def test_narrow_graphical_escape_preserves_quote_and_world(self):
         before = deepcopy(self.sim.state.to_dict())
         frames = chat.ChatTests.graphical(self, ["UI_SELECT:0", "UI_SELECT:1", "ESC", "ESC", "ESC"])

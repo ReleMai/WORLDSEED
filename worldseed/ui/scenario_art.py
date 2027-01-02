@@ -13,7 +13,7 @@ SCENES = {
                 'Arrive empty-handed near a village. You speak the local language and can ask for work.',
                 'Read the town board. Gather supplies for a neighbour and collect your first pay.'),
     night_start.ORIGIN: ('03.jpg', 'Night chase',
-                         'It’s 22:00. You wake bruised, without clothes or tools. Monsters are already hunting you.',
+                         'It’s 10 PM. You wake bruised, without clothes or tools. Monsters are already hunting you.',
                          'Break their line of sight behind trees. Stay out of reach until sunrise.'),
     'bandit': ('04.jpg', 'Outlaw life',
                'You belong to a road crew. You have a hooked blade, lockpicks and a crew jerkin. The watch knows your colours.',
@@ -69,12 +69,8 @@ def world(art, menu, rows, selected):
         art.text(clothes, box(517,492,0,0).topleft, 18, IVORY, align='midright')
     filename, focus, arrival, objective = description(d)
     rect = box(551,128,411,192)
-    if not art._mode_plates:
-        from .landscapes import Landscape
-        art._mode_plates = Landscape(pg)
-    index = next((i for i,path in enumerate(art._mode_plates.paths) if path.name == filename), 0)
-    art._mode_plates.phase(pg.time.get_ticks(),art.term._reduced_motion)
-    art._mode_plates.paint(art.screen.subsurface(rect), (index,0))
+    from .gatehouse import plate
+    art.screen.blit(plate(pg, 'sc'+str(int(filename[:2])), rect.size), rect)
     pg.draw.rect(art.screen, LINE, rect, 1)
     art.text(MODES[d.origin], box(551,350,0,0).topleft, 24, GOLD, serif=True)
     art.text(focus, box(962,350,0,0).topleft, 18, MUTED, align='midright')

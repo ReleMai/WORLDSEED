@@ -424,6 +424,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             reading=ReadingProgress(sim,sim.state.books[command.book_uid],command.shelf_uid)
             reading.draw(self,0,total)
         panel_rect=menu_timer.retained_bounds(self)
+        driver = getattr(self,'_time_driver',None) if interruptible else None
+        if driver:
+            panel_rect = None
         in_menu=panel_rect and self._input_mode in ('ui','text')
         panel_pixels=self.screen.subsurface(panel_rect).copy() if panel_rect and not reading else None
         live=getattr(self,'_live_panels',None)
@@ -433,6 +436,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         pause_button=None
         duration=visual_duration(total) / (8 if getattr(self,'_field_pace',False) else 1)
         started=time.monotonic()
+        last_tick, spent, pace_buttons = started, 0., []
         advanced=0
         last_world_paint=0.0
         quit_requested=False
@@ -453,7 +457,16 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 label = {'chop':'Chopping wood','mine':'Mining'}.get(getattr(gesture,'action',None),label)
             while True:
                 now=time.monotonic()
-                fraction=min(1.0,max(0.0,(now-started)/duration))
+                if driver:
+                    from worldseed.sim.realtime import PACE
+                    if not driver.paused:
+                        spent += (now-last_tick)*PACE[driver.speed]/driver.seconds_per_game_minute
+                    last_tick = now
+                    fraction = min(1.,spent/total)
+                    if now-last_world_paint>=.12:
+                        redraw_required=True
+                else:
+                    fraction=min(1.0,max(0.0,(now-started)/duration))
                 self._action_progress_fraction = fraction
                 target=elapsed_minutes(total,fraction,advanced)
                 if target>advanced:
@@ -483,11 +496,29 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         pg.display.flip()
                 else:
                     box=menu_timer.timer_bounds(self,panel_rect) if in_menu else self._action_progress_rect()
+                    if driver:
+                        # The GPU normally draws a short tag above the actor. Give the
+                        # progress meter and the three pace controls their own space.
+                        work = pg.Rect(0,0,min(494,self.screen.get_width()-12),70)
+                        work.midbottom = box.centerx, box.bottom
+                        work.clamp_ip(self.screen.get_rect())
+                        box = work
                     if backdrop_rect!=box or background is None:
                         backdrop_rect=box
                         background=self.screen.subsurface(box).copy()
                     self.screen.blit(background,box.topleft)
-                    if in_menu:
+                    if driver:
+                        top = pg.Rect(box.x,box.y,box.w,34)
+                        pause_button=menu_timer.draw(self,top,label,advanced,total,fraction,True)
+                        pace_buttons=[]
+                        for i,speed in PACE.items():
+                            area=pg.Rect(box.centerx-114+(i-1)*76,box.y+38,73,28)
+                            active = driver.speed==i and not driver.paused
+                            self.screen.fill((77,87,48) if active else (21,43,35), area)
+                            text=self.small_font.render(str(speed)+'×',True,(255,211,103) if active else (236,230,210))
+                            self.screen.blit(text,text.get_rect(center=area.center))
+                            pace_buttons.append((area,i))
+                    elif in_menu:
                         pause_button=menu_timer.draw(self,box,label,advanced,total,fraction,interruptible)
                     else:
                         self._draw_action_progress(command,label,advanced,total,fraction)
@@ -499,6 +530,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if event.type==pg.QUIT:
                         quit_requested=True
                         if queued:self._pause_after_job=True
+                    elif driver and event.type==pg.MOUSEBUTTONDOWN and event.button==1 and any(b.collidepoint(event.pos) for b,_ in pace_buttons):
+                        driver.play(next(i for b,i in pace_buttons if b.collidepoint(event.pos)))
                     elif getattr(self,'_field_pace',False) and (
                             event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE
                             or event.type==pg.MOUSEBUTTONDOWN and event.button==3):
@@ -801,7 +834,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 if getattr(self,'_room_entry',None) or getattr(self,'_room_exit',None):
                     # Keep the threshold glide smooth even with no keys held.
                     wait_ms=min(wait_ms,12)
-                if self._current_presentation=='skill_folio' and getattr(self,'_folio_next_frame',0):
+                if self._current_presentation in ('skill_folio','lore_book','attribute_chart') and getattr(self,'_folio_next_frame',0):
                     if now>=self._folio_next_frame:
                         return 'UI_REDRAW'
                     wait_ms=min(wait_ms,self._folio_next_frame-now)
@@ -862,6 +895,11 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 pending = pg.event.get(pg.MOUSEMOTION)
                 if pending:
                     self._last_mouse = pending[-1].pos
+                if getattr(self, '_local_sound', None):
+                    item = self._hit_token(self._last_mouse)
+                    if item and item != getattr(self, '_hover_sound_key', None):
+                        self._local_sound.play('focus', .17, interval=.09)
+                    self._hover_sound_key = item
                 if getattr(self, '_log_drag', None):
                     from .field_controls import drag_log
                     return drag_log(self, self._last_mouse[0])
@@ -974,6 +1012,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                 return 'RESIZE'
             if event.type == pg.MOUSEBUTTONDOWN:
                 self._last_mouse=getattr(event,'pos',self._last_mouse)
+                if event.button == 1 and getattr(self,'_local_sound',None) and self._hit_token(self._last_mouse):
+                    self._local_sound.play('choose', .42, interval=.075)
                 if self._input_mode in ('world','target') and event.button in (1,3):
                     # HUD islands cover the map, including gaps and decorative rims.
                     hit = self._hit_token(self._last_mouse)
@@ -1365,6 +1405,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         self._loading_art.draw(max(0., min(1., float(progress))))
         if progress >= 1:
             self._loading_art = None
+            self._loading_cells = ()
 
     def present(self, text: str) -> None:
         """Render legacy terminal UI inside the custom game window."""
@@ -1736,7 +1777,9 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             if meta.get('can_use'):actions.append((str(meta.get('use_label','Use')),'UI_ACTION:use'))
             if not meta.get("project"):
                 volume=meta.get('iid')=='core:book'
-                actions.append(('Drop book' if volume else f'Drop x{amount}','UI_ACTION:drop'))
+                actions.append(('Unlock stack' if meta.get('protected') else 'Protect from drop / salvage','UI_ACTION:protect'))
+                if not meta.get('protected'):
+                    actions.append(('Drop book' if volume else f'Drop x{amount}','UI_ACTION:drop'))
                 if not volume:actions.append(('Set quantity to half','UI_ACTION:split'))
                 if data.get('near_storage'):actions.append(('Store book' if volume else f'Store x{amount}','UI_ACTION:store'))
         elif self._current_presentation=='container_inventory':
@@ -3022,7 +3065,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             motto=self.small_font.render('SEED  ·  SURVIVE  ·  SHAPE THE WORLD',True,self._theme['muted'])
             screen.blit(motto,(panel.centerx-motto.get_width()//2,panel.bottom-34))
         self._live_bounds=self._menu_nav_rect=panel
-        if not is_main:self._ui_navigation(back=not footer or 'Esc back' in footer,paging=bool(total is not None and total>len(rows)))
+        if not is_main:
+            explicit_back = any(getattr(row,'label','').casefold()=='back' for row in rows)
+            self._ui_navigation(back=not explicit_back and (not footer or 'Esc back' in footer),
+                                paging=bool(total is not None and total>len(rows)))
         self._draw_scanlines((x,y,w,h));pg.display.flip();self.clock.tick(120)
 
     def present_sprite_gallery(self, title: str, *, sex: str, selected: int, labels: list[str] | tuple[str, ...], subtitle: str='', footer: str='') -> None:

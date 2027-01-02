@@ -93,7 +93,7 @@ class PantryTests(unittest.TestCase):
                 ok, message, _ = system.combine_in_pot(samples, inv, b"cookbook", station_id=r.station or "")
                 self.assertTrue(ok, message)
                 self.assertTrue(system.recipe_is_discovered(r.id))
-                self.assertEqual(inv.items, {next(iter(r.outputs)): 1})
+                self.assertEqual(inv.items, r.inputs)
                 self.assertFalse(state.artifacts)
 
     def test_normal_orders_produce_full_batches_and_edible_servings(self):

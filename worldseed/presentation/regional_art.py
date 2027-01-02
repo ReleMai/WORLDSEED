@@ -64,6 +64,7 @@ def _adobe_annex(pg, facade, clay):
 
 def _dune_wing(pg, slot, job, size, cols, sign):
     from .character_attire import mix
+    from .civic_art import shade
     from .shop_signs import plaque
     w, h = size
     sprite = dune_plate(pg, slot)
@@ -73,7 +74,17 @@ def _dune_wing(pg, slot, job, size, cols, sign):
     facade = pg.Surface(size, pg.SRCALPHA)
     # A chamfered four-cell cottage still has a two-cell main elevation.
     if cols == 1 or 3*w < h or 2*h < w:
-        _adobe_annex(pg, facade, clay)
+        # A shallow return meets a taller, painted elevation below the eaves.
+        # Keep it low and omit the freestanding crenellated towers on houses.
+        if cols == 1 and job not in ("watchtower","barracks","guardhouse","prison","castle"):
+            base = max(1, min(h, round(w*.92)))
+            pg.draw.rect(facade, (68,39,29), (0,h-base,w,base))
+            pg.draw.rect(facade, shade(clay,-20), (0,h-base+2,w,max(1,base-5)))
+            pg.draw.rect(facade, shade(clay,19), (0,h-base+2,w,3))
+            for j in range(h-base+10,h-4,8):
+                pg.draw.line(facade,shade(clay,-34),(0,j),(w-1,j))
+        else:
+            _adobe_annex(pg, facade, clay)
     else:
         # A low parapet only shows through clear space beside narrow towers.
         # Keep the whole elevation intact, with doors supplied by the plan.

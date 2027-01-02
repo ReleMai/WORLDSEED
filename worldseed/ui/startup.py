@@ -52,7 +52,7 @@ def _load_menu(term,saves:list[SaveSummary])->StartSelection|None:
     return StartSelection(chosen.path,False)
 
 
-from worldseed.systems.skill_catalog import ATTRIBUTES
+from worldseed.systems.skill_catalog import ATTRIBUTES, SKILLS
 ATTRIBUTE_DEFS = [(key, name, description) for key, (name,description) in ATTRIBUTES.items()]
 SKILL_DEFS = [
     ('athletics','Athletics','Travel and physical endurance.'),
@@ -76,6 +76,9 @@ SKILL_DEFS = [
     ('naturalism','Naturalism','Ecology, species signs and population estimates.'),
     ('arcana','Arcana','Recognizing and manipulating magical laws.'),
 ]
+_core_skills = {row[0] for row in SKILL_DEFS}
+SKILL_DEFS.extend((s.key, s.title, f"{s.group} · {s.action}") for s in SKILLS.values()
+                  if s.key not in _core_skills)
 TALENT_DEFS = [
     ('hardy','Hardy',2,'More health and better resistance to exposure.'),
     ('keen_senses','Keen Senses',1,'Slightly wider sight and better field observation.'),

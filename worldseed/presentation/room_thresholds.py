@@ -34,7 +34,7 @@ def _gate_source(pg,kind,index,label):
 def gate_art(pg,sill,scale,eye,locked,opened,label,exit_side=None):
     x,y,r,b=sill
     horizontal = r-x>b-y
-    index = 0 if horizontal else (3 if eye[0]>(x+r)/2 else 1)
+    index = 0 if horizontal else 3
     if exit_side:
         index = {(0,-1):0,(0,1):2,(-1,0):3,(1,0):1}[exit_side]
     kind = "door_latched" if locked else "doorway" if opened else "door_closed"
@@ -43,10 +43,11 @@ def gate_art(pg,sill,scale,eye,locked,opened,label,exit_side=None):
     width = height*source[-2]/source[-1]
     mid = (x+r)/2
     if horizontal:
-        bottom = (b+y)/2 + (height if eye[1]>(y+b)/2 else 0.)
+        bottom = (b+y)/2 + (height if exit_side == (0,-1) else 0.)
     else:
         bottom = (b+y)/2+scale*.75
-        mid += (width/2+.03*scale)*(1 if eye[0]>(x+r)/2 else -1)
+        if exit_side:
+            mid -= exit_side[0]*width*.5
         if exit_side:
             bottom += .55*scale
     if exit_side:

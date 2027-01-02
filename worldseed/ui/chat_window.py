@@ -74,18 +74,22 @@ def draw(t, title, rows, selected, start, total, data):
     right = pg.Rect(left.right+27,cy,cw-left.w-27,left.h)
     pg.draw.rect(screen,(32,50,40),left.inflate(18,13))
     pg.draw.rect(screen,RULE,left.inflate(18,13),1)
-    side = min(left.w//3, left.h//3, 142)
-    rect = pg.Rect(cx,cy,side,side)
-    t._draw_npc_portrait(data["portrait"],rect)
-    info = pg.Rect(rect.right+12,cy,left.w-side-12,side)
-    label(t,data["speaker"],pg.Rect(info.x,cy,info.w,27),CREAM,display=True,size=13 if small else 20)
-    label(t,data["role"],pg.Rect(info.x,cy+27,info.w,20),GOLD,size=15 if small else 17,bold=True)
-    if data["bond"] and (info.h>=91 or data["topic"] in ("parley","warrants")):
-        label(t,data["bond"],pg.Rect(info.x,cy+49,info.w,18),FADED,size=14)
-    if data["topic"] not in ("parley","warrants"):
-        inspect=pg.Rect(info.x,info.bottom-24,min(108,info.w),24) if info.h>=74 else pg.Rect(info.x,info.bottom,78,21)
-        t._button(inspect,"Inspect","UI_ACTION:inspect")
-    _reply(t,pg.Rect(left.x,rect.bottom+14,left.w,left.bottom-rect.bottom-14),data,small)
+    if data.get("plan_map"):
+        from .property_maps import draw as draw_map
+        draw_map(t,left,data,start+selected)
+    else:
+        side = min(left.w//3, left.h//3, 142)
+        rect = pg.Rect(cx,cy,side,side)
+        t._draw_npc_portrait(data["portrait"],rect)
+        info = pg.Rect(rect.right+12,cy,left.w-side-12,side)
+        label(t,data["speaker"],pg.Rect(info.x,cy,info.w,27),CREAM,display=True,size=13 if small else 20)
+        label(t,data["role"],pg.Rect(info.x,cy+27,info.w,20),GOLD,size=15 if small else 17,bold=True)
+        if data["bond"] and (info.h>=91 or data["topic"] in ("parley","warrants")):
+            label(t,data["bond"],pg.Rect(info.x,cy+49,info.w,18),FADED,size=14)
+        if data["topic"] not in ("parley","warrants"):
+            inspect=pg.Rect(info.x,info.bottom-24,min(108,info.w),24) if info.h>=74 else pg.Rect(info.x,info.bottom,78,21)
+            t._button(inspect,"Inspect","UI_ACTION:inspect")
+        _reply(t,pg.Rect(left.x,rect.bottom+14,left.w,left.bottom-rect.bottom-14),data,small)
     heading = "Choose a topic" if data["root"] else "What do you say?"
     if data["topic"]=="warrants":heading=title
     if data.get("foreign") and data["root"]:
@@ -94,7 +98,13 @@ def draw(t, title, rows, selected, start, total, data):
         heading = "Your choice"
     if data["topic"] in ("languages","vocabulary"):
         heading = "Choose a language" if data["topic"]=="languages" else title
-    label(t,heading,pg.Rect(right.x+4,right.y,right.w-8,28),GOLD,size=16,bold=True,display=True)
+    if tabs := data.get("tabs"):
+        width = right.w//len(tabs)
+        for i,(key,caption) in enumerate(tabs):
+            t._button((right.x+i*width,right.y,width-3,28),caption,"UI_ACTION:chat:"+key,
+                      prominent=key == data["topic"])
+    else:
+        label(t,heading,pg.Rect(right.x+4,right.y,right.w-8,28),GOLD,size=16,bold=True,display=True)
     pg.draw.line(screen,RULE,(right.x,right.y+32),(right.right,right.y+32))
     top = right.y+42
     step = min(90 if data["root"] else 63, (right.bottom-top)//max(1,len(rows)))
@@ -122,7 +132,10 @@ def draw(t, title, rows, selected, start, total, data):
             label(t,hint,line.move(0,12),FADED,size=14)
         t._ui_target(r,f"UI_SELECT:{i}")
     back="Leave" if data["topic"]=="warrants" else "Flee" if data["topic"]=="parley" and data.get("accused") else "Back" if not data["root"] else "Say goodbye"
-    t._button(pg.Rect(cx,footer.y,106,footer.h),back,"ESC",prominent=True)
+    if data.get("start_button"):
+        t._button(pg.Rect(cx,footer.y,112,footer.h),"Back to start","UI_ACTION:chat:root",prominent=True)
+    else:
+        t._button(pg.Rect(cx,footer.y,106,footer.h),back,"ESC",prominent=True)
     if data["topic"] in ("trade","buy","sell","confirm") and not data["danger"]:
         label(t,f'{data["copper"]} copper',pg.Rect(cx+120,footer.y,left.w-120,29),GOLD)
     if total>len(rows):

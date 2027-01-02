@@ -99,11 +99,16 @@ class QuestTests(unittest.TestCase):
         self.assertIn("Bring", self.command("deliver", quote))
         self.inv.add(quote.item, 4)
         before = town.stocks.get(quote.item, 0)
+        # A local worker can sell to the market during the 52 minutes of crafting.
+        # Delivery draws exclusively on the copper already reserved at acceptance.
+        treasury = town.wealth
+        self.assertEqual(self.inv.count("core:copper_coin"), coins)
         self.assertIn("Paid", self.command("deliver", quote))
         self.assertIn("no longer active", self.command("deliver", quote))
         self.assertEqual(self.inv.count(quote.item), 4 - quote.quantity)
         self.assertEqual(town.stocks[quote.item], before + quote.quantity)
-        self.assertEqual(town.wealth + self.inv.count("core:copper_coin"), coins + cash)
+        self.assertEqual(town.wealth,treasury)
+        self.assertEqual(self.inv.count("core:copper_coin"), coins + quote.copper)
         self.assertEqual(s.player_faction_reputation, {town.faction_id: 2})
         self.assertIn("tech:smelting", s.player_knowledge)
         self.assertEqual(sum(t.kind == "town_commission" for t in s.market_transactions.values()), 1)
@@ -206,7 +211,7 @@ class QuestTests(unittest.TestCase):
         self.assertEqual(list(self.s.player_commissions), [public.uid])
         self.assertEqual(progress(self.sim, self.s.player_commissions[public.uid]), existing + 2)
 
-    def test_hunting_discovery_prototype_counts_but_partial_stack_cannot_pay(self):
+    def test_hunting_research_cannot_supply_the_commission(self):
         sim, inv = self.sim, self.inv
         for item, qty in sim.registry.structures["core:campfire"].cost.items():
             inv.add(item, qty)
@@ -214,13 +219,14 @@ class QuestTests(unittest.TestCase):
         sim.execute(BuildCommand(self.pid, "core:campfire"))
         sim.execute(DiscoveryPotCommand(self.pid, ("core:game_ribs",), "core:campfire"))
         self.assertIn("core:game_grill", self.s.player_discovered_recipes)
+        self.assertEqual(inv.count("core:game_ribs"),3)
         quote = next(q for q in offers(sim) if q.recipe == "core:game_grill")
         self.command("accept", quote)
         self.assertIn("Bring", self.command("deliver", quote))
         sim.execute(CraftCommand(self.pid, quote.recipe, batches=2))
         before = self.town.stocks.get(quote.item, 0)
         self.assertIn("Paid", self.command("deliver", quote))
-        self.assertEqual(inv.count(quote.item), 1)
+        self.assertEqual(inv.count(quote.item), 0)
         self.assertEqual(self.town.stocks.get(quote.item), before + quote.quantity)
 
     def test_discovery_range_stale_quote_and_personal_consent_are_authoritative(self):

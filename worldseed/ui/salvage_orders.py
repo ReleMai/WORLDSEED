@@ -3,9 +3,29 @@ from collections import Counter
 
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import SalvageAllCommand, SalvageCommand
-from worldseed.systems.recovery_work import plan, DEFAULT_KEEP
+from worldseed.systems.recovery_work import plan
 from .session import RouteState
 from .widgets import select_menu
+
+
+GROUPS = {"Books":"core:book", "Gear":"core:watch_mail", "Weapons":"core:barbed_hunting_spear",
+          "Tools":"core:iron_pick", "Other":"core:wood"}
+
+
+def category(item):
+    if item.id == "core:book" or "book" in item.tags:
+        return "Books"
+    if item.armor or item.shield_type or item.equip_slot not in ("",None,"hand","off_hand"):
+        return "Gear"
+    if item.tool_power or item.tool_qualities:
+        return "Tools"
+    if item.weapon_damage or item.weapon_class:
+        return "Weapons"
+    return "Other"
+
+
+def kept(payload):
+    return set(payload.get("keep_groups", ("Books",)))
 
 
 def single(ctx, term, nav, item_id, *, finish=False):
@@ -24,29 +44,27 @@ def bulk(ctx, term, nav, *, edit=False):
     """Persist exclusions for the lifetime of this workbench, including tab changes."""
     browser = nav.current
     payload = browser.payload
-    excluded = set(payload.get("excluded", DEFAULT_KEEP))
+    groups = kept(payload)
+    excluded = {iid for iid in ctx.registry.salvage if iid in ctx.registry.items and
+                category(ctx.registry.items[iid]) in groups}
     inv = ctx.entities.get(ctx.player_id, Inventory)
     system = ctx.sim.salvaging
-    labels = {item["item_id"]: ctx.registry.items[item["item_id"]].name
-              for item in system.available_items(inv)}
-    if "core:book" in ctx.registry.salvage:
-        labels["core:book"] = "Books (all titles)"
     route = nav.push(RouteState("salvage-filter", "Salvage all"))
     try:
         while True:
             if edit:
                 rows = [("done","Apply filters")]
-                rows += [(iid, ("Keep   " if iid in excluded else "Include   ") + label)
-                         for iid, label in labels.items()]
+                rows += [(group, ("Keep   " if group in groups else "Include   ") + group)
+                         for group in GROUPS]
                 key = select_menu(term, "Salvage all / Filter", rows, state=route,
-                                  subtitle="Select an item type to keep or include all its copies.")
+                                  subtitle="Select a category to keep or include all its copies.")
                 if key is None:
                     return ""
                 if key == "done":
-                    payload["excluded"] = tuple(sorted(excluded))
+                    payload["keep_groups"] = tuple(sorted(groups))
                     return "Salvage filters applied."
-                if key in labels:
-                    excluded.symmetric_difference_update((key,))
+                if key in GROUPS:
+                    groups.symmetric_difference_update((key,))
                 continue
             # A search limits the visible scope too. Never destroy a hidden stack.
             search = payload.get("query", "").casefold()
@@ -56,6 +74,7 @@ def bulk(ctx, term, nav, *, edit=False):
             order = plan(system, inv, excluded)
             if not order:
                 return "No eligible items. Check your tools and filters."
+            labels = {iid: ctx.registry.items[iid].name for iid in set(order)}
             rows = [("cancel", "Cancel")]
             rows += [(iid, f"{qty} x {labels[iid]}") for iid, qty in Counter(order).items()]
             rows.append(("yes", f"Dismantle {len(order)} items"))

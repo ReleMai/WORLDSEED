@@ -518,13 +518,12 @@ class NPCSystem:
         tend_pens(self, minute, player_pos)
         sim = getattr(self.interiors,"sim",None)
         from .beast_alarm import step as alarm_step
-        threats = sim and getattr(self.state, "creatures", None)
         if sim and getattr(self.state,"player_party",()):
             party.follow(sim)
         for npc in self._indexed_tick_npcs(self.tick_managed_npcs(player_pos),minute):
             if party.reserved(self.state,npc.uid,minute):continue
             if not npc.alive or npc.uid in interior_start or self._inside(npc) or self.speaking(npc):continue
-            if threats and npc.memories and alarm_step(sim, npc, minute):
+            if sim and npc.memories and alarm_step(sim, npc, minute):
                 continue
             if sim and (getattr(self.state,"frontier",None) or getattr(self.state,"watch",None)
                         or getattr(self.state,"player_bounties",None) or getattr(self.state,"graves",None)

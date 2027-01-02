@@ -22,6 +22,21 @@ PRESETS = {
         (9, 7, 9, 5, 6, 6),
         dict(melee=7, shield=6, athletics=5, medicine=4, survival=2),
         ('hardy', 'field_medic', 'keen_senses', 'quick_study')),
+    'Blacksmith': (
+        (9,6,8,8,6,5), dict(smithing=6, toolsmithing=4, mining=4, smelting=5, bladesmithing=5),
+        ('hardy','stonewise','quick_study','haggler')),
+    'Weaver': (
+        (6,8,6,8,8,6), dict(weaving=6, spinning=5, tailoring=5, cordmaking=4, trading=4),
+        ('hardy','haggler','keen_senses','quick_study')),
+    'Innkeeper': (
+        (6,6,7,8,7,8), dict(cooking=6, brewing=5, baking=5, haggling=4, conversation=4),
+        ('hardy','haggler','field_medic','quick_study')),
+    'Angler': (
+        (6,8,7,6,9,6), dict(fishing=6, angling=5, swimming=5, netting=4, fish_curing=4),
+        ('hardy','keen_senses','woodsman','field_medic')),
+    'Scout': (
+        (6,8,6,7,9,6), dict(listening=6, stealth=5, archery=5, survival=4, athletics=4),
+        ('hardy','keen_senses','woodsman','quick_study')),
     'Herbalist': (
         (5, 6, 6, 9, 8, 8),
         dict(medicine=6, naturalism=5, farming=4, foraging=5, scholarship=4),

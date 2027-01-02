@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 DOCS = Path(__file__).resolve().parents[1] / 'docs'
 TITLES = {
+    'gatehouse': 'The night watch and the inn',
     'hearthlight': 'Hearthlight and night hunters',
     'night-watch': 'Home after dark',
     'afterglow': 'Street conversations and lantern light',
@@ -28,6 +29,17 @@ TITLES = {
 }
 # The first capture run read the preceding frame after the display swap.
 CAPTIONS = {
+    'gatehouse/watch.mp4': 'The Rime Tusk at the door · game capture with a post-mixed soundtrack',
+    'gatehouse/watch.gif': 'Two neighbors take shelter while the watch fights',
+    'gatehouse/deeds.png': 'Residence offers and the village plan',
+    'gatehouse/rooms.png': 'Upstairs rooms, price and length of stay',
+    'gatehouse/menus.png': 'Menu review sheet and route index',
+    'gatehouse/furniture.png': 'Fixtures, workstations, yards and storage',
+    'gatehouse/inn.png': 'After dark in the kitchen',
+    'gatehouse/scenarios.png': 'Five starting situations and five workshops',
+    'gatehouse/setup.png': 'Selecting a village start',
+    'gatehouse/training.png': 'A weaver with points to redistribute',
+    'gatehouse/work.png': 'Forging a shield with the clock visible',
     'hearthlight/nightfall.mp4': 'The returning resident, torch run, campfire, loom and night hunters',
     'hearthlight/windows.gif': 'Window light, moving shadows and a door closing',
     'hearthlight/sprint.gif': 'Sprinting through the village with a hand torch',

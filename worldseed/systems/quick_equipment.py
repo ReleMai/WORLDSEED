@@ -64,3 +64,21 @@ def shortcut(state, inv, registry, actor, key):
     if iid == in_hand(state):
         return ClearReadyWeaponCommand(actor)
     return ReadyWeaponCommand(actor, iid)
+
+
+def valid_protection(data):
+    return (isinstance(data, list) and len(data) <= 4096 and
+            all(isinstance(i,str) and 2<len(i)<=160 and i.isprintable()
+                and all(i.partition(':')[::2]) for i in data) and len(set(data)) == len(data))
+
+
+def protect(state, inv, registry, iid):
+    if iid not in registry.items or inv.count(iid)<1:
+        return "Choose a stack in your pack."
+    if iid in state.protected_stacks:
+        state.protected_stacks.remove(iid)
+        return "Drop and salvage protection removed."
+    if len(state.protected_stacks)>=4096:
+        return "Clear an old protection first."
+    state.protected_stacks.append(iid)
+    return f"{registry.items[iid].name} protected from dropping and salvaging."

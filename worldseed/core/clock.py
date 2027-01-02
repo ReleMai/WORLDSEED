@@ -44,4 +44,9 @@ class GameClock:
         return old, self.minute
 
     def label(self) -> str:
-        return f"Y{self.year} {self.season.title()} {self.day_of_season}, {self.hour:02d}:{self.minute_of_hour:02d}"
+        return f"Y{self.year} {self.season.title()} {self.day_of_season}, {civil_time(self.minute)}"
+
+
+def civil_time(minute: int) -> str:
+    hour = minute // 60 % 24
+    return f"{hour % 12 or 12}:{minute%60:02d} {'PM' if hour >= 12 else 'AM'}"

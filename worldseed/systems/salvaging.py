@@ -54,6 +54,8 @@ class SalvagingSystem:
     def can_start(self, item_id: str, inv: Inventory) -> tuple[bool, str]:
         if not isinstance(item_id, str) or item_id not in self.registry.salvage:
             return False, "That item has no salvageable components."
+        if item_id in self.state.protected_stacks:
+            return False, "Protected stack. Unlock it in your pack first."
         if self.state.player_salvage_session:
             return False, "Finish your current salvage project first."
         if inv.count(item_id) <= 0:
@@ -74,7 +76,7 @@ class SalvagingSystem:
     def can_quick(self, item_id: str, inv: Inventory) -> tuple[bool, str]:
         """The Makeshift Rig perk relaxes only tools, never ownership/equipment guards."""
         ok, reason = self.can_start(item_id, inv)
-        if ok or not salvage_perks.has(self.state, "makeshift_rig"):
+        if ok or item_id in self.state.protected_stacks or not salvage_perks.has(self.state, "makeshift_rig"):
             return ok, reason
         definition = self.registry.salvage.get(item_id)
         if (definition is None or self.state.player_salvage_session or inv.count(item_id) <= 0

@@ -40,7 +40,9 @@ def discovery_data(sim, registry, inventory, samples, nearby, station):
         return structure.name if structure else sid.split(':')[-1].replace('_', ' ').title()
     tabs = [{'id': '', 'name': 'Field'}] + [dict(id=s, name=label(s)) for s in reachable]
     if station not in reachable:
-        station = crafting.nearby_experiment_site(tuple(samples), inventory, reachable) if samples else ''
+        station = ''
+    if samples and (not station or not crafting.pot_candidates(tuple(samples),inventory,station)):
+        station = crafting.nearby_experiment_site(tuple(samples), inventory, reachable) or station
     # Multiple recipes can now point to the same workshop in one trial.
     locations = dict.fromkeys((h.get('item_id'), h['station_id'])
                               for h in sim.state.player_crafting_hints if h.get('recipe_id') not in known)
@@ -74,8 +76,8 @@ def experiment_message(data):
         if len(data['selected_items'])==1:
             if data.get('station_warning'):
                 return 'Try this mix in the field. '+data['hint_name']+' · '+data['station_warning']
-            return 'Try this mix. One sample teaches every match. Clues alone cost nothing.'
-        return 'Try this mix. Success spends the samples.'
+            return 'Study one sample to learn every match. You keep the sample.'
+        return 'Research an idea. You keep these materials.'
     if data.get('mix_state') == 'yellow':
         return 'Promising · Try adding another material.'
     return 'No new match · Change a sample.'
@@ -86,8 +88,8 @@ def discovery_result(state, known_before, previous_hint, registry):
     learned = set(state.player_discovered_recipes) - known_before
     if learned:
         log=getattr(state,'player_crafting_log',())
-        prototype=log[-1].get('recipe_id') if log else None
-        return (prototype if prototype in learned else sorted(learned)[0]), ''
+        idea=log[-1].get('recipe_id') if log else None
+        return (idea if idea in learned else sorted(learned)[0]), ''
     hints = state.player_crafting_hints
     if hints and hints[-1] != previous_hint:
         station = registry.structures.get(hints[-1]['station_id'])

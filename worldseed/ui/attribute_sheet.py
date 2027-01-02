@@ -128,6 +128,16 @@ def draw(term,sim,route):
         _label(term,hint,(left.centerx,left.bottom-22),size,FAINT,left.w,center=True)
 
 
+    now = term.pg.time.get_ticks()
+    stamp = route.selected,route.scroll
+    old = route.payload.get('leaf')
+    if not getattr(term,'_reduced_motion',False) and (not old or old[0]!=stamp):
+        if old:
+            route.payload['turn'] = skill_binding.Turn(old[1], 1 if stamp>old[0] else -1, now)
+        route.payload['leaf'] = stamp,term.screen.subsurface(cover).copy()
+    term._folio_next_frame = now+16 if skill_binding.turn_frame(term,cover,route.payload.get('turn'),now) else 0
+
+
 def _text(term,sim,nav,route):
     from .widgets import select_menu, view_text
     while True:

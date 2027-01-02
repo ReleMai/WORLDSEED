@@ -214,7 +214,7 @@ def _conditions(owner, box, sim, place, weather, combat, vitals):
     lower.h //= 2
     date_text,_,time = date.rpartition(', ')
     time = time or date
-    short = date_text.partition(' ')[2]
+    short = date_text if box.w>=240 else date_text.partition(' ')[2]
     climate = (' · '+degree) if degree else ''
     desc = short+' · '+time+climate if box.w>=186 and short else time+climate
     if owner.read_time_controls()['paused'] and not combat:
@@ -242,6 +242,13 @@ def draw(owner, sim, vitals, message, place, weather, *, equipment=None):
     _identity(owner,split(top,0,20),sim.state)
     _conditions(owner,split(right,0,56),sim,place,weather,combat,vitals)
     _clock(owner,split(right,56,100),combat)
+    if sim.interiors.player_presence() and getattr(sim.interiors.current_plan(),"function","")=="prison":
+        from worldseed.systems.custody import active
+        left = max((d["sentence"] - sim.clock.minute for d in active(sim) if "player" in d["captives"]), default=0)
+        if left > 0:
+            timer = owner.pg.Rect(place_box.right-208,place_box.bottom+3,208,27)
+            owner.screen.fill(DEEP,timer)
+            label(owner,timer,f"Sentence  ·  {left//60}h {left%60:02d}m left",15,GOLD)
     for box, stop in ((top,20),(right,56)):
         bar_line(owner,split(box,0,stop).right,box.inflate(0,-6))
     draw_controls(owner,log,_band(owner,menus),_band(owner,stances),sim,message,equipment)

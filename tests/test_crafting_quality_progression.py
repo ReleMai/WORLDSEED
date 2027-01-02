@@ -87,7 +87,7 @@ class CraftingQualityProgressionTests(unittest.TestCase):
         self.assertEqual(grade['material_quality'],yarn[0].quality)
         self.assertEqual(len(grade['artifact_uids']),1)
 
-    def test_cutting_or_experimenting_spends_metal_metadata_once(self):
+    def test_cutting_spends_metal_metadata_but_research_preserves_it(self):
         for experiment in (False,True):
             with self.subTest(experiment=experiment):
                 state,crafting=self.system();metal=crafting.metallurgy
@@ -95,13 +95,16 @@ class CraftingQualityProgressionTests(unittest.TestCase):
                 bag=Inventory({'core:iron_bloom':1})
                 if experiment:
                     state.player_crafting_discovery_enabled=True
-                    # A forge-bound experiment only consumes the metal at its
-                    # physical station. Field mixing merely records a hint.
+                    # A physical station is required to learn this method.
                     ok,reason,_=crafting.combine_in_pot(('core:iron_bloom',),bag,b'quality-experiment',
                                                          station_id='core:forge')
                 else:
                     ok,reason,_=crafting.craft('core:craft_shear_iron_offcuts',bag,{'core:forge'})
                 self.assertTrue(ok,reason)
+                if experiment:
+                    self.assertIs(state.metal_batches[batch.uid],batch)
+                    self.assertEqual(bag.items,{'core:iron_bloom':1})
+                    continue
                 self.assertNotIn(batch.uid,state.metal_batches)
                 # A later generic unit cannot reuse the grade of spent stock.
                 from worldseed.systems.crafting_quality import ingredient_quality

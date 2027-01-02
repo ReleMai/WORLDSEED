@@ -22,10 +22,10 @@ class Entry:
     children: tuple["Entry", ...] = ()
 
 
-SECTIONS = ('Journey','Quests','Conversations','Notoriety','Places','People','Lore','Knowledge','Faith','Magic','Chronicle','Records','Ledger','Wildlife','Notes','Bookmarks')
+SECTIONS = ('Journey','Quests','Conversations','Notoriety','Places','People','Factions','Lore','Knowledge','Faith','Magic','Chronicle','Records','Ledger','Wildlife','Notes','Bookmarks')
 CHAPTERS = {
     'Personal': ('Journey','Quests','Conversations','Notoriety','Notes','Bookmarks'),
-    'World': ('Places','People','Lore','Knowledge','Faith','Chronicle','Records','Ledger'),
+    'World': ('Places','People','Factions','Lore','Knowledge','Faith','Chronicle','Records','Ledger'),
     'Magic': ('Magic',),
     'Wildlife': ('Wildlife',),
 }
@@ -153,7 +153,7 @@ def reading_list(sim):
             speaker=npc.uid if npc.uid in introduced else "",children=conversations.get(npc.uid,()))
     for faction in factions:
         wars = [f.name for f in factions if f.uid in faction.at_war]
-        add('People','faction:'+faction.uid,faction.name,'Faction',
+        add('Factions','faction:'+faction.uid,faction.name,f'Standing {state.player_faction_reputation.get(faction.uid,0):+d}',
             _plain(faction.archetype), _plain(faction.doctrine),
             'At war with '+', '.join(wars) if wars else '',
             f'Reputation {state.player_faction_reputation.get(faction.uid,0):+d}')

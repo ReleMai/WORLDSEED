@@ -31,6 +31,14 @@ def setUpModule():
         import pygame
 
 
+class GatehouseHudTests(unittest.TestCase):
+    def test_civil_clock_on_midnight_noon_and_date_rollover(self):
+        from worldseed.core.clock import GameClock, civil_time
+        self.assertEqual([civil_time(i) for i in (0,720,1027,1441)],
+                         ["12:00 AM","12:00 PM","5:07 PM","12:01 AM"])
+        self.assertEqual(GameClock(1440*120).label(), "Y2 Spring 1, 12:00 AM")
+
+
 class FireGaugeTests(unittest.TestCase):
     def test_visible_fuel_gauge_is_observational_and_stays_in_view(self):
         from types import SimpleNamespace

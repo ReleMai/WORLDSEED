@@ -76,7 +76,7 @@ class ArrowStacks(TestCase):
             ok, note, _ = self.sim.crafting.combine_in_pot(trial, pack, self.sim.seed)
             self.assertTrue(ok, note)
             self.assertIn(rid, self.state.player_discovered_recipes)
-            self.assertEqual(pack.count(rid), 1)
+            self.assertEqual(pack.items, recipe.inputs)
         self.assertFalse(self.state.artifacts)
 
     def test_reserved_heads_and_selected_stack_round_trip(self):

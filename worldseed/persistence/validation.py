@@ -756,6 +756,9 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
     if not valid_wounds(raw.get("player_wounds", []), 80):
         issues.append("invalid player wounds")
     from worldseed.systems.quick_equipment import valid_bindings
+    from worldseed.systems.quick_equipment import valid_protection
+    if not valid_protection(raw.get("protected_stacks", [])):
+        issues.append("invalid protected stacks")
     if not valid_bindings(raw.get("player_quick_slots", {})):
         issues.append("invalid quick equipment")
     from worldseed.systems.gear_slots import valid_held_tool

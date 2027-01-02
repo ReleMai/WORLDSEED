@@ -1,0 +1,539 @@
+ID	Category	Name	Sprite
+M01	Start	Title	—
+M02	Start	Options	—
+M03	Start	Help	—
+M04	Start	World setup	—
+M05	Start	Appearance	—
+M06	Start	Training	—
+M07	Start	Attributes	—
+M08	Start	Skills	—
+M09	Start	Talents	—
+M10	Start	Review	—
+M11	Start	Generation	—
+M12	Field	Pause	—
+M13	Field	Inventory	—
+M14	Field	Equipment	—
+M15	Field	Health	—
+M16	Field	Combat	—
+M17	Field	Rest	—
+M18	Field	Attribute Book	—
+M19	Field	Skill Book	—
+M20	Field	Journal	—
+M21	Field	Atlas	—
+M22	Field	World Console	—
+M23	Field	History	—
+M24	Field	Factions	—
+M25	Craft	Build	—
+M26	Craft	Crafting	—
+M27	Craft	Workshops	—
+M28	Craft	Discovery	—
+M29	Craft	Salvaging	—
+M30	Craft	Farming	—
+M31	Craft	Sneak	—
+M32	Craft	Butchery	—
+M33	Craft	Cook	—
+M34	Craft	Preserve	—
+M35	Town	Conversation	—
+M36	Town	Local questions	—
+M37	Town	Personal	—
+M38	Town	Trade topics	—
+M39	Town	Lodging	—
+M40	Town	Confirm stay	—
+M41	Town	Room activity	—
+M42	Town	Town Lots	—
+M43	Town	Purchase	—
+M44	Town	Deed holder	—
+F001	Furnishings	Bakery Oven	worldseed/assets/sprites/interiors/dev48/bakery_oven_piece.png
+F002	Furnishings	Bedside Runner	worldseed/assets/sprites/interiors/dev53/bedside_runner.png
+F003	Furnishings	Bench	worldseed/assets/sprites/interiors/guild/bench.png
+F004	Furnishings	Brazier	worldseed/assets/sprites/interiors/dev47/brazier_piece.png
+F005	Furnishings	Brewer Vat	worldseed/assets/sprites/interiors/dev52/brewer_vat.png
+F006	Furnishings	Brewery Vat	worldseed/assets/sprites/interiors/dev48/brewery_vat_piece.png
+F007	Furnishings	Brick Cookstove	worldseed/assets/sprites/interiors/dev52/brick_cookstove.png
+F008	Furnishings	Bunk Bed	worldseed/assets/sprites/interiors/dev47/bunk_bed_piece.png
+F009	Furnishings	Buoy Rack	worldseed/assets/sprites/interiors/guild/buoy_rack.png
+F010	Furnishings	Butcher Table	worldseed/assets/sprites/structures/butcher_table.png
+F011	Furnishings	Canopy Bed	worldseed/assets/sprites/interiors/guild/canopy_bed.png
+F012	Furnishings	Carpenter Bench	worldseed/assets/sprites/interiors/dev48/carpenter_bench_piece.png
+F013	Furnishings	Carved Bench	worldseed/assets/sprites/interiors/dev52/carved_bench.png
+F014	Furnishings	Chair	worldseed/assets/sprites/interiors/dev47/chair_piece.png
+F015	Furnishings	Corner Cabinet	worldseed/assets/sprites/interiors/dev52/corner_cabinet.png
+F016	Furnishings	Corner Settee	worldseed/assets/sprites/interiors/dev52/corner_settee.png
+F017	Furnishings	Cradle	worldseed/assets/sprites/interiors/dev47/cradle_piece.png
+F018	Furnishings	Cupboard	worldseed/assets/sprites/interiors/guild/cupboard.png
+F019	Furnishings	Dice Table	worldseed/assets/sprites/interiors/guild/dice_table.png
+F020	Furnishings	Double Bed	worldseed/assets/sprites/interiors/dev47/double_bed_piece.png
+F021	Furnishings	Feast Table	worldseed/assets/sprites/interiors/guild/feast_table.png
+F022	Furnishings	Forge	worldseed/assets/sprites/interiors/dev48/forge_piece.png
+F023	Furnishings	Frontier Armory	worldseed/assets/frontier/armory_fixture.png
+F024	Furnishings	Frontier Captain Pavilion	worldseed/assets/frontier/captain_pavilion_fixture.png
+F025	Furnishings	Frontier Command Post	worldseed/assets/frontier/command_post_fixture.png
+F026	Furnishings	Frontier Guardhouse	worldseed/assets/frontier/guardhouse_fixture.png
+F027	Furnishings	Frontier Loot Tent	worldseed/assets/frontier/loot_tent_fixture.png
+F028	Furnishings	Frontier Mayoral Manor	worldseed/assets/frontier/mayoral_manor_fixture.png
+F029	Furnishings	Frontier Meeting Hall	worldseed/assets/frontier/meeting_hall_fixture.png
+F030	Furnishings	Frontier Prison	worldseed/assets/frontier/prison_fixture.png
+F031	Furnishings	Frontier Raider Tent	worldseed/assets/frontier/raider_tent_fixture.png
+F032	Furnishings	Frontier Scout Lodge	worldseed/assets/frontier/scout_lodge_fixture.png
+F033	Furnishings	Frontier Stockade	worldseed/assets/frontier/stockade_fixture.png
+F034	Furnishings	Frontier Treasury	worldseed/assets/frontier/treasury_fixture.png
+F035	Furnishings	Hall Carpet	worldseed/assets/sprites/interiors/dev53/hall_carpet.png
+F036	Furnishings	Hay Manger	worldseed/assets/sprites/interiors/guild/hay_manger.png
+F037	Furnishings	Hearth Rug	worldseed/assets/sprites/interiors/dev53/hearth_rug.png
+F038	Furnishings	Herbalist Table	worldseed/assets/sprites/structures/herbalist_table.png
+F039	Furnishings	High Back Chair	worldseed/assets/sprites/interiors/guild/high_back_chair.png
+F040	Furnishings	Hooded Forge	worldseed/assets/sprites/interiors/dev52/hooded_forge.png
+F041	Furnishings	House Chest	worldseed/assets/sprites/containers/dev57/household_chest.png
+F042	Furnishings	House Hearth	worldseed/assets/sprites/interiors/dev47/house_hearth_piece.png
+F043	Furnishings	Interior Bed	worldseed/assets/sprites/interiors/cottage_bed.png
+F044	Furnishings	Interior Floor	worldseed/assets/sprites/interiors/cottage_floor.png
+F045	Furnishings	Interior Wall	worldseed/assets/sprites/interiors/cottage_wall.png
+F046	Furnishings	Ironbound Coffer	worldseed/assets/sprites/interiors/guild/ironbound_coffer.png
+F047	Furnishings	Joiners Workbench	worldseed/assets/sprites/interiors/dev52/joiners_workbench.png
+F048	Furnishings	Keg Cradle	worldseed/assets/sprites/interiors/guild/keg_cradle.png
+F049	Furnishings	Lamp Stand	worldseed/assets/sprites/interiors/guild/lamp_stand.png
+F050	Furnishings	Large Table	worldseed/assets/sprites/interiors/dev47/large_table_piece.png
+F051	Furnishings	Linen Cot Bed	worldseed/assets/sprites/interiors/guild/linen_cot_bed.png
+F052	Furnishings	Loom	worldseed/assets/sprites/interiors/dev48/loom_piece.png
+F053	Furnishings	Market Stall	worldseed/assets/sprites/interiors/dev51/market_stall_piece.png
+F054	Furnishings	Masonry Bench	worldseed/assets/sprites/structures/masonry_bench.png
+F055	Furnishings	Millstone	worldseed/assets/sprites/interiors/dev48/millstone_piece.png
+F056	Furnishings	Oak Armchair	worldseed/assets/sprites/interiors/dev52/oak_armchair.png
+F057	Furnishings	Oak Dresser	worldseed/assets/sprites/interiors/dev52/oak_dresser.png
+F058	Furnishings	Padded Armchair	worldseed/assets/sprites/interiors/guild/padded_armchair.png
+F059	Furnishings	Painted Wardrobe	worldseed/assets/sprites/interiors/dev52/painted_wardrobe.png
+F060	Furnishings	Partition Screen	worldseed/assets/sprites/interiors/dev47/partition_screen_piece.png
+F061	Furnishings	Pottery Wheel	worldseed/assets/sprites/structures/pottery_wheel.png
+F062	Furnishings	Rope Winch	worldseed/assets/sprites/interiors/guild/rope_winch.png
+F063	Furnishings	Round Stool	worldseed/assets/sprites/interiors/dev52/round_stool.png
+F064	Furnishings	Scribe Desk	worldseed/assets/sprites/interiors/dev47/scribe_desk_piece.png
+F065	Furnishings	Scroll Bookcase	worldseed/assets/sprites/interiors/dev52/scroll_bookcase.png
+F066	Furnishings	Small Table	worldseed/assets/sprites/interiors/guild/small_table.png
+F067	Furnishings	Smoke Rack	worldseed/assets/sprites/structures/smoke_rack.png
+F068	Furnishings	Stool	worldseed/assets/sprites/interiors/guild/stool.png
+F069	Furnishings	Straw Pallet	worldseed/assets/sprites/interiors/guild/straw_pallet.png
+F070	Furnishings	Tanning Rack	worldseed/assets/sprites/structures/tanning_frame.png
+F071	Furnishings	Tavern Counter	worldseed/assets/sprites/interiors/guild/tavern_counter.png
+F072	Furnishings	Toolmakers Workbench	worldseed/assets/sprites/interiors/dev52/toolmakers_workbench.png
+F073	Furnishings	Vertical Loom	worldseed/assets/sprites/interiors/dev52/vertical_loom.png
+F074	Furnishings	Votive Altar	worldseed/assets/sprites/interiors/guild/votive_altar.png
+F075	Furnishings	Wall Shelf	worldseed/assets/sprites/interiors/dev47/wall_shelf_piece.png
+F076	Furnishings	Wardrobe	worldseed/assets/sprites/containers/dev57/wardrobe.png
+F077	Furnishings	Washbasin	worldseed/assets/sprites/interiors/guild/washbasin.png
+F078	Furnishings	Wicker Hamper	worldseed/assets/sprites/interiors/dev52/wicker_hamper.png
+F079	Furnishings	Woven Rug	worldseed/assets/sprites/interiors/dev47/woven_rug_piece.png
+F080	Furnishings	Writing Desk	worldseed/assets/sprites/interiors/dev47/writing_desk_piece.png
+F081	Stairs	Down	worldseed/assets/sprites/interiors/dev51/stairs_down.png
+F082	Stairs	Up	worldseed/assets/sprites/interiors/dev51/stairs_up.png
+F083	Yard	Animal Pen Fence	worldseed/assets/sprites/settlement/dev43/animal_pen_fence.png
+F084	Yard	Animal Pen Gate	worldseed/assets/sprites/settlement/dev43/animal_pen_gate.png
+F085	Yard	Dev43 Field Fence	worldseed/assets/sprites/settlement/dev43/field_fence.png
+F086	Yard	Dev43 Field Gate	worldseed/assets/sprites/settlement/dev43/field_gate.png
+F087	Yard	Dev43 Hay Rack	worldseed/assets/sprites/settlement/dev43/hay_rack.png
+F088	Yard	Dev43 Iron Ore Pile	worldseed/assets/sprites/settlement/dev43/iron_ore_pile.png
+F089	Yard	Dev43 Livestock Trough	worldseed/assets/sprites/settlement/dev43/livestock_trough.png
+F090	Yard	Dev43 Plowed Soil	worldseed/assets/sprites/settlement/dev43/plowed_soil.png
+F091	Yard	Dev43 Timber Stack	worldseed/assets/sprites/settlement/dev43/timber_stack.png
+F092	Yard	Farm Shed	worldseed/assets/sprites/settlement/dev43/farm_shed.png
+F093	Yard	Field Fence Corner	worldseed/assets/sprites/settlement/dev43/field_fence_corner.png
+F094	Yard	Logging Hut	worldseed/assets/sprites/settlement/dev43/logging_hut.png
+F095	Yard	Logging Managed Tree	worldseed/assets/sprites/settlement/dev43/logging_managed_tree.png
+F096	Yard	Logging Sapling	worldseed/assets/sprites/settlement/dev43/logging_sapling.png
+F097	Yard	Logging Tool Rack	worldseed/assets/sprites/settlement/dev43/logging_tool_rack.png
+F098	Yard	Mine Entrance	worldseed/assets/sprites/settlement/dev43/mine_entrance.png
+F099	Yard	Mine Shed	worldseed/assets/sprites/settlement/dev43/mine_shed.png
+F100	Yard	Quarry Ground	worldseed/assets/sprites/settlement/dev43/quarry_ground.png
+F101	Structures	Bakery Oven	worldseed/assets/sprites/structures/bakery_oven.png
+F102	Structures	Bed	worldseed/assets/sprites/structures/bed.png
+F103	Structures	Brewery Vat	worldseed/assets/sprites/structures/brewery_vat.png
+F104	Structures	Bridge	worldseed/assets/sprites/structures/bridge.png
+F105	Structures	Brush Lean To	worldseed/assets/sprites/structures/brush_lean_to.png
+F106	Structures	Campfire	worldseed/assets/sprites/structures/campfire.png
+F107	Structures	Crude Work Surface	worldseed/assets/sprites/structures/crude_work_surface.png
+F108	Structures	Door	worldseed/assets/sprites/structures/door.png
+F109	Structures	Drying Rack	worldseed/assets/sprites/structures/drying_rack.png
+F110	Structures	Forge	worldseed/assets/sprites/structures/forge.png
+F111	Structures	Loom	worldseed/assets/sprites/structures/loom.png
+F112	Structures	Millstone	worldseed/assets/sprites/structures/millstone.png
+F113	Structures	Natural Hollow Log	worldseed/assets/sprites/resources/hollow_log_cache.png
+F114	Structures	Natural Rock Cache	worldseed/assets/sprites/resources/rock_crevice_cache.png
+F115	Structures	Natural Rotten Stump	worldseed/assets/sprites/resources/rotten_stump_cache.png
+F116	Structures	Ore Crusher	worldseed/assets/sprites/structures/ore_crusher.png
+F117	Structures	Port Crate	worldseed/assets/sprites/structures/port_crate.png
+F118	Structures	Port Deck	worldseed/assets/sprites/structures/port_deck.png
+F119	Structures	Port Net	worldseed/assets/sprites/structures/port_net.png
+F120	Structures	Port Rack	worldseed/assets/sprites/structures/port_rack.png
+F121	Structures	Port Skiff	worldseed/assets/sprites/structures/port_skiff.png
+F122	Structures	Reed Screen	worldseed/assets/sprites/structures/reed_screen.png
+F123	Structures	Sleeping Mat	worldseed/assets/sprites/structures/sleeping_mat.png
+F124	Structures	Stone Hearth	worldseed/assets/sprites/structures/stone_hearth.png
+F125	Structures	Stone Pillar	worldseed/assets/sprites/structures/stone_pillar.png
+F126	Structures	Stone Roof	worldseed/assets/sprites/structures/stone_roof.png
+F127	Structures	Stone Wall	worldseed/assets/sprites/structures/stone_wall.png
+F128	Structures	Storage Basket	worldseed/assets/sprites/structures/storage_basket.png
+F129	Structures	Support Beam	worldseed/assets/sprites/structures/support_beam.png
+F130	Structures	Wood Chest	worldseed/assets/sprites/structures/wood_chest.png
+F131	Structures	Wood Floor	worldseed/assets/sprites/structures/wood_floor.png
+F132	Structures	Wood Roof	worldseed/assets/sprites/structures/wood_roof.png
+F133	Structures	Wood Wall	worldseed/assets/sprites/structures/wood_wall.png
+F134	Structures	Workbench	worldseed/assets/sprites/structures/workbench.png
+F135	Storage	Archive Bookcase	worldseed/assets/sprites/containers/dev50/archive_bookcase.png
+F136	Storage	Armory Locker	worldseed/assets/sprites/containers/dev50/armory_locker.png
+F137	Storage	Grain Bin	worldseed/assets/sprites/containers/dev50/grain_bin.png
+F138	Storage	Inn Barrel	worldseed/assets/sprites/containers/dev50/inn_barrel.png
+F139	Storage	Medicine Cabinet	worldseed/assets/sprites/containers/dev50/medicine_cabinet.png
+F140	Storage	Pantry Cabinet	worldseed/assets/sprites/containers/dev57/pantry_cabinet.png
+F141	Storage	Supply Crate	worldseed/assets/sprites/containers/dev50/supply_crate.png
+F142	Storage	Tool Chest	worldseed/assets/sprites/containers/dev50/tool_chest.png
+F143	Lamps	Brazier	worldseed/assets/lamps/brazier.png
+F144	Lamps	Candelabra	worldseed/assets/lamps/candelabra.png
+F145	Lamps	Candle	worldseed/assets/lamps/candle.png
+F146	Lamps	Chandelier	worldseed/assets/lamps/chandelier.png
+F147	Lamps	Sconce	worldseed/assets/lamps/sconce.png
+F148	Lamps	Torch Post	worldseed/assets/lamps/torch_post.png
+F149	Interiors variants	Bench	worldseed/assets/sprites/interiors/dev47/bench_piece.png
+F150	Interiors variants	Cupboard	worldseed/assets/sprites/interiors/dev47/cupboard_piece.png
+F151	Interiors variants	House Chest	worldseed/assets/sprites/interiors/dev47/house_chest_piece.png
+F152	Interiors variants	Lamp Stand	worldseed/assets/sprites/interiors/dev47/lamp_stand_piece.png
+F153	Interiors variants	Small Table	worldseed/assets/sprites/interiors/dev47/small_table_piece.png
+F154	Interiors variants	Stool	worldseed/assets/sprites/interiors/dev47/stool_piece.png
+F155	Interiors variants	Wardrobe	worldseed/assets/sprites/interiors/dev47/wardrobe_piece.png
+F156	Interiors variants	Washbasin	worldseed/assets/sprites/interiors/dev47/washbasin_piece.png
+F157	Interiors variants	Wall Plaster	worldseed/assets/sprites/interiors/dev48/wall_plaster.png
+F158	Interiors variants	Wall Stone	worldseed/assets/sprites/interiors/dev48/wall_stone.png
+F159	Interiors variants	Wall Timber	worldseed/assets/sprites/interiors/dev48/wall_timber.png
+F160	Interiors variants	Canopy Bed	worldseed/assets/sprites/interiors/dev52/canopy_bed.png
+F161	Interiors variants	High Back Chair	worldseed/assets/sprites/interiors/dev52/high_back_chair.png
+F162	Interiors variants	Ironbound Coffer	worldseed/assets/sprites/interiors/dev52/ironbound_coffer.png
+F163	Interiors variants	Linen Cot Bed	worldseed/assets/sprites/interiors/dev52/linen_cot_bed.png
+F164	Interiors variants	Padded Armchair	worldseed/assets/sprites/interiors/dev52/padded_armchair.png
+F165	Interiors variants	Wall Fieldstone	worldseed/assets/sprites/interiors/dev52/wall_fieldstone.png
+F166	Interiors variants	Wall Limewash	worldseed/assets/sprites/interiors/dev52/wall_limewash.png
+F167	Interiors variants	Wall Oak Panel	worldseed/assets/sprites/interiors/dev52/wall_oak_panel.png
+F168	Interiors variants	Armor Rack	worldseed/assets/sprites/interiors/skydive/armor_rack.png
+F169	Interiors variants	Bench	worldseed/assets/sprites/interiors/skydive/bench.png
+F170	Interiors variants	Bunk Bed	worldseed/assets/sprites/interiors/skydive/bunk_bed.png
+F171	Interiors variants	Butcher Hooks	worldseed/assets/sprites/interiors/skydive/butcher_hooks.png
+F172	Interiors variants	Chair	worldseed/assets/sprites/interiors/skydive/chair.png
+F173	Interiors variants	Cloth Roll	worldseed/assets/sprites/interiors/skydive/cloth_roll.png
+F174	Interiors variants	Cupboard	worldseed/assets/sprites/interiors/skydive/cupboard.png
+F175	Interiors variants	Cutting Board	worldseed/assets/sprites/interiors/skydive/cutting_board.png
+F176	Interiors variants	Door Closed	worldseed/assets/sprites/interiors/skydive/door_closed.png
+F177	Interiors variants	Door Latched	worldseed/assets/sprites/interiors/skydive/door_latched.png
+F178	Interiors variants	Doorway	worldseed/assets/sprites/interiors/skydive/doorway.png
+F179	Interiors variants	Feast Table	worldseed/assets/sprites/interiors/skydive/feast_table.png
+F180	Interiors variants	Flour Sacks	worldseed/assets/sprites/interiors/skydive/flour_sacks.png
+F181	Interiors variants	Hamper	worldseed/assets/sprites/interiors/skydive/hamper.png
+F182	Interiors variants	Hearth	worldseed/assets/sprites/interiors/skydive/hearth.png
+F183	Interiors variants	House Chest	worldseed/assets/sprites/interiors/skydive/house_chest.png
+F184	Interiors variants	Lamp Stand	worldseed/assets/sprites/interiors/skydive/lamp_stand.png
+F185	Interiors variants	Large Table	worldseed/assets/sprites/interiors/skydive/large_table.png
+F186	Interiors variants	Loom	worldseed/assets/sprites/interiors/skydive/loom.png
+F187	Interiors variants	Market Stall	worldseed/assets/sprites/interiors/skydive/market_stall.png
+F188	Interiors variants	Mayor Desk	worldseed/assets/sprites/interiors/skydive/mayor_desk.png
+F189	Interiors variants	Millstone	worldseed/assets/sprites/interiors/skydive/millstone.png
+F190	Interiors variants	Pantry	worldseed/assets/sprites/interiors/skydive/pantry.png
+F191	Interiors variants	Small Table	worldseed/assets/sprites/interiors/skydive/small_table.png
+F192	Interiors variants	Stove	worldseed/assets/sprites/interiors/skydive/stove.png
+F193	Interiors variants	Washbasin	worldseed/assets/sprites/interiors/skydive/washbasin.png
+F194	Interiors variants	Weapon Rack	worldseed/assets/sprites/interiors/skydive/weapon_rack.png
+F195	Interiors variants	Writing Desk	worldseed/assets/sprites/interiors/skydive/writing_desk.png
+F196	Interiors variants	Yarn Basket	worldseed/assets/sprites/interiors/skydive/yarn_basket.png
+F197	Containers variants	Household Chest	worldseed/assets/sprites/containers/dev50/household_chest.png
+F198	Containers variants	Pantry Cabinet	worldseed/assets/sprites/containers/dev50/pantry_cabinet.png
+F199	Containers variants	Wardrobe	worldseed/assets/sprites/containers/dev50/wardrobe.png
+F200	Freight variants	Barrel	worldseed/assets/sprites/freight/barrel.png
+F201	Freight variants	Boulder	worldseed/assets/sprites/freight/boulder.png
+F202	Freight variants	Bundle	worldseed/assets/sprites/freight/bundle.png
+F203	Freight variants	Cart	worldseed/assets/sprites/freight/cart.png
+F204	Freight variants	Cart Side	worldseed/assets/sprites/freight/cart_side.png
+F205	Freight variants	Crate	worldseed/assets/sprites/freight/crate.png
+F206	Monuments variants	Claim Stone	worldseed/assets/sprites/monuments/claim_stone.png
+F207	Monuments variants	Frontier Post	worldseed/assets/sprites/monuments/frontier_post.png
+F208	Monuments variants	Regional Stronghold	worldseed/assets/sprites/monuments/regional_stronghold.png
+F209	Monuments variants	Watch Monument	worldseed/assets/sprites/monuments/watch_monument.png
+F210	Field variants	Cut Stump0	worldseed/assets/sprites/field/cut_stump0.png
+F211	Field variants	Cut Stump1	worldseed/assets/sprites/field/cut_stump1.png
+F212	Field variants	Cut Stump2	worldseed/assets/sprites/field/cut_stump2.png
+F213	Field variants	Cut Stump3	worldseed/assets/sprites/field/cut_stump3.png
+F214	Field variants	Cut Stump4	worldseed/assets/sprites/field/cut_stump4.png
+F215	Field variants	Fallen Branches0	worldseed/assets/sprites/field/fallen_branches0.png
+F216	Field variants	Fallen Branches1	worldseed/assets/sprites/field/fallen_branches1.png
+F217	Field variants	Fallen Branches2	worldseed/assets/sprites/field/fallen_branches2.png
+F218	Field variants	Fallen Branches3	worldseed/assets/sprites/field/fallen_branches3.png
+F219	Field variants	Fallen Branches4	worldseed/assets/sprites/field/fallen_branches4.png
+F220	Field variants	Forest	worldseed/assets/sprites/field/forest.png
+F221	Field variants	Grass	worldseed/assets/sprites/field/grass.png
+F222	Field variants	Hollow Log Cache0	worldseed/assets/sprites/field/hollow_log_cache0.png
+F223	Field variants	Hollow Log Cache1	worldseed/assets/sprites/field/hollow_log_cache1.png
+F224	Field variants	Hollow Log Cache2	worldseed/assets/sprites/field/hollow_log_cache2.png
+F225	Field variants	Hollow Log Cache3	worldseed/assets/sprites/field/hollow_log_cache3.png
+F226	Field variants	Hollow Log Cache4	worldseed/assets/sprites/field/hollow_log_cache4.png
+F227	Field variants	Rock	worldseed/assets/sprites/field/rock.png
+F228	Field variants	Rock Crevice Cache0	worldseed/assets/sprites/field/rock_crevice_cache0.png
+F229	Field variants	Rock Crevice Cache1	worldseed/assets/sprites/field/rock_crevice_cache1.png
+F230	Field variants	Rock Crevice Cache2	worldseed/assets/sprites/field/rock_crevice_cache2.png
+F231	Field variants	Rock Crevice Cache3	worldseed/assets/sprites/field/rock_crevice_cache3.png
+F232	Field variants	Rock Crevice Cache4	worldseed/assets/sprites/field/rock_crevice_cache4.png
+F233	Field variants	Rotten Stump Cache0	worldseed/assets/sprites/field/rotten_stump_cache0.png
+F234	Field variants	Rotten Stump Cache1	worldseed/assets/sprites/field/rotten_stump_cache1.png
+F235	Field variants	Rotten Stump Cache2	worldseed/assets/sprites/field/rotten_stump_cache2.png
+F236	Field variants	Rotten Stump Cache3	worldseed/assets/sprites/field/rotten_stump_cache3.png
+F237	Field variants	Rotten Stump Cache4	worldseed/assets/sprites/field/rotten_stump_cache4.png
+F238	Field variants	Sand	worldseed/assets/sprites/field/sand.png
+F239	Field variants	Soil	worldseed/assets/sprites/field/soil.png
+F240	Field variants	Water	worldseed/assets/sprites/field/water.png
+F241	In game	Bakery Oven	core:bakery_oven_piece
+F242	In game	Bedside Runner	core:bedside_runner_piece
+F243	In game	Bench	core:bench_piece
+F244	In game	Brazier	core:brazier_piece
+F245	In game	Bread Rack	core:bread_rack_piece
+F246	In game	Brewer Vat	core:brewer_vat_piece
+F247	In game	Brewery Vat	core:brewery_vat_piece
+F248	In game	Brick Cookstove	core:brick_cookstove_piece
+F249	In game	Bunk Bed	core:bunk_bed_piece
+F250	In game	Buoy Rack	core:buoy_rack_piece
+F251	In game	Butcher Hooks	core:butcher_hooks_piece
+F252	In game	Butcher Table	core:butcher_table_piece
+F253	In game	Canopy Bed	core:canopy_bed_piece
+F254	In game	Carpenter Bench	core:carpenter_bench_piece
+F255	In game	Carved Bench	core:carved_bench_piece
+F256	In game	Chair	core:chair_piece
+F257	In game	Cloth Roll	core:cloth_roll_piece
+F258	In game	Corner Cabinet	core:corner_cabinet_piece
+F259	In game	Corner Settee	core:corner_settee_piece
+F260	In game	Cradle	core:cradle_piece
+F261	In game	Cupboard	core:cupboard_piece
+F262	In game	Cutting Board	core:cutting_board_piece
+F263	In game	Dice Table	core:dice_table_piece
+F264	In game	Double Bed	core:double_bed_piece
+F265	In game	Feast Table	core:feast_table_piece
+F266	In game	Flour Sacks	core:flour_sacks_piece
+F267	In game	Forge	core:forge_piece
+F268	In game	Frontier Armory	core:frontier_armory
+F269	In game	Frontier Captain Pavilion	core:frontier_captain_pavilion
+F270	In game	Frontier Command Post	core:frontier_command_post
+F271	In game	Frontier Guardhouse	core:frontier_guardhouse
+F272	In game	Frontier Loot Tent	core:frontier_loot_tent
+F273	In game	Frontier Mayoral Manor	core:frontier_mayoral_manor
+F274	In game	Frontier Meeting Hall	core:frontier_meeting_hall
+F275	In game	Frontier Prison	core:frontier_prison
+F276	In game	Frontier Raider Tent	core:frontier_raider_tent
+F277	In game	Frontier Scout Lodge	core:frontier_scout_lodge
+F278	In game	Frontier Stockade	core:frontier_stockade
+F279	In game	Frontier Treasury	core:frontier_treasury
+F280	In game	Grain Baskets	core:grain_baskets_piece
+F281	In game	Grain Sacks	core:grain_sacks_piece
+F282	In game	Hall Carpet	core:hall_carpet_piece
+F283	In game	Hay Manger	core:hay_manger_piece
+F284	In game	Hearth Rug	core:hearth_rug_piece
+F285	In game	Herbalist Table	core:herbalist_table_piece
+F286	In game	High Back Chair	core:high_back_chair_piece
+F287	In game	Hooded Forge	core:hooded_forge_piece
+F288	In game	House Chest	core:house_chest_piece
+F289	In game	House Hearth	core:house_hearth_piece
+F290	In game	Ironbound Coffer	core:ironbound_coffer_piece
+F291	In game	Joiners Workbench	core:joiners_workbench_piece
+F292	In game	Keg Cradle	core:keg_cradle_piece
+F293	In game	Lamp Stand	core:lamp_stand_piece
+F294	In game	Large Table	core:large_table_piece
+F295	In game	Linen Cot Bed	core:linen_cot_bed_piece
+F296	In game	Loom	core:loom_piece
+F297	In game	Market Stall	core:market_stall_piece
+F298	In game	Masonry Bench	core:masonry_bench_piece
+F299	In game	Millstone	core:millstone_piece
+F300	In game	Oak Armchair	core:oak_armchair_piece
+F301	In game	Oak Dresser	core:oak_dresser_piece
+F302	In game	Padded Armchair	core:padded_armchair_piece
+F303	In game	Painted Wardrobe	core:painted_wardrobe_piece
+F304	In game	Pantry Crate	core:pantry_crate_piece
+F305	In game	Partition Screen	core:partition_screen_piece
+F306	In game	Pottery Wheel	core:pottery_wheel_piece
+F307	In game	Rope Winch	core:rope_winch_piece
+F308	In game	Round Stool	core:round_stool_piece
+F309	In game	Scribe Desk	core:scribe_desk_piece
+F310	In game	Scroll Bookcase	core:scroll_bookcase_piece
+F311	In game	Single Bed	core:single_bed_piece
+F312	In game	Small Table	core:small_table_piece
+F313	In game	Smith Tool Rack	core:smith_tool_rack_piece
+F314	In game	Smoke Rack	core:smoke_rack_piece
+F315	In game	Spinning Wheel	core:spinning_wheel_piece
+F316	In game	Stool	core:stool_piece
+F317	In game	Straw Pallet	core:straw_pallet_piece
+F318	In game	Tanning Rack	core:tanning_rack_piece
+F319	In game	Tavern Counter	core:tavern_counter_piece
+F320	In game	Toolmakers Workbench	core:toolmakers_workbench_piece
+F321	In game	Vertical Loom	core:vertical_loom_piece
+F322	In game	Votive Altar	core:votive_altar_piece
+F323	In game	Wall Shelf	core:wall_shelf_piece
+F324	In game	Wardrobe	core:wardrobe_piece
+F325	In game	Washbasin	core:washbasin_piece
+F326	In game	Wicker Hamper	core:wicker_hamper_piece
+F327	In game	Woven Rug	core:woven_rug_piece
+F328	In game	Writing Desk	core:writing_desk_piece
+F329	In game	Yarn Basket	core:yarn_basket_piece
+R001	Additional routes	Actions	—
+R002	Additional routes	Amount	—
+R003	Additional routes	Answer	—
+R004	Additional routes	Arena	—
+R005	Additional routes	Atlas Plan	—
+R006	Additional routes	Atlas Travel	—
+R007	Additional routes	Attribute	—
+R008	Additional routes	Backup	—
+R009	Additional routes	Bait	—
+R010	Additional routes	Body	—
+R011	Additional routes	Books	—
+R012	Additional routes	Bookshelf	—
+R013	Additional routes	Build Site	—
+R014	Additional routes	Buy	—
+R015	Additional routes	Caravan	—
+R016	Additional routes	Caravan Exchange	—
+R017	Additional routes	Carcasses	—
+R018	Additional routes	Cargo	—
+R019	Additional routes	Cargo Items	—
+R020	Additional routes	Cargo Quantity	—
+R021	Additional routes	Catalogue	—
+R022	Additional routes	Cell Gate	—
+R023	Additional routes	Chat	—
+R024	Additional routes	Choose Copy	—
+R025	Additional routes	Company	—
+R026	Additional routes	Compare	—
+R027	Additional routes	Confirm	—
+R028	Additional routes	Console	—
+R029	Additional routes	Contact	—
+R030	Additional routes	Container Inventory	—
+R031	Additional routes	Crafting Component Choices	—
+R032	Additional routes	Crafting Designs	—
+R033	Additional routes	Crafting Home	—
+R034	Additional routes	Crafting Materials	—
+R035	Additional routes	Crafting Pot	—
+R036	Additional routes	Crafting Recipes	—
+R037	Additional routes	Crafting Tree	—
+R038	Additional routes	Crafting Unified	—
+R039	Additional routes	Crafting Workshop	—
+R040	Additional routes	Crew	—
+R041	Additional routes	Deck Log	—
+R042	Additional routes	Deeds	—
+R043	Additional routes	Delivery	—
+R044	Additional routes	Deposits	—
+R045	Additional routes	Direction	—
+R046	Additional routes	Discovery Pot	—
+R047	Additional routes	Dress	—
+R048	Additional routes	Encounter	—
+R049	Additional routes	Field Actions	—
+R050	Additional routes	Field Bodies	—
+R051	Additional routes	Field Pause	—
+R052	Additional routes	Field Selection	—
+R053	Additional routes	Field Settings	—
+R054	Additional routes	Field Slots	—
+R055	Additional routes	Field World	—
+R056	Additional routes	Finish	—
+R057	Additional routes	Fish	—
+R058	Additional routes	Food	—
+R059	Additional routes	Freight Direction	—
+R060	Additional routes	Frontier	—
+R061	Additional routes	Furniture Rest	—
+R062	Additional routes	Goods	—
+R063	Additional routes	Groups	—
+R064	Additional routes	Hand Picker	—
+R065	Additional routes	Home	—
+R066	Additional routes	Home Design	—
+R067	Additional routes	Housing	—
+R068	Additional routes	Ingredients	—
+R069	Additional routes	Interior Actions	—
+R070	Additional routes	Interior Designer	—
+R071	Additional routes	Inventory Browse	—
+R072	Additional routes	Inventory Home	—
+R073	Additional routes	Inventory Item Actions	—
+R074	Additional routes	Inventory Item Detail	—
+R075	Additional routes	Inventory Items	—
+R076	Additional routes	Inventory Overview	—
+R077	Additional routes	Inventory Project	—
+R078	Additional routes	Inventory Unified	—
+R079	Additional routes	Journal Group	—
+R080	Additional routes	Journal Page	—
+R081	Additional routes	Keybindings	—
+R082	Additional routes	Languages	—
+R083	Additional routes	Leave Job	—
+R084	Additional routes	Ledger	—
+R085	Additional routes	Lesson	—
+R086	Additional routes	Lesson Text	—
+R087	Additional routes	Letter	—
+R088	Additional routes	Linked Recipes	—
+R089	Additional routes	Look	—
+R090	Additional routes	Loot	—
+R091	Additional routes	Market	—
+R092	Additional routes	Market Goods	—
+R093	Additional routes	Mastery Detail	—
+R094	Additional routes	Meal Details	—
+R095	Additional routes	Method	—
+R096	Additional routes	Methods	—
+R097	Additional routes	Mine Pump	—
+R098	Additional routes	Mods	—
+R099	Additional routes	Npc Dialogue	—
+R100	Additional routes	Npc Profile	—
+R101	Additional routes	Npc Topic Search	—
+R102	Additional routes	Offer	—
+R103	Additional routes	Order Review	—
+R104	Additional routes	Pack	—
+R105	Additional routes	Packing Slip	—
+R106	Additional routes	Paper Text	—
+R107	Additional routes	Parley	—
+R108	Additional routes	Part	—
+R109	Additional routes	Pick Lock	—
+R110	Additional routes	Places	—
+R111	Additional routes	Plan	—
+R112	Additional routes	Plans	—
+R113	Additional routes	Plant	—
+R114	Additional routes	Play	—
+R115	Additional routes	Player	—
+R116	Additional routes	Player Job	—
+R117	Additional routes	Plot	—
+R118	Additional routes	Quantity	—
+R119	Additional routes	Quest	—
+R120	Additional routes	Quest Terms	—
+R121	Additional routes	Quest Withdraw	—
+R122	Additional routes	Quests	—
+R123	Additional routes	Queued Work	—
+R124	Additional routes	Quick Equipment	—
+R125	Additional routes	Rapport	—
+R126	Additional routes	Read Copy	—
+R127	Additional routes	Read Sign	—
+R128	Additional routes	Remove Pump	—
+R129	Additional routes	Requirements	—
+R130	Additional routes	Salvage Filter	—
+R131	Additional routes	Salvage Mastery	—
+R132	Additional routes	Salvaging Inspect	—
+R133	Additional routes	Salvaging Item	—
+R134	Additional routes	Salvaging Panel	—
+R135	Additional routes	Salvaging Result	—
+R136	Additional routes	Salvaging Result Inspect	—
+R137	Additional routes	Salvaging Search	—
+R138	Additional routes	Salvaging Unified	—
+R139	Additional routes	Settings	—
+R140	Additional routes	Skill Appendix	—
+R141	Additional routes	Skill Chapter	—
+R142	Additional routes	Skill Detail	—
+R143	Additional routes	Skills Section	—
+R144	Additional routes	Stock Door	—
+R145	Additional routes	Storage	—
+R146	Additional routes	Storage Inspect	—
+R147	Additional routes	Strongbox	—
+R148	Additional routes	Talent	—
+R149	Additional routes	Talent Tree	—
+R150	Additional routes	Tavern	—
+R151	Additional routes	Terms	—
+R152	Additional routes	Theft	—
+R153	Additional routes	Thread	—
+R154	Additional routes	Treatment	—
+R155	Additional routes	Vessel	—
+R156	Additional routes	Vocabulary	—
+R157	Additional routes	Warrant	—
+R158	Additional routes	Warrants	—
+R159	Additional routes	Watch	—
+R160	Additional routes	Water	—
+R161	Additional routes	Workplace Board	—
+R162	Additional routes	Workshop Station	—
+R163	Additional routes	World	—
+R164	Additional routes	World Context	—
+R165	Additional routes	Wound Actions	—

@@ -63,25 +63,22 @@ class BalancingStabilityTests(unittest.TestCase):
         self.assertEqual(base_time,0)
         self.assertEqual(tool_time,0)
 
-    def test_experiment_returns_persisted_low_quality_prototype(self):
+    def test_experiment_persists_the_idea_without_granting_equipment(self):
         state=LivingWorldState(player_crafting_discovery_enabled=True)
         artifacts=ArtifactSystem(state,self.registry,b"prototype-test")
         pot=CraftingSystem(state,self.registry,artifacts)
         inv=Inventory({"core:stone":3})
         ok,msg,minutes=pot.combine_in_pot(("core:stone",),inv,b"prototype-test",600)
         self.assertTrue(ok,msg)
-        self.assertIn("prototype",msg.lower())
+        self.assertIn("idea to craft",msg.lower())
         recipe=self.registry.recipes[state.player_crafting_log[-1]['recipe_id']]
-        for iid,count in recipe.outputs.items():
-            if count>0:
-                self.assertGreaterEqual(inv.count(iid),1)
-                sample=[a for a in state.artifacts.values() if a.base_item==iid]
-                self.assertTrue(sample)
-                self.assertTrue(sample[0].name.startswith("Experimental "))
-                self.assertGreaterEqual(sample[0].quality,8)
-                self.assertLessEqual(sample[0].quality,20)
+        self.assertIn(recipe.id,state.player_discovered_recipes)
+        self.assertEqual(inv.items,{"core:stone":3})
+        self.assertFalse(state.artifacts)
         restored=LivingWorldState.from_dict(state.to_dict())
-        self.assertEqual(set(restored.artifacts),set(state.artifacts))
+        self.assertEqual(restored.player_crafting_log,state.player_crafting_log)
+        self.assertEqual(restored.player_discovered_recipes,state.player_discovered_recipes)
+        self.assertFalse(restored.artifacts)
 
     def test_construction_duration_uses_crafting_and_strength(self):
         from worldseed.sim.engine import Simulation

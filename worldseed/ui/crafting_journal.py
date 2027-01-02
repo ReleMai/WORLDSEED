@@ -16,6 +16,9 @@ def crafting_journal_data(registry, state):
         entries.append({'id': recipe_id, 'name': recipe.name,
                         'minute': record.get('minute') if record else None,
                         'ingredients': list(record.get('ingredients', ())) if record else [],
+                        'requires': [f"{registry.items[iid].name} ×{qty}" for iid,qty in recipe.inputs.items()
+                                     if iid in registry.items] +
+                                    [f"{tag.replace('_',' ').title()} ×{qty}" for tag,qty in recipe.input_tags.items()],
                         'outputs': [{'id': iid, 'name': registry.items[iid].name, 'qty': qty}
                                     for iid, qty in recipe.outputs.items() if iid in registry.items]})
 

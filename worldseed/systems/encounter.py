@@ -74,6 +74,31 @@ def label(sim,a):
     return a.name if a.uid in sim.introduced_npc_ids() else 'Stranger'
 
 
+def upper_hand(sim,npc):
+    from worldseed.entities.components import Vitals
+    vitals = sim.entities.get(sim.player_id,Vitals)
+    return vitals.hp > npc.hp and len(assault_response.opponents(sim.state)) == 1
+
+
+def surrender(sim,target):
+    from . import custody, justice, party
+    if target.uid not in assault_response.opponents(sim.state):
+        return "They aren't fighting you."
+    district = sim.state.frontier.get(target.settlement_id)
+    if target.occupation in justice.WATCH and district:
+        if not custody.hold(sim,district,"prison","player"):
+            return "There is no free cell here. Withdraw or negotiate."
+        justice.clear(sim,target.settlement_id)
+        district["sentence"] = sim.clock.minute + 120
+        text = "You surrender to the watch. Serve two hours in the cells."
+    else:
+        text = "You yield and call off your companions. The fight ends. Any charges still stand."
+    assault_response.disengage(sim.state)
+    party.command(sim,'follow')
+    sim._message(text)
+    return 1
+
+
 def parley_chance(sim,npc):
     if npc.uid not in assault_response.opponents(sim.state):return 100
     from .social_actions import parley_edge, power
@@ -340,8 +365,10 @@ def commit(sim,c,result):
     if c.verb=='sneak' and not can_ambush(sim,target):
         return 'Approach unseen from behind in Sneak stance.'
     if not isinstance(target,CreatureState):
+        if c.verb=='surrender':
+            return surrender(sim,target)
         if target in party.members(sim):return 'That person is in your party.'
-        if sim.interiors.player_presence():
+        if sim.interiors.player_presence() and c.verb != 'parley':
             if c.verb not in ("strike","sneak"):
                 return "Use the room controls to move or talk indoors."
             return indoor_strike(sim,target,c)
@@ -351,7 +378,7 @@ def commit(sim,c,result):
     if c.verb=='parley' and not isinstance(target,CreatureState):
         if target.uid not in assault_response.opponents(sim.state):
             return 'They are at peace with you. Speak with them directly.'
-        chance=parley_chance(sim,target)
+        chance=100 if upper_hand(sim,target) else parley_chance(sim,target)
         if chance<100:
             from .skills import practice
             practice(sim,"persuasion",4)

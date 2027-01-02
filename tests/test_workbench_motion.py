@@ -80,8 +80,8 @@ class WorkbenchMotionTests(unittest.TestCase):
             _crafting_menu_graphical(ctx, self.term, initial_tab='discovery')
         self.assertEqual(commands.call_count, 1)
         self.assertEqual(sim.state.player_discovered_recipes, ['core:plant_cordage'])
-        self.assertEqual(inventory.count('core:brush'), 4)
-        self.assertEqual(inventory.count('core:plant_cordage'), 1)
+        self.assertEqual(inventory.count('core:brush'), 6)
+        self.assertEqual(inventory.count('core:plant_cordage'), 0)
         self.assertEqual([call.args[0] for call in frames.call_args_list][-3:],
                          ['discovery_pot', 'crafting_unified', 'discovery_pot'])
         self.assertIsNone(self.term._discovery_motion)

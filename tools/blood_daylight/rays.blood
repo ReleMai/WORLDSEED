@@ -71,3 +71,23 @@ test "last coal" {
     assert fuel([360,360,12,180,360,12,0,360,12,-12,360,12], mut out) == 0
     assert out[0] == 1000 && out[1] == 620 && out[2] == 160 && out[3] == 0
 }
+
+// Coarse acoustic radius. Input rows carry squared distance and audible range.
+// The caller supplies moving sources only. No identities leave this calculation.
+@export("ws_hearing_v1")
+pub fn hearing(rows: [i32], mut out: [i32]) -> i32 {
+    if rows.len() != out.len()*2 || out.len() > 64 { return 1 }
+    for i in 0..out.len() {
+        let d = rows[i*2]
+        let r = rows[i*2+1]
+        if d < 0 || r < 1 || r > 64 { return 2 }
+        out[i] = if d <= r*r { 1 } else { 0 }
+    }
+    0
+}
+
+test "hearing limit" {
+    let out: [i32; 3] = [0; 3]
+    assert hearing([25,5,26,5,26,6], mut out) == 0
+    assert out[0] == 1 && out[1] == 0 && out[2] == 1
+}

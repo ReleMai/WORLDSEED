@@ -243,6 +243,7 @@ def _index_input(term,nav,index,key,rows):
     elif key in ('LEFT','RIGHT','\t','[',']'):
         step=-1 if key in ('LEFT','[') else 1
         tabs=skill_pages.TABS
+        _turn(term,index,step)
         _switch(index,tabs[(tabs.index(tab)+step)%len(tabs)])
     elif key in ('BOOK:prev','BOOK:next','PGUP','PGDN'):
         step=-1 if key in ('BOOK:prev','PGUP') else 1
@@ -332,6 +333,8 @@ def show(term,sim,nav=None,*,attributes=False):
             if key.startswith('BOOK:tab:') and key[9:] in skill_pages.TABS:
                 while nav.current is not index:
                     nav.back()
+                if 'cover' in index.payload and key[9:] != index.payload['tab']:
+                    _turn(term,index,1)
                 _switch(index,key[9:])
             elif route.route_id=='talent-tree':
                 talent_page.handle(sim,nav,route,key,rows)

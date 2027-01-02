@@ -40,11 +40,11 @@ class WorkbenchTests(unittest.TestCase):
         sim = SimpleNamespace(state=self.state,crafting=self.system)
         notes = discovery_data(sim, self.registry, inv, (), set(), '')
         self.assertEqual(len(notes['known_hints']), 2)
-        self.assertEqual(inv.count('core:bone'), 1)
+        self.assertEqual(inv.items,{'core:bone':2})
         trial('core:workbench')
         self.assertEqual(set(self.state.player_discovered_recipes), known | {'core:bone_ring'})
         self.assertEqual(len(self.state.player_crafting_log), 2)
-        self.assertEqual(inv.count('core:bone'), 0)
+        self.assertEqual(inv.items,{'core:bone':2})
         self.assertEqual(sum(inv.items.values()), 2)
         restored = LivingWorldState.from_dict(self.state.to_dict())
         log = restored.player_crafting_log[-1]
