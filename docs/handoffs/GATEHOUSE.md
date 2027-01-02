@@ -42,3 +42,9 @@ Sound supplied the original score, environmental and interaction sounds, monster
 The Windows OpenGL recording on an RTX 4060 Ti measured 15.23 ms median and 17.00 ms p95 across 252 frames including capture. A 64-row hearing call in Blood took 0.38 μs with prepared buffers. Passing Python objects including packing took 7.57 μs compared with 3.87 μs for the Python reference. Do not infer a speedup from the kernel alone. The fallback preserves the same decisions.
 
 Compile, targeted gameplay, crafting, rendering, native GPU, UI and sound regressions passed, as did the offline Blood tests, one seed for one simulation year and verify_save against an isolated rehearsal save. These are development checks. Full release discovery, long soaks, all layout combinations and every conditional dialogue path remain unmeasured.
+
+### Window-edge correction
+
+The first remote UI check found a covered inventory button sharing the pointer area of a popup row. The popup now masks the covered actions and consumes clicks on the gaps between its buttons. Drop, Protect and the space between them have separate hit tests. The 81 focused interaction and integration tests passed locally, including the original edge-click check.
+
+In a separate 10 PM perimeter trial, an Ash Hound and a Briar Wight spawned beyond the settlement bounds and stayed outside for the next 12 minutes. The indoor shelter and street combat clip above used the controlled encounter. These runs do not establish a natural entry rate.

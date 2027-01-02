@@ -1796,7 +1796,15 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if not actions:return
         pw=max(216,max(self.small_font.size(label)[0] for label,_ in actions)+34);ph=48+len(actions)*36
         sw,sh=screen.get_size();px=max(8,min(mx+8,sw-pw-8));py=max(8,min(my+8,sh-ph-8))
-        self._paint_action_popup((mx,my),(px,py,pw,ph),'ITEM ACTIONS',actions,opening=not ctx.get('opened',False))
+        # Mask covered panel actions, including the gaps between popup rows.
+        # The next panel draw rebuilds the targets when this overlay closes.
+        popup = pg.Rect(px, py, pw, ph)
+        self._pointer_targets[:] = [
+            (box, token) for box, token in self._pointer_targets
+            if not (token.startswith("UI_ACTION:") and popup.colliderect(box))
+        ]
+        self._ui_target(popup, "UI_REDRAW")
+        self._paint_action_popup((mx,my),popup,'ITEM ACTIONS',actions,opening=not ctx.get('opened',False))
         ctx['opened']=True
 
     def _restore_context_overlay(self, *, clear: bool, update: bool=False) -> None:
