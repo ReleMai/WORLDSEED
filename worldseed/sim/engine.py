@@ -1810,7 +1810,9 @@ class Simulation:
         # Give moving people room at the edge of open daylight. Dense fog,
         # night and caves retain their ranges. The same rays admit land and actors.
         horizon=max(0,min(3,(ambient-22000)//9000))
-        if visibility>=7 and ambient>=36000 and int(weather.get("fog",0))<30:
+        # Legacy and unprepared worlds may only have the original sight envelope loaded.
+        if (getattr(getattr(self, "world", None), "settlement_plan_version", 1) >= 25
+                and visibility >= 7 and ambient >= 36000 and int(weather.get("fog", 0)) < 30):
             horizon += 3
         radius=(base+horizon)*visibility//8
         if ambient<11000:radius=radius*48//100

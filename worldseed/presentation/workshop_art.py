@@ -89,6 +89,39 @@ def utility(a):
         a.plank(69,95,9,18,COPPER)
 
 
+def pottery(a):
+    """Dried wares and glazed storage jars share the workshop's clay profile."""
+    def jar(x, base, r, neck, glaze):
+        y = base - r
+        lip = y - r - neck
+        a.oval(NUT,x,base-2,r*2//3,3,INK)
+        a.oval(glaze,x,y,r,r,INK)
+        a.box(glaze,x-r//2,lip,r+1,neck+r//3)
+        for edge in (x-r//2,x-r//2+r):
+            a.line(INK,(edge,lip),(edge,y-r*4//5))
+        a.oval(glaze,x,lip,r*2//3,4,INK)
+        a.oval(INK,x,lip,r//2,2)
+        a.line(GOLD,(x-r+1,y-3),(x,y),(x+r-1,y-3),w=2)
+        a.line(NUT,(x-r+2,y+1),(x,y+4),(x+r-2,y+1),w=2)
+        a.oval(LINEN,x-r//2,y-r//2,max(1,r//10),r//5)
+
+    if a.kind=='potter_shelf':
+        for x in (11,123):
+            a.plank(x,16,10,120,NUT)
+        for base in (57,119):
+            a.plank(6,base-4,132,13)
+        jar(37,53,14,8,COPPER)
+        jar(72,53,16,12,PINE)
+        jar(107,53,14,8,COPPER)
+        jar(43,115,20,3,RED)
+        jar(82,115,16,7,COPPER)
+        jar(111,115,11,4,BLUE)
+    else:
+        jar(70,110,36,20,COPPER)
+        jar(34,126,27,8,RED)
+        jar(105,130,30,12,PINE)
+
+
 def loom(a):
     vertical=a.kind=='vertical_loom'
     a.plank(20,37,104,10,NUT)
@@ -153,5 +186,6 @@ def mill(a):
 WORKSHOPS={name:paint for paint,names in (
     (firebox,'bakery_oven brick_cookstove forge hooded_forge house_hearth'),
     (utility,'brewer_vat brewery_vat washbasin wicker_hamper'),
+    (pottery,'potter_shelf clay_jars'),
     (loom,'loom vertical_loom'), (market,'market_stall'), (mill,'millstone')
 ) for name in names.split()}

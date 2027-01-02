@@ -57,6 +57,20 @@ def _yard(planner, footprint, parcel, door, network, blocked):
     return None
 
 
+def work_court(planner, footprint, parcel, primary_path, roads):
+    """Connect a rear yard to the street independently of access to the shop."""
+    network = roads | set(primary_path)
+    blocked = footprint | (planner._access_reserved - parcel - network)
+    rear = min(y for _, y in footprint)
+    row = sorted(x for x, y in footprint if y == rear)
+    centre = (row[0] + row[-1]) // 2
+    for x in sorted(row[1:-1], key=lambda x: abs(x - centre)):
+        court = _yard(planner, footprint, parcel, (x, rear), network, blocked)
+        if court:
+            return court
+    return [], []
+
+
 def additional_entrance(planner, function, parcel, footprint, shell, interior,
                         primary, primary_path, roads, fenced):
     """Only place an opening with clear landings and a route to a real street."""

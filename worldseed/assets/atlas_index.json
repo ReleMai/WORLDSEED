@@ -4204,7 +4204,7 @@
             64
           ]
         },
-        "core:soap": {
+        "core:linen_compress": {
           "cell": [
             1,
             26
@@ -4216,7 +4216,7 @@
             64
           ]
         },
-        "core:splint": {
+        "core:balm_pot": {
           "cell": [
             2,
             26
@@ -4228,13 +4228,49 @@
             64
           ]
         },
-        "core:herbal_tonic": {
+        "core:fever_syrup": {
           "cell": [
             3,
             26
           ],
           "rect": [
             192,
+            1664,
+            64,
+            64
+          ]
+        },
+        "core:soap": {
+          "cell": [
+            4,
+            26
+          ],
+          "rect": [
+            256,
+            1664,
+            64,
+            64
+          ]
+        },
+        "core:splint": {
+          "cell": [
+            5,
+            26
+          ],
+          "rect": [
+            320,
+            1664,
+            64,
+            64
+          ]
+        },
+        "core:herbal_tonic": {
+          "cell": [
+            6,
+            26
+          ],
+          "rect": [
+            384,
             1664,
             64,
             64
@@ -4720,13 +4756,25 @@
             64
           ]
         },
-        "core:socketed_iron_hoe": {
+        "core:dosing_cup": {
           "cell": [
             8,
             29
           ],
           "rect": [
             512,
+            1856,
+            64,
+            64
+          ]
+        },
+        "core:socketed_iron_hoe": {
+          "cell": [
+            9,
+            29
+          ],
+          "rect": [
+            576,
             1856,
             64,
             64
@@ -4734,11 +4782,11 @@
         },
         "core:lockpick": {
           "cell": [
-            9,
+            10,
             29
           ],
           "rect": [
-            576,
+            640,
             1856,
             64,
             64
@@ -4746,11 +4794,11 @@
         },
         "core:iron_pick": {
           "cell": [
-            10,
+            11,
             29
           ],
           "rect": [
-            640,
+            704,
             1856,
             64,
             64
@@ -4758,11 +4806,11 @@
         },
         "core:sledgehammer": {
           "cell": [
-            11,
+            12,
             29
           ],
           "rect": [
-            704,
+            768,
             1856,
             64,
             64
@@ -4770,11 +4818,11 @@
         },
         "core:iron_splitting_wedges": {
           "cell": [
-            12,
+            13,
             29
           ],
           "rect": [
-            768,
+            832,
             1856,
             64,
             64
@@ -4782,11 +4830,11 @@
         },
         "core:long_handled_field_hoe": {
           "cell": [
-            13,
+            14,
             29
           ],
           "rect": [
-            832,
+            896,
             1856,
             64,
             64
@@ -4794,11 +4842,11 @@
         },
         "core:winnowing_sickle": {
           "cell": [
-            14,
+            15,
             29
           ],
           "rect": [
-            896,
+            960,
             1856,
             64,
             64
@@ -4806,23 +4854,23 @@
         },
         "core:lens_mounted_needle": {
           "cell": [
-            15,
-            29
+            0,
+            30
           ],
           "rect": [
-            960,
-            1856,
+            0,
+            1920,
             64,
             64
           ]
         },
         "core:mason_hand_hammer": {
           "cell": [
-            0,
+            1,
             30
           ],
           "rect": [
-            0,
+            64,
             1920,
             64,
             64
@@ -4830,11 +4878,11 @@
         },
         "core:loggers_mattock": {
           "cell": [
-            1,
+            2,
             30
           ],
           "rect": [
-            64,
+            128,
             1920,
             64,
             64
@@ -4842,11 +4890,11 @@
         },
         "core:levered_nutcracker": {
           "cell": [
-            2,
+            3,
             30
           ],
           "rect": [
-            128,
+            192,
             1920,
             64,
             64
@@ -4854,11 +4902,11 @@
         },
         "core:oak_bucket": {
           "cell": [
-            3,
+            4,
             30
           ],
           "rect": [
-            192,
+            256,
             1920,
             64,
             64
@@ -4866,11 +4914,11 @@
         },
         "core:ore_sifting_screen": {
           "cell": [
-            4,
+            5,
             30
           ],
           "rect": [
-            256,
+            320,
             1920,
             64,
             64
@@ -4878,11 +4926,11 @@
         },
         "core:kiln_piercing_spike": {
           "cell": [
-            5,
+            6,
             30
           ],
           "rect": [
-            320,
+            384,
             1920,
             64,
             64
@@ -4890,11 +4938,11 @@
         },
         "core:twisted_reed_line": {
           "cell": [
-            6,
+            7,
             30
           ],
           "rect": [
-            384,
+            448,
             1920,
             64,
             64
@@ -4902,11 +4950,11 @@
         },
         "core:reed_rod": {
           "cell": [
-            7,
+            8,
             30
           ],
           "rect": [
-            448,
+            512,
             1920,
             64,
             64
@@ -4914,11 +4962,11 @@
         },
         "core:hardened_ore_auger": {
           "cell": [
-            8,
+            9,
             30
           ],
           "rect": [
-            512,
+            576,
             1920,
             64,
             64
@@ -4926,11 +4974,11 @@
         },
         "core:geologists_hammer": {
           "cell": [
-            9,
+            10,
             30
           ],
           "rect": [
-            576,
+            640,
             1920,
             64,
             64
@@ -4938,18 +4986,6 @@
         },
         "core:crystal_edge_scalpel": {
           "cell": [
-            10,
-            30
-          ],
-          "rect": [
-            640,
-            1920,
-            64,
-            64
-          ]
-        },
-        "core:hide_fleshing_beam": {
-          "cell": [
             11,
             30
           ],
@@ -4960,7 +4996,7 @@
             64
           ]
         },
-        "core:salvage_driver": {
+        "core:hide_fleshing_beam": {
           "cell": [
             12,
             30
@@ -4972,7 +5008,7 @@
             64
           ]
         },
-        "core:seed_cleaning_screen": {
+        "core:salvage_driver": {
           "cell": [
             13,
             30
@@ -4984,7 +5020,7 @@
             64
           ]
         },
-        "core:harvest_sickle": {
+        "core:seed_cleaning_screen": {
           "cell": [
             14,
             30
@@ -4996,7 +5032,7 @@
             64
           ]
         },
-        "core:sinew_line": {
+        "core:harvest_sickle": {
           "cell": [
             15,
             30
@@ -5008,7 +5044,7 @@
             64
           ]
         },
-        "core:sinew_stripper": {
+        "core:sinew_line": {
           "cell": [
             0,
             31
@@ -5020,7 +5056,7 @@
             64
           ]
         },
-        "core:tracker_skinning_set": {
+        "core:sinew_stripper": {
           "cell": [
             1,
             31
@@ -5032,7 +5068,7 @@
             64
           ]
         },
-        "core:antler_skinning_knife": {
+        "core:tracker_skinning_set": {
           "cell": [
             2,
             31
@@ -5044,7 +5080,7 @@
             64
           ]
         },
-        "core:root_lifting_spade": {
+        "core:antler_skinning_knife": {
           "cell": [
             3,
             31
@@ -5056,7 +5092,7 @@
             64
           ]
         },
-        "core:splitting_maul": {
+        "core:root_lifting_spade": {
           "cell": [
             4,
             31
@@ -5068,7 +5104,7 @@
             64
           ]
         },
-        "core:tempered_lockpick": {
+        "core:splitting_maul": {
           "cell": [
             5,
             31
@@ -5080,7 +5116,7 @@
             64
           ]
         },
-        "core:steel_pick": {
+        "core:tempered_lockpick": {
           "cell": [
             6,
             31
@@ -5092,7 +5128,7 @@
             64
           ]
         },
-        "core:leatherworker_awl": {
+        "core:steel_pick": {
           "cell": [
             7,
             31
@@ -5104,7 +5140,7 @@
             64
           ]
         },
-        "core:stone_axe": {
+        "core:leatherworker_awl": {
           "cell": [
             8,
             31
@@ -5116,7 +5152,7 @@
             64
           ]
         },
-        "core:stone_flake": {
+        "core:stone_axe": {
           "cell": [
             9,
             31
@@ -5128,7 +5164,7 @@
             64
           ]
         },
-        "core:stone_hammer": {
+        "core:stone_flake": {
           "cell": [
             10,
             31
@@ -5140,7 +5176,7 @@
             64
           ]
         },
-        "core:crude_hoe": {
+        "core:stone_hammer": {
           "cell": [
             11,
             31
@@ -5152,7 +5188,7 @@
             64
           ]
         },
-        "core:notched_stone_knife": {
+        "core:crude_hoe": {
           "cell": [
             12,
             31
@@ -5164,7 +5200,7 @@
             64
           ]
         },
-        "core:stone_knife": {
+        "core:notched_stone_knife": {
           "cell": [
             13,
             31
@@ -5176,7 +5212,7 @@
             64
           ]
         },
-        "core:granite_pestle": {
+        "core:stone_knife": {
           "cell": [
             14,
             31
@@ -5188,7 +5224,7 @@
             64
           ]
         },
-        "core:stone_pick": {
+        "core:granite_pestle": {
           "cell": [
             15,
             31
@@ -5200,7 +5236,7 @@
             64
           ]
         },
-        "core:quarry_sledge": {
+        "core:stone_pick": {
           "cell": [
             0,
             32
@@ -5212,7 +5248,7 @@
             64
           ]
         },
-        "core:timber_hook": {
+        "core:quarry_sledge": {
           "cell": [
             1,
             32
@@ -5224,7 +5260,7 @@
             64
           ]
         },
-        "core:water_bucket": {
+        "core:surgeon_kit": {
           "cell": [
             2,
             32
@@ -5236,7 +5272,7 @@
             64
           ]
         },
-        "core:waxed_casting_line": {
+        "core:timber_hook": {
           "cell": [
             3,
             32
@@ -5248,7 +5284,7 @@
             64
           ]
         },
-        "core:weighted_river_net": {
+        "core:instrument_tray": {
           "cell": [
             4,
             32
@@ -5260,7 +5296,7 @@
             64
           ]
         },
-        "core:wood_boring_auger": {
+        "core:nurse_bag": {
           "cell": [
             5,
             32
@@ -5272,7 +5308,7 @@
             64
           ]
         },
-        "core:wood_rod": {
+        "core:water_bucket": {
           "cell": [
             6,
             32
@@ -5284,7 +5320,7 @@
             64
           ]
         },
-        "core:woodworking_mallet": {
+        "core:waxed_casting_line": {
           "cell": [
             7,
             32
@@ -5296,13 +5332,61 @@
             64
           ]
         },
-        "core:grooved_mill_pestle": {
+        "core:weighted_river_net": {
           "cell": [
             8,
             32
           ],
           "rect": [
             512,
+            2048,
+            64,
+            64
+          ]
+        },
+        "core:wood_boring_auger": {
+          "cell": [
+            9,
+            32
+          ],
+          "rect": [
+            576,
+            2048,
+            64,
+            64
+          ]
+        },
+        "core:wood_rod": {
+          "cell": [
+            10,
+            32
+          ],
+          "rect": [
+            640,
+            2048,
+            64,
+            64
+          ]
+        },
+        "core:woodworking_mallet": {
+          "cell": [
+            11,
+            32
+          ],
+          "rect": [
+            704,
+            2048,
+            64,
+            64
+          ]
+        },
+        "core:grooved_mill_pestle": {
+          "cell": [
+            12,
+            32
+          ],
+          "rect": [
+            768,
             2048,
             64,
             64
@@ -6748,7 +6832,7 @@
             64
           ]
         },
-        "core:carved_bone_hook": {
+        "core:wheel_berry_crock": {
           "cell": [
             1,
             42
@@ -6760,7 +6844,7 @@
             64
           ]
         },
-        "core:wooden_bowl": {
+        "core:carved_bone_hook": {
           "cell": [
             2,
             42
@@ -6772,7 +6856,7 @@
             64
           ]
         },
-        "core:brass_glass": {
+        "core:wooden_bowl": {
           "cell": [
             3,
             42
@@ -6784,7 +6868,7 @@
             64
           ]
         },
-        "core:cell_key": {
+        "core:brass_glass": {
           "cell": [
             4,
             42
@@ -6796,7 +6880,7 @@
             64
           ]
         },
-        "core:ceramic_distillation_coil": {
+        "core:cell_key": {
           "cell": [
             5,
             42
@@ -6808,7 +6892,7 @@
             64
           ]
         },
-        "core:ceramic_mould": {
+        "core:ceramic_distillation_coil": {
           "cell": [
             6,
             42
@@ -6820,7 +6904,7 @@
             64
           ]
         },
-        "core:civic_seal": {
+        "core:ceramic_mould": {
           "cell": [
             7,
             42
@@ -6832,7 +6916,7 @@
             64
           ]
         },
-        "core:clay_pot": {
+        "core:civic_seal": {
           "cell": [
             8,
             42
@@ -6844,7 +6928,7 @@
             64
           ]
         },
-        "core:spoon_lure": {
+        "core:clay_pot": {
           "cell": [
             9,
             42
@@ -6856,7 +6940,7 @@
             64
           ]
         },
-        "core:earthworms": {
+        "core:spoon_lure": {
           "cell": [
             10,
             42
@@ -6868,7 +6952,7 @@
             64
           ]
         },
-        "core:field_colors": {
+        "core:earthworms": {
           "cell": [
             11,
             42
@@ -6880,7 +6964,7 @@
             64
           ]
         },
-        "core:float_rig": {
+        "core:field_colors": {
           "cell": [
             12,
             42
@@ -6892,7 +6976,7 @@
             64
           ]
         },
-        "core:mint_book": {
+        "core:float_rig": {
           "cell": [
             13,
             42
@@ -6904,7 +6988,7 @@
             64
           ]
         },
-        "core:porous_filter_candle": {
+        "core:wheel_grain_urn": {
           "cell": [
             14,
             42
@@ -6916,7 +7000,7 @@
             64
           ]
         },
-        "core:articulated_spinner_lure": {
+        "core:wheel_ink_bottle": {
           "cell": [
             15,
             42
@@ -6928,7 +7012,7 @@
             64
           ]
         },
-        "core:stoneware_crucible": {
+        "core:wheel_lamp_cup": {
           "cell": [
             0,
             43
@@ -6940,7 +7024,7 @@
             64
           ]
         },
-        "core:wood_storage_box": {
+        "core:mint_book": {
           "cell": [
             1,
             43
@@ -6952,7 +7036,7 @@
             64
           ]
         },
-        "core:stores_ring": {
+        "core:wheel_petal_vase": {
           "cell": [
             2,
             43
@@ -6964,7 +7048,7 @@
             64
           ]
         },
-        "core:watch_horn": {
+        "core:wheel_pilgrim_flask": {
           "cell": [
             3,
             43
@@ -6976,7 +7060,7 @@
             64
           ]
         },
-        "core:clean_water": {
+        "core:porous_filter_candle": {
           "cell": [
             4,
             43
@@ -6988,13 +7072,133 @@
             64
           ]
         },
-        "core:waterskin": {
+        "core:wheel_reed_cup": {
           "cell": [
             5,
             43
           ],
           "rect": [
             320,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:wheel_river_bowl": {
+          "cell": [
+            6,
+            43
+          ],
+          "rect": [
+            384,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:wheel_salt_dish": {
+          "cell": [
+            7,
+            43
+          ],
+          "rect": [
+            448,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:articulated_spinner_lure": {
+          "cell": [
+            8,
+            43
+          ],
+          "rect": [
+            512,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:wheel_spiral_chalice": {
+          "cell": [
+            9,
+            43
+          ],
+          "rect": [
+            576,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:stoneware_crucible": {
+          "cell": [
+            10,
+            43
+          ],
+          "rect": [
+            640,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:wood_storage_box": {
+          "cell": [
+            11,
+            43
+          ],
+          "rect": [
+            704,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:stores_ring": {
+          "cell": [
+            12,
+            43
+          ],
+          "rect": [
+            768,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:watch_horn": {
+          "cell": [
+            13,
+            43
+          ],
+          "rect": [
+            832,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:clean_water": {
+          "cell": [
+            14,
+            43
+          ],
+          "rect": [
+            896,
+            2752,
+            64,
+            64
+          ]
+        },
+        "core:waterskin": {
+          "cell": [
+            15,
+            43
+          ],
+          "rect": [
+            960,
             2752,
             64,
             64
@@ -9640,7 +9844,7 @@
           "subcategory": "",
           "label": "Medicine",
           "start_row": 26,
-          "count": 4,
+          "count": 7,
           "rows": 1
         },
         {
@@ -9649,7 +9853,7 @@
           "subcategory": "",
           "label": "Tools",
           "start_row": 27,
-          "count": 89,
+          "count": 93,
           "rows": 6
         },
         {
@@ -9685,7 +9889,7 @@
           "subcategory": "",
           "label": "Utility & Containers",
           "start_row": 42,
-          "count": 22,
+          "count": 32,
           "rows": 2
         },
         {

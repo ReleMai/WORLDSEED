@@ -7167,6 +7167,51 @@
       "original_commit": "3e431b02b28b4604ebb787fb101f956760bb1424",
       "original_sha256": "3f8a5aed64908d91b2786cf3a9322e9fb38c772628b6852848c4528c5fea931f",
       "import_method": "2x nearest pixel replication of the original 32px drink"
+    },
+    {
+      "id": "pixellab_wheel",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_wheel.png",
+      "source_size": [
+        320,
+        128
+      ],
+      "source_sha256": "ec389e83f576b29bb315d4ea4f95130d8cbfa30398c46412a9d4e1926d4d2396",
+      "columns": 5,
+      "rows": 2,
+      "generator": "pixellab_native_atlas",
+      "item_ids": [
+        "core:wheel_berry_crock",
+        "core:wheel_grain_urn",
+        "core:wheel_ink_bottle",
+        "core:wheel_lamp_cup",
+        "core:wheel_petal_vase",
+        "core:wheel_pilgrim_flask",
+        "core:wheel_reed_cup",
+        "core:wheel_river_bowl",
+        "core:wheel_salt_dish",
+        "core:wheel_spiral_chalice"
+      ]
+    },
+    {
+      "id": "pixellab_clinic",
+      "source": "docs/archive/worldseed/assets/source_items/dev64/pixellab_clinic.png",
+      "source_size": [
+        256,
+        128
+      ],
+      "source_sha256": "ed68fb52089c0488beea3d3afec1cfb5a1e86ad5a7103f8c21cda42cf5bc8bb1",
+      "columns": 4,
+      "rows": 2,
+      "generator": "pixellab_native_atlas",
+      "item_ids": [
+        "core:linen_compress",
+        "core:balm_pot",
+        "core:fever_syrup",
+        "core:dosing_cup",
+        "core:surgeon_kit",
+        "core:instrument_tray",
+        "core:nurse_bag"
+      ]
     }
   ],
   "items": [
@@ -39154,6 +39199,356 @@
       "sheet_id": "legacy_rye_whiskey",
       "png_sha256": "c60fb0c16e394268437cd07e4f1f00a38c79dd50ff3225845cdb1f010c27f0f4",
       "rgba_sha256": "124a0c755f1b12851cb664424fce95347d767dedfea1a90cbc10ac9853e0f30f"
+    },
+    {
+      "item_id": "core:wheel_berry_crock",
+      "asset": "wheel_berry_crock",
+      "sprite_tag": "wheel_berry_crock",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "png_sha256": "57e266d4b9a33384ede8f7222449af67d7046f5dc6e99d214211193ab367a4f3",
+      "rgba_sha256": "07f6d7d631301717a088f204c514ae74852515989beb9441987e9a081febfd13",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "68d94053-58c3-5ebe-834b-8926c91fa7f6",
+        "job_id": "2fdfad67-26f2-4e3e-b30e-35e6d272712c",
+        "prompt": "Single rotund swollen red berry preserve crock with a broad cream rim, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "57e266d4b9a33384ede8f7222449af67d7046f5dc6e99d214211193ab367a4f3"
+      }
+    },
+    {
+      "item_id": "core:wheel_grain_urn",
+      "asset": "wheel_grain_urn",
+      "sprite_tag": "wheel_grain_urn",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        64,
+        0,
+        128,
+        64
+      ],
+      "png_sha256": "1b885270bc955d2dd62e37215ad7f52c0240eaa1fd7ab83ba1fbe53b8a8a5210",
+      "rgba_sha256": "4a1b93a39161654fc8f4c2966b42347deb6bf92088c074758407f79102c64d98",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "ff0baff8-bb6f-5329-a252-9ae991d2de92",
+        "job_id": "53a1aeda-d42e-4f38-b892-5f7359f3c9c5",
+        "prompt": "Single large tan ceramic grain urn with three ochre horizontal bands on the upper belly, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "1b885270bc955d2dd62e37215ad7f52c0240eaa1fd7ab83ba1fbe53b8a8a5210"
+      }
+    },
+    {
+      "item_id": "core:wheel_ink_bottle",
+      "asset": "wheel_ink_bottle",
+      "sprite_tag": "wheel_ink_bottle",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        128,
+        0,
+        192,
+        64
+      ],
+      "png_sha256": "f60749ed9537d49b0754efe39063bd6a566db760b531d3ab73f5b39600cce1f2",
+      "rgba_sha256": "8e0d36c62d9b0823baab66be8c643a46e9deada3cd95bd71a8b07656065e150b",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "63fc1223-4d35-599c-ae86-be7373a92d52",
+        "job_id": "49065e86-fbfa-4285-982c-11212cae6ba4",
+        "prompt": "Single dark blue square shouldered round inkwell with narrow neck and flared lip, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "f60749ed9537d49b0754efe39063bd6a566db760b531d3ab73f5b39600cce1f2"
+      }
+    },
+    {
+      "item_id": "core:wheel_lamp_cup",
+      "asset": "wheel_lamp_cup",
+      "sprite_tag": "wheel_lamp_cup",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        192,
+        0,
+        256,
+        64
+      ],
+      "png_sha256": "e51898408c7d0c86afeadf2dee7fa208a9a99320ff9d2e94fc144361b0d86450",
+      "rgba_sha256": "7a7ac6712eecf457cd84a28bc41c32770c699d9372b5c4412a677bd08d1e36e0",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "60654b70-cdff-5ff9-ac77-0c679e1b47db",
+        "job_id": "56df36d2-9534-4b67-9d00-08a41646767b",
+        "prompt": "Single shallow squat open amber oil lamp dish with narrow pedestal foot and dark brown rim, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "e51898408c7d0c86afeadf2dee7fa208a9a99320ff9d2e94fc144361b0d86450"
+      }
+    },
+    {
+      "item_id": "core:wheel_petal_vase",
+      "asset": "wheel_petal_vase",
+      "sprite_tag": "wheel_petal_vase",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        256,
+        0,
+        320,
+        64
+      ],
+      "png_sha256": "de1e58ab92d19b928b1a9b4c5120dd5f9b0b8e7556c88e83281cc8d323b48ccb",
+      "rgba_sha256": "f7160d1cedaa41abefe02cb423dde2813cb76e9146ee4ea5ffd856651a855120",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "023c9fb9-ce38-5e11-b0cd-158adecd7ec0",
+        "job_id": "302b97fc-128d-40dd-96bb-ca0c5ea8c10f",
+        "prompt": "Single tall ivory hourglass flower vase with red leaf pattern and flared mouth, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "de1e58ab92d19b928b1a9b4c5120dd5f9b0b8e7556c88e83281cc8d323b48ccb"
+      }
+    },
+    {
+      "item_id": "core:wheel_pilgrim_flask",
+      "asset": "wheel_pilgrim_flask",
+      "sprite_tag": "wheel_pilgrim_flask",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        0,
+        64,
+        64,
+        128
+      ],
+      "png_sha256": "056ba7c5341decab11d29c38caa4e51abfc302bd8e7c7b340e1e2259169ed7b1",
+      "rgba_sha256": "f48049e850ef715ac79b56c50cdcf646ad4720807a729dd65fb57e8e1e0899cd",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "6ad5459b-18dc-559b-8056-a35c1544e188",
+        "job_id": "6eadbd48-bfd8-4356-bca2-e27a94cf43d4",
+        "prompt": "Single spherical turquoise clay flask tapering to a stout short bottle neck, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "056ba7c5341decab11d29c38caa4e51abfc302bd8e7c7b340e1e2259169ed7b1"
+      }
+    },
+    {
+      "item_id": "core:wheel_reed_cup",
+      "asset": "wheel_reed_cup",
+      "sprite_tag": "wheel_reed_cup",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        64,
+        64,
+        128,
+        128
+      ],
+      "png_sha256": "5d36e2ee677e8f7d48aa55dca4ab02f1e5865aee906ab179911b95a871ea5a07",
+      "rgba_sha256": "1ebb71fb78b36dbded5f1968cbd15f99a2c52a8cb4aa109db254c1a0f80e6e31",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "42c9b719-dd90-52ca-8284-40ca6d9c9eea",
+        "job_id": "49a71469-2877-4f25-9dc4-e3acf6d06ebf",
+        "prompt": "Single straight sided small moss green drinking cup with a dark brown rim, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "5d36e2ee677e8f7d48aa55dca4ab02f1e5865aee906ab179911b95a871ea5a07"
+      }
+    },
+    {
+      "item_id": "core:wheel_river_bowl",
+      "asset": "wheel_river_bowl",
+      "sprite_tag": "wheel_river_bowl",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        128,
+        64,
+        192,
+        128
+      ],
+      "png_sha256": "83fe4ecc1ea78847e91f0d99325e9ca7e8f727015295afa25fb337adba9a4fe2",
+      "rgba_sha256": "b000bfd60096efa15aee0d3f2650c8b25d6d320e369f4fa11fe841180aedbe97",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "3a733714-d8b7-5c8f-adb0-a5149c2b3071",
+        "job_id": "6e7c6550-c6f3-411c-9f22-56b621044a71",
+        "prompt": "Single deep flared turquoise soup bowl with a running wave border, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "83fe4ecc1ea78847e91f0d99325e9ca7e8f727015295afa25fb337adba9a4fe2"
+      }
+    },
+    {
+      "item_id": "core:wheel_salt_dish",
+      "asset": "wheel_salt_dish",
+      "sprite_tag": "wheel_salt_dish",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        192,
+        64,
+        256,
+        128
+      ],
+      "png_sha256": "4ac48397049fb09f17a4d21abc14d786a7eed04e2b37fcda3e1b69331c515607",
+      "rgba_sha256": "d01b35b757189b452d4007a7453cb134864c2073eb2cd4884b51b0ea12505010",
+      "pixellab": {
+        "model": "pro_flash",
+        "image_id": "17a76349-dc89-5355-bea7-1364a4ae90ab",
+        "job_id": "e0f064d3-c825-445e-b956-78f5d6e4241b",
+        "prompt": "Single small shallow ivory earthenware salt dish with red dotted line, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "4ac48397049fb09f17a4d21abc14d786a7eed04e2b37fcda3e1b69331c515607"
+      }
+    },
+    {
+      "item_id": "core:wheel_spiral_chalice",
+      "asset": "wheel_spiral_chalice",
+      "sprite_tag": "wheel_spiral_chalice",
+      "sheet_id": "pixellab_wheel",
+      "cell_bounds": [
+        256,
+        64,
+        320,
+        128
+      ],
+      "png_sha256": "7ebceaaae7ace06d1f26c65b9fc468562ba6892c6d5bb460a08cfa5552d27a4b",
+      "rgba_sha256": "1d4623c255e2ff23c108e1e53193aba75040aa1f694b604b9db490e94a45b663",
+      "pixellab": {
+        "model": "pixflux",
+        "image_id": "311a8b37-cec2-5a1d-8946-d1316c6192bb",
+        "job_id": "18db3474-73dc-48b9-9ebd-9512323fa926",
+        "prompt": "Single terra cotta chalice with a slim stem, broad foot and open bowl topped with gold spiral decoration, wheel-thrown medieval handmade ceramic game inventory icon, subtle glossy glaze. Detailed 16-bit pixel art, 3/4 top-down view, dark one pixel outline and highlight from top left, no handles, no floor, no shadows or other objects. Centered with margin, whole silhouette.",
+        "source_sha256": "7ebceaaae7ace06d1f26c65b9fc468562ba6892c6d5bb460a08cfa5552d27a4b"
+      }
+    },
+    {
+      "item_id": "core:linen_compress",
+      "asset": "linen_compress",
+      "sprite_tag": "linen_compress",
+      "sheet_id": "pixellab_clinic",
+      "cell_bounds": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "png_sha256": "c9d0d3a81882b2bf98a5cbd225b1b7938018b7836bc031bbc95a821c46fb0b91",
+      "rgba_sha256": "3f430fb56fcc058219c5b25fac16b40d017b3c0d52b96aea6bb8a0d28e42896a",
+      "pixellab": {
+        "source_sha256": "c9d0d3a81882b2bf98a5cbd225b1b7938018b7836bc031bbc95a821c46fb0b91",
+        "model": "PixelLab create_object",
+        "object_id": "460519bf-8f99-4dee-bde0-9cb28e78b257",
+        "title": "linen compress"
+      }
+    },
+    {
+      "item_id": "core:balm_pot",
+      "asset": "balm_pot",
+      "sprite_tag": "balm_pot",
+      "sheet_id": "pixellab_clinic",
+      "cell_bounds": [
+        64,
+        0,
+        128,
+        64
+      ],
+      "png_sha256": "6566d54a7514d3eeba46f8d0b77ef0dec3ebdebbab730c6457ba39826d6de5f8",
+      "rgba_sha256": "438bb7adc7e87520f9e5a656078585169b31c7a1ab4a4e3c6c6ded5dbcc93162",
+      "pixellab": {
+        "source_sha256": "6566d54a7514d3eeba46f8d0b77ef0dec3ebdebbab730c6457ba39826d6de5f8",
+        "model": "PixelLab create_object",
+        "object_id": "df39ad86-f31d-4a7a-94d2-957c4baaa2ba",
+        "title": "balm pot"
+      }
+    },
+    {
+      "item_id": "core:fever_syrup",
+      "asset": "fever_syrup",
+      "sprite_tag": "fever_syrup",
+      "sheet_id": "pixellab_clinic",
+      "cell_bounds": [
+        128,
+        0,
+        192,
+        64
+      ],
+      "png_sha256": "87f63611f5040485bfa67f8c4352d1f413c1dbbb131e9e548eb3fee7da3ee608",
+      "rgba_sha256": "0809222c5fb4e84bb2ad048ef8206838cb253a9868a213dcb96e27c524db41e8",
+      "pixellab": {
+        "source_sha256": "87f63611f5040485bfa67f8c4352d1f413c1dbbb131e9e548eb3fee7da3ee608",
+        "model": "PixelLab create_object",
+        "object_id": "f6707363-2a14-4045-ade9-178cf9706ed3",
+        "title": "fever syrup"
+      }
+    },
+    {
+      "item_id": "core:dosing_cup",
+      "asset": "dosing_cup",
+      "sprite_tag": "dosing_cup",
+      "sheet_id": "pixellab_clinic",
+      "cell_bounds": [
+        192,
+        0,
+        256,
+        64
+      ],
+      "png_sha256": "1bc75374a63ae030ce80cc3928c264621c1caff510239c4ea73bc6aa72d8beb8",
+      "rgba_sha256": "f207edccd4a4064b91c77ad940dffb6f3c8c414ad58fa8cc310c951ade755251",
+      "pixellab": {
+        "source_sha256": "1bc75374a63ae030ce80cc3928c264621c1caff510239c4ea73bc6aa72d8beb8",
+        "model": "PixelLab create_object",
+        "object_id": "14e8c3de-43b5-4b91-9438-6d143b8d893d",
+        "title": "dosing cup"
+      }
+    },
+    {
+      "item_id": "core:surgeon_kit",
+      "asset": "surgeon_kit",
+      "sprite_tag": "surgeon_kit",
+      "sheet_id": "pixellab_clinic",
+      "cell_bounds": [
+        0,
+        64,
+        64,
+        128
+      ],
+      "png_sha256": "e562b4a7a669d5dee40e9888d04f0109c7c7c4cd3e22397789604c6dd2436346",
+      "rgba_sha256": "cd99ca1bca455c1a0f4090a80eeabd7ab324ffc318902ee86c22db7d52b789c2",
+      "pixellab": {
+        "source_sha256": "e562b4a7a669d5dee40e9888d04f0109c7c7c4cd3e22397789604c6dd2436346",
+        "model": "PixelLab create_object",
+        "object_id": "501d82a4-5c60-435a-bd01-1402928a5180",
+        "title": "surgeon kit"
+      }
+    },
+    {
+      "item_id": "core:instrument_tray",
+      "asset": "instrument_tray",
+      "sprite_tag": "instrument_tray",
+      "sheet_id": "pixellab_clinic",
+      "cell_bounds": [
+        64,
+        64,
+        128,
+        128
+      ],
+      "png_sha256": "e54d0e244d8d5c949c7128113fc6b02ee2ec56fcd02f42698fd6ea69731fe0cb",
+      "rgba_sha256": "bf7e796807680edfdb1ea31bc23a4279fced0ca2c55405a20c94e3837106ef84",
+      "pixellab": {
+        "source_sha256": "e54d0e244d8d5c949c7128113fc6b02ee2ec56fcd02f42698fd6ea69731fe0cb",
+        "model": "PixelLab create_object",
+        "object_id": "4630c576-b195-4c9c-9a7f-e56ac918a27f",
+        "title": "instrument tray"
+      }
+    },
+    {
+      "item_id": "core:nurse_bag",
+      "asset": "nurse_bag",
+      "sprite_tag": "nurse_bag",
+      "sheet_id": "pixellab_clinic",
+      "cell_bounds": [
+        128,
+        64,
+        192,
+        128
+      ],
+      "png_sha256": "d66b5c21d7fceba3eef8ea9204940de41028ef91545c5491df249f1254d81356",
+      "rgba_sha256": "6692ffa77b6434ab82fa649cbd04eb74146dac73d78df38430507eea9bf32ade",
+      "pixellab": {
+        "source_sha256": "d66b5c21d7fceba3eef8ea9204940de41028ef91545c5491df249f1254d81356",
+        "model": "PixelLab create_object",
+        "object_id": "014f46d2-3790-4bbd-a04b-71da9f14f027",
+        "title": "nurse bag"
+      }
     }
   ]
 }

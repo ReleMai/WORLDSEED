@@ -595,11 +595,13 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
             half=camera.scale*(.775 if viewer_look else .4)
             body=(x-half,y-camera.scale*1.55,x+half,y)
             # A foreground building or battlement covers the viewer's near
-            # shoulder. The open street in front stays fully visible.
+            # shoulder. If the viewer's own foot is beneath an unadmitted
+            # roof, retain self visibility without disclosing the floor.
+            under_roof = viewer.cell in roofs_in_view and viewer.cell not in visible_cells
             front = next((i for i, c in enumerate(scenery)
                           if not c.remembered and (
                               (c.visual_id in elevations and c.fade_radius) or
-                              (c.visual_id.startswith('building:') and
+                              (not under_roof and c.visual_id.startswith('building:') and
                                keys[c.visual_id][1] > viewer.y))),
                          len(scenery))
             scenery.insert(front, SpriteCommand('actor:gpu-viewer',*player_source,body,(body,),light_foot=0.))

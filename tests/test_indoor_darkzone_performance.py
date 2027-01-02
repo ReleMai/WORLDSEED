@@ -75,26 +75,31 @@ class IndoorSightPerformanceTests(TestCase):
 
     def test_exact_cache_invalidates_on_player_walls_ambient_and_sources(self):
         from tests.test_gpu_interiors import GPUInteriorContracts
+        from worldseed.core import daylight
         from worldseed.systems.illumination import LightSource
-        sim,plan,player,_=GPUInteriorContracts().fixture()
-        sight._visible_floor_rects.cache_clear()
-        args=(plan,player.x,player.y,720,50000)
-        with patch.object(sight,'_trusted_rect_visible',wraps=sight._trusted_rect_visible) as query:
-            first=sight.visible_floor_rects(*args)
-            count=query.call_count
-            self.assertTrue(first)
-            self.assertIs(sight.visible_floor_rects(*args),first)
-            self.assertEqual(query.call_count,count)
-            for change in (
-                    lambda:sight.visible_floor_rects(plan,player.x+1,player.y,720,50000),
-                    lambda:sight.visible_floor_rects(plan,player.x,player.y,720,0),
-                    lambda:sight.visible_floor_rects(*args,sources=(LightSource(2500,3000,2000,60000),))):
-                before=query.call_count
-                change()
-                self.assertGreater(query.call_count,before)
-            plan.walls.append(InteriorRect(1000,0,200,8000))
-            changed=sight.visible_floor_rects(*args)
-            self.assertNotEqual(first,changed)
+        self.addCleanup(sight._visible_floor_rects.cache_clear)
+        # A native fan skips the Python rectangle query for whole grid cells.
+        # Check both dispatch and forced reference runs against the actual cache.
+        for name, backend in (('default',daylight.floor_sight), ('reference',lambda *_:None)):
+            with self.subTest(backend=name), patch.object(daylight,'floor_sight',backend):
+                sim,plan,player,_=GPUInteriorContracts().fixture()
+                args=(plan,player.x,player.y,720,50000)
+                sight._visible_floor_rects.cache_clear()
+                info=sight._visible_floor_rects.cache_info
+                first=sight.visible_floor_rects(*args)
+                self.assertTrue(first)
+                self.assertIs(sight.visible_floor_rects(*args),first)
+                self.assertEqual((info().hits,info().misses),(1,1))
+                for change in (
+                        lambda:sight.visible_floor_rects(plan,player.x+1,player.y,720,50000),
+                        lambda:sight.visible_floor_rects(plan,player.x,player.y,720,0),
+                        lambda:sight.visible_floor_rects(*args,sources=(LightSource(2500,3000,2000,60000),))):
+                    before=info().misses
+                    change()
+                    self.assertEqual(info().misses,before+1)
+                plan.walls.append(InteriorRect(1000,0,200,8000))
+                changed=sight.visible_floor_rects(*args)
+                self.assertNotEqual(first,changed)
 
 
 class DarkzoneTests(TestCase):

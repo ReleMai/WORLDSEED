@@ -248,8 +248,6 @@ def read_atlas(sim, center=None, span=512, *, height=None):
     boards = {}
     postings = {}
     physical = getattr(sim,"settlement_physicalization",None)
-    lookup = getattr(physical,"cell_at",None)
-    from worldseed.systems.workplace_hiring import posted
     for points,title in (("board_points","Mission board"),("bounty_points","Bounty board")):
         for point in getattr(physical,points,{}).values():
             if view.terrain_at(point.x,point.y) is not None:
@@ -261,11 +259,6 @@ def read_atlas(sim, center=None, span=512, *, height=None):
                     postings.setdefault(item.group, (x,y,item.label))
                 else:
                     boards.setdefault((x,y), item.label)
-            if item.kind == "door" and lookup and not any(f.kind=='board' for f in features):
-                cell = lookup(WorldPos(x,y,0))
-                if (cell and cell.structure_id and (site:=physical.structure_by_id(cell.structure_id))
-                        and site.entrance == (x,y) and posted(sim.state,site)):
-                    boards[x,y] = "Job board · "+item.label
             if item.kind in ("house", "door") and item.group:
                 # Never use a live entrance for an unseen door. Prefer the
                 # observed door to an observed wall of the same building.

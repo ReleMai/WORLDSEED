@@ -1341,12 +1341,15 @@ class SettlementSkeletonPlanner:
         landings = {entrance_inside}
         second_path, court = [], []
         if self.version >= 15:
-            from worldseed.systems.settlement_frontages import additional_entrance
             # The partition under a central south door would block the first
             # step inside. Keep a through aisle to the internal doorway.
             partition_cells.discard(entrance_inside)
             walls.discard(entrance_inside)
-        if 15 <= self.version < 26:
+        if self.version >= 26 and self._yard_profile(function)[1]:
+            from worldseed.systems.settlement_frontages import work_court
+            court, second_path = work_court(self, footprint, set(parcel.cells), primary_path, road_cells)
+        elif 15 <= self.version < 26:
+            from worldseed.systems.settlement_frontages import additional_entrance
             extra = additional_entrance(self, function, set(parcel.cells), footprint, shell,
                 interior - partition_cells - doors, entrance, primary_path, road_cells,
                 self._yard_profile(function)[1])

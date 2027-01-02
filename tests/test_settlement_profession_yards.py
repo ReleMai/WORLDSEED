@@ -63,6 +63,9 @@ class ProfessionYardTests(unittest.TestCase):
         self.assertIn("core:coal_bin_piece",smith_ids)
         self.assertTrue(any(p.role=="yard_fence" for p in smith_pieces))
         self.assertTrue(any(p.role=="yard_gate" for p in smith_pieces))
+        self.assertEqual([(p.x,p.y) for p in smith_pieces if p.role=="entrance"], [smithy.entrance])
+        gate=next(p for p in smith_pieces if p.role=="yard_gate")
+        self.assertTrue(any((gate.x,gate.y) in r.polyline for r in mining.roads))
 
         _,_,forest=self.skeleton("forest","settlement:yard:forest")
         logging=next(s for s in forest.structures if s.function=="logging_camp")

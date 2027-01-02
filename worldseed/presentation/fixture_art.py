@@ -23,14 +23,14 @@ _WORKTOPS = {'herbalist_table','butcher_table','masonry_bench','pottery_wheel',
 _RACKS = {'smoke_rack','tanning_rack','drying_rack'}
 _LAMPS = {'lamp_stand','brazier','campfire'}
 _SHELVES = {'smith_tool_rack':'claw_hammer','bread_rack':'bread',
-            'butcher_hooks':'carved_bone_hook','potter_shelf':'clay_pot',
+            'butcher_hooks':'carved_bone_hook',
             'bottle_shelf':'bitter_herbal_extract','mason_tools':'mason_hand_hammer',
             'net_rack':'fishing_net'}
 _PROPS = {
     'hearth_wood':'wood', 'woodpile':'wood','wood_shavings':'wood_pieces',
     'carpenter_offcuts':'wood_pieces','metal_scrap':'metal_scraps',
     'flour_sacks':'flour','yarn_basket':'spun_yarn','cloth_roll':'woven_cloth',
-    'hide_stack':'hide','cutting_board':'stone_knife','clay_jars':'clay_pot',
+    'hide_stack':'hide','cutting_board':'stone_knife',
     'herb_bundle':'medicinal_herb','stone_chips':'stone_flake','fish_basket':'smoked_fish',
     'domestic_crockery':'clay_pot','laundry_basket':'woven_cloth',
     'pantry_crate':'bread','grain_sacks':'wheat','fish_cleaning_table':'smoked_fish',

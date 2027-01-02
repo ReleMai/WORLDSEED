@@ -400,6 +400,9 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
 | <img src="sprites/items/bandage.png" width="48" height="48"> | Bandage | `core:bandage` | `bandage.png` |
+| <img src="sprites/items/linen_compress.png" width="48" height="48"> | Folded compress | `core:linen_compress` | `linen_compress.png` |
+| <img src="sprites/items/balm_pot.png" width="48" height="48"> | Marigold balm | `core:balm_pot` | `balm_pot.png` |
+| <img src="sprites/items/fever_syrup.png" width="48" height="48"> | Rowan syrup | `core:fever_syrup` | `fever_syrup.png` |
 | <img src="sprites/items/soap.png" width="48" height="48"> | Soap | `core:soap` | `soap.png` |
 | <img src="sprites/items/splint.png" width="48" height="48"> | Splint | `core:splint` | `splint.png` |
 | <img src="sprites/items/tonic.png" width="48" height="48"> | Tonic | `core:herbal_tonic` | `tonic.png` |
@@ -448,6 +451,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_horn_seam_needle.png" width="48" height="48"> | Horn Needle | `core:horn_seam_needle` | `craft_horn_seam_needle.png` |
 | <img src="sprites/items/craft_iron_adze.png" width="48" height="48"> | Iron Adze | `core:iron_adze` | `craft_iron_adze.png` |
 | <img src="sprites/items/craft_iron_chisel.png" width="48" height="48"> | Iron Chisel | `core:iron_chisel` | `craft_iron_chisel.png` |
+| <img src="sprites/items/dosing_cup.png" width="48" height="48"> | Iron dosing cup | `core:dosing_cup` | `dosing_cup.png` |
 | <img src="sprites/items/craft_socketed_iron_hoe.png" width="48" height="48"> | Iron Hoe | `core:socketed_iron_hoe` | `craft_socketed_iron_hoe.png` |
 | <img src="sprites/items/lockpick.png" width="48" height="48"> | Iron Lockpick | `core:lockpick` | `lockpick.png` |
 | <img src="sprites/items/iron_pick.png" width="48" height="48"> | Iron Pickaxe | `core:iron_pick` | `iron_pick.png` |
@@ -489,7 +493,10 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_granite_pestle.png" width="48" height="48"> | Stone Pestle | `core:granite_pestle` | `craft_granite_pestle.png` |
 | <img src="sprites/items/stone_pick.png" width="48" height="48"> | Stone Pickaxe | `core:stone_pick` | `stone_pick.png` |
 | <img src="sprites/items/craft_quarry_sledge.png" width="48" height="48"> | Stone Sledgehammer | `core:quarry_sledge` | `craft_quarry_sledge.png` |
+| <img src="sprites/items/surgeon_kit.png" width="48" height="48"> | Surgical instrument roll | `core:surgeon_kit` | `surgeon_kit.png` |
 | <img src="sprites/items/craft_timber_hook.png" width="48" height="48"> | Timber Hook | `core:timber_hook` | `craft_timber_hook.png` |
+| <img src="sprites/items/instrument_tray.png" width="48" height="48"> | Tray of forceps | `core:instrument_tray` | `instrument_tray.png` |
+| <img src="sprites/items/nurse_bag.png" width="48" height="48"> | Ward dressing bag | `core:nurse_bag` | `nurse_bag.png` |
 | <img src="sprites/items/water_bucket.png" width="48" height="48"> | Water Bucket | `core:water_bucket` | `water_bucket.png` |
 | <img src="sprites/items/craft_waxed_casting_line.png" width="48" height="48"> | Waxed Fishing Line | `core:waxed_casting_line` | `craft_waxed_casting_line.png` |
 | <img src="sprites/items/craft_weighted_river_net.png" width="48" height="48"> | Weighted Net | `core:weighted_river_net` | `craft_weighted_river_net.png` |
@@ -637,6 +644,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | Icon | Item | Stable ID | Asset |
 |---|---|---|---|
 | <img src="sprites/items/basket.png" width="48" height="48"> | Basket | `core:wicker_basket` | `basket.png` |
+| <img src="sprites/items/wheel_berry_crock.png" width="48" height="48"> | Berry Crock | `core:wheel_berry_crock` | `wheel_berry_crock.png` |
 | <img src="sprites/items/craft_carved_bone_hook.png" width="48" height="48"> | Bone Hook | `core:carved_bone_hook` | `craft_carved_bone_hook.png` |
 | <img src="sprites/items/bowl.png" width="48" height="48"> | Bowl | `core:wooden_bowl` | `bowl.png` |
 | <img src="sprites/items/brass_glass.png" width="48" height="48"> | Brass Glass | `core:brass_glass` | `brass_glass.png` |
@@ -649,9 +657,18 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/earthworms.png" width="48" height="48"> | Earthworms | `core:earthworms` | `earthworms.png` |
 | <img src="sprites/items/field_colors.png" width="48" height="48"> | Field Colors | `core:field_colors` | `field_colors.png` |
 | <img src="sprites/items/craft_float_rig.png" width="48" height="48"> | Float Rig | `core:float_rig` | `craft_float_rig.png` |
+| <img src="sprites/items/wheel_grain_urn.png" width="48" height="48"> | Grain Urn | `core:wheel_grain_urn` | `wheel_grain_urn.png` |
+| <img src="sprites/items/wheel_ink_bottle.png" width="48" height="48"> | Ink Bottle | `core:wheel_ink_bottle` | `wheel_ink_bottle.png` |
+| <img src="sprites/items/wheel_lamp_cup.png" width="48" height="48"> | Lamp Cup | `core:wheel_lamp_cup` | `wheel_lamp_cup.png` |
 | <img src="sprites/items/mint_book.png" width="48" height="48"> | Mint Book | `core:mint_book` | `mint_book.png` |
+| <img src="sprites/items/wheel_petal_vase.png" width="48" height="48"> | Petal Vase | `core:wheel_petal_vase` | `wheel_petal_vase.png` |
+| <img src="sprites/items/wheel_pilgrim_flask.png" width="48" height="48"> | Pilgrim Flask | `core:wheel_pilgrim_flask` | `wheel_pilgrim_flask.png` |
 | <img src="sprites/items/craft_porous_filter_candle.png" width="48" height="48"> | Porous Filter Candle | `core:porous_filter_candle` | `craft_porous_filter_candle.png` |
+| <img src="sprites/items/wheel_reed_cup.png" width="48" height="48"> | Reed Cup | `core:wheel_reed_cup` | `wheel_reed_cup.png` |
+| <img src="sprites/items/wheel_river_bowl.png" width="48" height="48"> | River Bowl | `core:wheel_river_bowl` | `wheel_river_bowl.png` |
+| <img src="sprites/items/wheel_salt_dish.png" width="48" height="48"> | Salt Dish | `core:wheel_salt_dish` | `wheel_salt_dish.png` |
 | <img src="sprites/items/craft_articulated_spinner_lure.png" width="48" height="48"> | Spinner Lure | `core:articulated_spinner_lure` | `craft_articulated_spinner_lure.png` |
+| <img src="sprites/items/wheel_spiral_chalice.png" width="48" height="48"> | Spiral Chalice | `core:wheel_spiral_chalice` | `wheel_spiral_chalice.png` |
 | <img src="sprites/items/craft_stoneware_crucible.png" width="48" height="48"> | Stoneware Crucible | `core:stoneware_crucible` | `craft_stoneware_crucible.png` |
 | <img src="sprites/items/storage_box.png" width="48" height="48"> | Storage Box | `core:wood_storage_box` | `storage_box.png` |
 | <img src="sprites/items/stores_ring.png" width="48" height="48"> | Stores Ring | `core:stores_ring` | `stores_ring.png` |

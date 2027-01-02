@@ -19,6 +19,8 @@ class SurfaceVisibilityTests(unittest.TestCase):
             has_talent=lambda _: False, clock=SimpleNamespace(minute=720),
             environment=SimpleNamespace(visual_conditions=lambda *_: (weather, light)))
         surface = WorldPos(0, 0)
+        self.assertEqual(Simulation.visibility_radius(sim, surface), 11)
+        sim.world = SimpleNamespace(settlement_plan_version=25)
         self.assertEqual(Simulation.visibility_radius(sim, surface), 14)
         self.assertEqual(Simulation.visibility_radius(sim, WorldPos(0, 0, -1)), 5)
         light.ambient_light = 8000
