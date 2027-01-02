@@ -110,6 +110,20 @@ class PortraitVersionPersistenceTests(unittest.TestCase):
                 person['portrait_version'] = version
                 self.assertIn('invalid NPC portrait version: npc:legacy:one', validate_sim_state(raw))
 
+    def test_work_clothes_preserve_legacy_busts_and_follow_modern_roles(self):
+        from worldseed.presentation.uniforms import outfit
+        sim = SimpleNamespace(seed=SEED)
+        person = npc()
+        for occupation, cut in (("healer", "doctor"), ("healer", "nurse"), ("innkeeper", "tapster")):
+            with self.subTest(cut=cut):
+                person.occupation = occupation
+                person.backstory["clinical_role"] = cut
+                person.portrait_version = 1
+                self.assertIsNone(_npc_portrait(sim, person).uniform)
+                self.assertEqual(outfit(None, person).cut, cut)
+                person.portrait_version = 2
+                self.assertEqual(_npc_portrait(sim, person).uniform, outfit(None, person))
+
     def test_app_missing_version_fallback_uses_legacy_catalog(self):
         person = SimpleNamespace(uid='npc:legacy:one', sex='male', age=35)
         actual = _npc_portrait(SimpleNamespace(seed=SEED), person)

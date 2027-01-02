@@ -35,13 +35,13 @@ def tailoring(body, role='', dye=None):
     return Uniform(CUTS.get(role,cut), FABRIC.get(body,(124,96,71)), dye or trim, body in MAIL)
 
 
-def outfit(state,npc=None):
+def outfit(state,npc=None,*,service_attire=True):
     from worldseed.systems.livery import worn_color
     gear = (getattr(state,'player_equipment',{}) if npc is None else getattr(npc,'equipment',{}))
     role = getattr(npc,"occupation","")
-    if role=="innkeeper":
+    if service_attire and role=="innkeeper":
         return Uniform("tapster",(107,41,36),(164,57,40),False)
-    if role=="healer":
+    if service_attire and role=="healer":
         from worldseed.systems.clinic import clinical_role
         if clinical_role(npc)=="nurse":
             return Uniform("nurse",(51,106,99),(64,132,127),False)

@@ -187,7 +187,10 @@ def npc_portrait(sim, npc):
     seed,captain = face_source(sim,npc,npc.uid)
     face = captain[0] if captain else portrait_spec(seed,npc.uid,getattr(npc,'sex',''),
                          getattr(npc,'age',30),version=getattr(npc,'portrait_version',1))
-    return replace(face,uniform=outfit(getattr(sim,'state',None),npc))
+    # Saved v1 busts keep their original collars, including equipped livery.
+    # The moving figure can still wear current work clothes.
+    uniform = outfit(getattr(sim, 'state', None), npc, service_attire=face.version >= 2)
+    return replace(face, uniform=uniform)
 
 
 def portrait_spec(seed: bytes, npc_uid: str, sex: str, age: int = 30, *, version: int = PORTRAIT_VERSION) -> PortraitSpec:
