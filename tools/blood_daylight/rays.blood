@@ -91,3 +91,118 @@ test "hearing limit" {
     assert hearing([25,5,26,5,26,6], mut out) == 0
     assert out[0] == 1 && out[1] == 0 && out[2] == 1
 }
+
+// Half-open walls, inclusive corners and Python floor division, including
+// negative ray parameters. Edge tangency blocks an entire patch.
+fn fraction(n: i32, d: i32) -> i64 {
+    let v = n.to_i64() * 1073741824
+    let k = d.to_i64()
+    if (v < 0) != (k < 0) && v % k != 0 { return v/k - 1 }
+    v/k
+}
+
+fn clear(px: i32, py: i32, ex: i32, ey: i32, walls: [i32]) -> bool {
+    for i in 0..walls.len()/4 {
+        let x = walls[i*4]
+        let y = walls[i*4+1]
+        let r = walls[i*4+2]-1
+        let b = walls[i*4+3]-1
+        if (px < x && ex < x) || (py < y && ey < y) ||
+           (px > r && ex > r) || (py > b && ey > b) { continue }
+        if px == ex || py == ey { return false }
+        let l = fraction((if ex > px { x } else { r }) - px, ex-px)
+        let h = fraction((if ex > px { r } else { x }) - px, ex-px)
+        let t = fraction((if ey > py { y } else { b }) - py, ey-py)
+        let u = fraction((if ey > py { b } else { y }) - py, ey-py)
+        if l <= u && t <= h { return false }
+    }
+    true
+}
+
+fn patch(px: i32, py: i32, a: i32, b: i32, c: i32, d: i32, walls: [i32]) -> bool {
+    let u = if px < a { if py < b { c } else { a } } else if py > d { a } else { c }
+    let v = if px < a || (px <= c && py < b) { b } else { d }
+    let w = if px < a { if py > d { c } else { a } } else if py < b { a } else { c }
+    let h = if px < a || (px <= c && py > d) { d } else { b }
+    for i in 0..walls.len()/4 {
+        let x = walls[i*4]
+        let y = walls[i*4+1]
+        let r = walls[i*4+2]-1
+        let s = walls[i*4+3]-1
+        if (x > px && x > c) || (r < px && r < a) ||
+           (y > py && y > d) || (s < py && s < b) { continue }
+        if px >= a && px <= c && py >= b && py <= d { return false }
+        if (u-px)*((if u >= px { s } else { y })-py) < (v-py)*((if v >= py { x } else { r })-px) { continue }
+        if (w-px)*((if w >= px { y } else { s })-py) > (h-py)*((if h >= py { r } else { x })-px) { continue }
+        return false
+    }
+    true
+}
+
+// One bit per patch in a 1 + 4 + 16 quadtree, grouped by half-metre cell.
+// Inputs checked by caller are limited to 40 metres per axis.
+@export("ws_sight_v1")
+pub fn sight(view: [i32], walls: [i32], mut out: [i32]) -> i32 {
+    if view.len() != 4 || walls.len()%4 != 0 || walls.len() > 1024 || out.len()>4096 { return 1 }
+    for i in 0..4 { if view[i] < 0 || view[i] > 40000 { return 2 } }
+    for i in 0..walls.len() { if walls[i] < 0 || walls[i] > 40000 { return 2 } }
+    let px = view[0]
+    let py = view[1]
+    let cols = view[2]/500
+    if cols == 0 || cols*(view[3]/500) != out.len().to_i32() { return 3 }
+    for i in 0..out.len() {
+        let rx = i.to_i32()%cols * 500
+        let ry = i.to_i32()/cols * 500
+        let flags = 0i32
+        let split = 0i32
+        let bit = 1i32
+        for j in 0..21 {
+            let n = j.to_i32()
+            let flag = bit
+            bit = bit*2
+            if n > 4 && (split & (1 << ((n-5)/4))) == 0 { continue }
+            let q = if n > 4 { (n-5)/4 } else if n > 0 { n-1 } else { 0 }
+            let k = if n > 4 { (n-5)%4 } else { 0 }
+            let a = rx + (q/2)*250 + (k/2)*125
+            let b = ry + (q%2)*250 + (k%2)*125
+            let size = if n > 4 { 125 } else if n > 0 { 250 } else { 500 }
+            let c = a+size-1
+            let d = b+size-1
+            if patch(px,py,a,b,c,d,walls) {
+                flags = flags + flag
+                if n == 0 { break }
+            } else if n < 5 {
+                if clear(px,py,a,b,walls) || clear(px,py,c,b,walls) ||
+                   clear(px,py,c,d,walls) || clear(px,py,a,d,walls) ||
+                   clear(px,py,a+size/2,b+size/2,walls) {
+                    if n > 0 { split = split + flag/2 }
+                } else if n == 0 { break }
+            }
+        }
+        out[i] = flags
+    }
+    0
+}
+
+@export("ws_mood_v1")
+pub fn mood(levels: [i32], mut out: [i32]) -> i32 {
+    if levels.len() != out.len()*4 || out.len() > 128 { return 1 }
+    for i in 0..out.len() {
+        let value = 0i32
+        for j in 0..4 {
+            let v = levels[4*i+j]
+            if v < -100 || v > 100 { return 2 }
+            value = value + v
+        }
+        out[i] = if value > 15 { 15 } else if value < -20 { -20 } else { value }
+    }
+    0
+}
+
+test "sight and mood bounds" {
+    let out: [i32; 2] = [0; 2]
+    assert sight([20,20,1000,500], [490,0,500,500], mut out) == 0
+    assert out[0] > 0 && out[1] == 0
+    assert mood([5,6,7,0,-9,-6,-5,-4], mut out) == 0
+    assert out[0] == 15 && out[1] == -20
+}

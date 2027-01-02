@@ -108,12 +108,19 @@ class LoadingArt:
         elapsed = monotonic()-self.start if elapsed is None else elapsed
         still = term._reduced_motion
         t = 0 if still else elapsed
-        cycle = (t / 14) + (0 if self.creating else 2)
-        scene = self.painting(int(cycle)%3,t)
-        if cycle%1 > .9:
-            dusk = self.painting((int(cycle)+1)%3,t)
-            dusk.set_alpha(round(2550*(cycle%1-.9)))
-            scene.blit(dusk,(0,0))
+        if "firstlight" not in self.plates:
+            dawn = pg.image.load(str(PACKAGE_ROOT/"assets"/"gatehouse"/"firstlight.png"))
+            for i in range(265):
+                veil = pg.Surface((1,288),pg.SRCALPHA)
+                veil.fill((6,17,25,round(226*min(1,(265-i)/85))))
+                dawn.blit(veil,(i,0))
+            self.plates["firstlight"] = dawn
+        scene = self.plates["firstlight"].copy()
+        if not still:
+            for k in range(64):
+                x = 220+int((k*79+5*sin(k+t))%292)
+                y = int((k*43+t*(6+k%8))%288)
+                scene.set_at((x,y), (202,225,236))
         if screen.get_masks()==scene.get_masks():
             pg.transform.scale(scene,(w,h),screen)
         else:
@@ -145,8 +152,49 @@ class LoadingArt:
                 ink = blend(color,IVORY,(21-count+k)/23)
             else:
                 ink = color
-            pg.draw.rect(screen,ink,(cx+i*pitch-pitch//2,cy+j*pitch-pitch//2,
-                                    max(1,pitch-1),max(1,pitch-1)))
+            x,y = cx+i*pitch,cy+j*pitch
+            pg.draw.rect(screen,ink,(x-pitch//2,y-pitch//2,pitch,pitch))
+            if k >= count or pitch < 6:
+                continue
+            seed = (i*53+j*37+i*j*11)%71
+            e = pitch//3
+            if color == (143,172,92):
+                # Meadow hatching and tufts on the fair copy of the survey.
+                if seed % 3:
+                    pg.draw.rect(screen,blend(ink, (71,117,66) if seed%2 else IVORY,.13),
+                                 (x-pitch//2,y-pitch//2,pitch,pitch))
+                if seed%5 < 2:
+                    tip = round(sin(t*2+seed)*e*.36)
+                    for dx in (-e,0,e):
+                        pg.draw.line(screen,(71,111,60),(x,y+e//2),(x+dx+tip,y-e+(abs(dx)//2)),n(1))
+            elif color in ((30,68,102),(63,150,182)):
+                wave = int(e*sin(t*2+seed))
+                pg.draw.line(screen,blend(ink,IVORY,.47),(x-e,y+wave),(x+e,y+wave))
+            elif color == (45,91,69):
+                pg.draw.polygon(screen,(16,61,52),((x,y-e-1),(x-e,y+e),(x+e,y+e)))
+                pg.draw.line(screen,(114,162,100),(x,y-e),(x-e,y+e))
+            elif color in ((143,134,123),(225,237,222)):
+                pg.draw.polygon(screen,(86,85,87),((x,y-e),(x-e,y+e),(x+e,y+e)))
+                pg.draw.line(screen,IVORY,(x,y-e),(x+e,y+e))
+            elif color!=(24,48,54):
+                pg.draw.line(screen,blend(ink,INK,.19),(x-e,y+seed%3),(x,y-1))
+            if k == count-1 and 0 < value < 1:
+                pg.draw.circle(screen,IVORY,(x,y),e,1)
+        if cells is self.cells or len({c[3] for c in cells}) <= 1:
+            # Until a worker supplies real terrain use surveying instruments only.
+            from math import cos, pi
+            for radius in (4,7,10,12):
+                pg.draw.circle(screen,(62,88,82),(cx,cy),pitch*radius,1)
+            for j in range(48):
+                a = j*pi/24
+                r = pitch*(9 if not j%12 else 11)
+                tip = cx+cos(a)*r,cy+sin(a)*r
+                base = 2 if not j%6 else 8.4
+                pg.draw.line(screen,GOLD if not j%6 else (112,133,105),
+                             (cx+cos(a)*pitch*base,cy+sin(a)*pitch*base),tip,2)
+            for j in range(4):
+                a = j*pi/2+(0 if still else t*.6)
+                pg.draw.circle(screen,IVORY,(cx+cos(a)*pitch*10,cy+sin(a)*pitch*10),max(2,pitch//4))
         badge = pg.transform.smoothscale(self.logo,(n(52),n(52)))
         screen.blit(badge,badge.get_rect(center=(cx,cy)))
         y = edge.bottom+n(40)

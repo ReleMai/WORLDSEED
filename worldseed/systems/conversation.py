@@ -18,6 +18,10 @@ PERSONAL = {
     "work": "How do you earn your living?",
     "family": "Do you have family nearby?",
     "bond": "How do you feel about me?",
+    "origin": "Where are you from?",
+    "expertise": "What have you learned in your trade?",
+    "allegiance": "Who do you answer to?",
+    "native_tongue": "Which language do you speak?",
     "bluff": "The council sent me.  ·  Lie",
     "flatter": "Everyone here looks up to you.  ·  Flatter",
 }
@@ -181,6 +185,21 @@ def _local(sim, npc, topic, town):
 
 
 def _personal(sim, npc, topic):
+    if topic == "origin":
+        town=sim.state.settlements.get(npc.settlement_id)
+        return f"I come from {town.name}." if town else "I have no settled home."
+    if topic == "allegiance":
+        faction=sim.state.factions.get(npc.faction_id)
+        return f"I belong to {faction.name}." if faction else "I serve no banner."
+    if topic == "native_tongue":
+        from . import language
+        return "I speak "+language.name(sim.state,language.spoken(sim.state,npc))+"."
+    if topic == "expertise":
+        from . import npc_progression, talents
+        from .skill_catalog import SKILLS
+        field=SKILLS[npc_progression.discipline(npc)].title
+        learned=", ".join(talents.lookup(k).title for k in npc_progression.talents(npc))
+        return f"{field} · Level {npc_progression.level(npc)}"+(" · "+learned if learned else "")
     if topic in ("bluff", "flatter"):
         if npc.age < 18:
             return "You should talk to one of the adults."
@@ -332,6 +351,10 @@ def converse(sim, cmd):
         reply = situated_talk.answer(sim, npc, subject)
     elif subject in PERSONAL:
         reply = _personal(sim, npc, subject)
+        if subject in ("work","origin","expertise","native_tongue","allegiance"):
+            # Preserve what was said even after the 48 most recent exchanges roll off.
+            npc.backstory["answer_"+subject] = (npc.occupation.replace("_"," ").title()
+                    if subject=="work" and npc.age>=18 else reply[:512])
         if subject == "work" and npc.age >= 18 and not language.barrier(state,npc):
             knowledge = NPCKnowledgeSystem(state, sim.registry, sim.economy)
             _, facts = knowledge.answer(npc, "skills")

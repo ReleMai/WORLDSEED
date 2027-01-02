@@ -1,12 +1,17 @@
 # Wanderers
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Animations
 
 ### Civic
 
 ![Civic](../evidence/wanderers/civic.gif)
+
+Watch villagers go about their work and respond to danger.
+
+> [!info]- Technical notes
+> Civic and combat sequences separate ordinary actions from attack poses for frame review.
 
 ### Combat
 

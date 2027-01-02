@@ -1,12 +1,17 @@
 # Dev69 · Rivers and wilderness
 
-[All updates](README.md)
+2026-12-26   ·   [All updates](README.md)
 
 ## Screenshots and artwork
 
 ### Entry
 
 ![Entry](../evidence/dev69/entry.png)
+
+Follow the riverbank into the wilderness.
+
+> [!info]- Technical notes
+> The river comparison documents the projected shoreline and nearby terrain at play scale.
 
 ### River after
 

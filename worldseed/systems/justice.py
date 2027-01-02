@@ -190,6 +190,9 @@ def theft(sim,item_id,owner="",settlement="",*,witness_uids=None):
             continue
         sid=settlement or n.settlement_id or n.backstory.get("district")
         if sid in s.settlements:
+            from .moodlets import remember
+            if hasattr(s,"mood_until"):
+                remember(s,"theft",sim.clock.minute)
             _challenge(sim,sid,n,item_id,owner)
             return True
     return False
@@ -204,6 +207,15 @@ def notoriety(state,sid):
     return min(100,state.player_crime_heat.get(sid,0)+
                max(0,state.frontier.get(sid,{}).get("heat",0))+
                8*len({r["item_id"] for r in worn(state)}))
+
+
+def _settle_claim(state,sid,item,witness,outcome):
+    for record in reversed(getattr(state,"theft_records",{}).values()):
+        if (record.settlement_id==sid and record.item_id==item and record.thief_uid=="player"
+                and witness in record.witness_uids and not record.resolved):
+            record.resolved=True
+            record.outcome=outcome
+            return
 
 
 def decision(sim,sid,action):
@@ -238,6 +250,7 @@ def decision(sim,sid,action):
     if action=="return" and item:
         if not stolen_goods.return_claim(sim,item,row["owner"]):
             return "You no longer carry that item. You can flee or resist."
+        _settle_claim(state,sid,item,n.uid,"returned")
         row.update(speaker="",item="",reprieve=sim.clock.minute+5)
         return "The goods are returned. No charge is filed."
     if action=="submit" and not item:
@@ -250,6 +263,7 @@ def decision(sim,sid,action):
     minute=sim.clock.minute
     row.update(speaker="",item="")
     if item:
+        _settle_claim(state,sid,item,n.uid,"reported")
         _charge(sim,sid,"theft",30,n.uid)
         _report(sim,n,row,minute)
     elif action=="lie":

@@ -301,6 +301,8 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
         if not getattr(self, '_pickups', None):
             self._pickups = PickupNotice()
         self._pickups.add(command, received, self.pg.time.get_ticks())
+        if any(e.item_id=="core:copper_coin" for e in received) and getattr(self,"_local_sound",None):
+            self._local_sound.play("coins",.55,interval=.08)
 
     def read_time_controls(self) -> dict:
         driver = getattr(self, '_time_driver', None)
@@ -425,7 +427,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
             reading.draw(self,0,total)
         panel_rect=menu_timer.retained_bounds(self)
         driver = getattr(self,'_time_driver',None) if interruptible else None
-        if driver:
+        if driver or type(command).__name__ in ("SalvageAllCommand","SalvageCommand","EatCommand","DrinkCommand","EatMealCommand"):
             panel_rect = None
         in_menu=panel_rect and self._input_mode in ('ui','text')
         panel_pixels=self.screen.subsurface(panel_rect).copy() if panel_rect and not reading else None
@@ -475,7 +477,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     redraw_required=True
                 refresh=redraw_required and (now-last_world_paint>=0.12 or fraction>=1.0)
                 if refresh:
-                    if panel_rect and live:
+                    if live and not reading:
                         # Defer GPU presentation until both layers are ready, even
                         # when the retained menu completely obscures the actor.
                         live.refresh(draw=redraw)
@@ -522,7 +524,7 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                         pause_button=menu_timer.draw(self,box,label,advanced,total,fraction,interruptible)
                     else:
                         self._draw_action_progress(command,label,advanced,total,fraction)
-                    if refresh and panel_rect:pg.display.flip()
+                    if refresh and (panel_rect or live):pg.display.flip()
                     else:pg.display.update(box)
                 # Ignore fresh commands while one transaction is in progress;
                 # keep window/quit events and key releases from getting stuck.
@@ -1020,6 +1022,10 @@ class PygameTerminal(ItemPanelMixin, CraftingBrowserMixin, WorkbenchPanelsMixin,
                     if (hit and hit.startswith("UI_HAND:") and self._input_mode=="world"
                             and not getattr(self,"_homestead_placement",None)):
                         return "UI_HAND_PLACE" if event.button==3 else hit
+                    if hit and hit.startswith("RAIL:") and event.button==1:
+                        from .portrait_rail import click
+                        click(self,hit[5:])
+                        return "UI_REDRAW"
                     if hit == 'UI_LOG_SLIDE' and event.button == 1:
                         from .field_controls import grip_log
                         grip_log(self, self._last_mouse[0])

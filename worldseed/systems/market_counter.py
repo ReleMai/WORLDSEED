@@ -57,6 +57,28 @@ def counter(sim, npc):
     return None
 
 
+def pack_up(sim, npc, town, minute):
+    """Close a staffed stall once daily. Carry two surplus wares off the shared ledger."""
+    day = str(minute//1440)
+    if not town or not 18*60+45 <= minute%1440 < 19*60 or npc.backstory.get("packed_day") == day:
+        return
+    from .artifacts import transfer_inventory_metadata
+    goods = SettlementPhysicalGoodsSystem(sim.state, sim.registry)
+    packed = {}
+    for item in GOODS + SUPPLIES:
+        if item in packed or item not in sim.registry.items or town.stocks.get(item,0) < 3:
+            continue
+        if goods.add_to_actor(npc,item,1):
+            packed[item] = 1
+            town.stocks[item] -= 1
+            if len(packed) == 2:
+                break
+    npc.backstory["packed_day"] = day
+    if packed:
+        transfer_inventory_metadata(sim.state,sim.registry,packed,town.uid,npc.uid,minute,
+                                    "Stall closing")
+
+
 def attend(system, npc, plan, actor):
     desk = next((f for f in plan.furniture if f.piece_id=='core:market_stall_piece'),None)
     if not desk:
@@ -76,6 +98,7 @@ def attend(system, npc, plan, actor):
         # A staffed counter can request another consignment when sold out.
         # Bind the attempt to an actual hour of attendance, never UI refreshes.
         sim = system.sim
+        pack_up(sim,npc,sim.state.settlements.get(npc.settlement_id),sim.state.clock_minute)
         hour = str(sim.state.clock_minute // 60)
         if npc.backstory.get("stock_hour") != hour:
             npc.backstory["stock_hour"] = hour

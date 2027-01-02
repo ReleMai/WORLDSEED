@@ -30,6 +30,19 @@ def foot_surface(terrain, indoors=False):
     return "earth"
 
 
+def paving(sim,snapshot,terrain):
+    if not snapshot.interior and snapshot.viewer.cell in snapshot.current_cells:
+        physical = getattr(sim,'settlement_physicalization',None)
+        cell = physical.cell_at(sim.player_pos) if physical else None
+        if cell and cell.road_ids:
+            return {"core:footpath_piece":"grass","core:dirt_lane_piece":"earth",
+                    "core:cobble_road_piece":"cobble","core:bridge_approach_piece":"approach",
+                    "core:cart_road_piece":"cart","core:gravel_road_piece":"grit",
+                    "core:stone_road_piece":"stone",
+                    "core:plank_road_piece":"wood","core:dock_walk_piece":"dock"}.get(cell.ground_piece_id,"earth")
+    return foot_surface(terrain,snapshot.interior)
+
+
 def work_cue(command, snapshot):
     kind = type(command).__name__.removesuffix("Command")
     if kind != "Gather" or not snapshot:
@@ -67,6 +80,7 @@ class LocalSound:
         self.last = {}
         self.step = 0
         self.previous_surface = ""
+        self.last_incident = None
         self.experience = 0
         self.world = None
         self.prev = None
@@ -153,6 +167,18 @@ class LocalSound:
             self.quiet()
             self.world, self.prev = id(sim), None
         state = sim.state
+        # Two tails only. Reading an old report or loading a save must stay quiet.
+        alarm = []
+        for name,owner in (("theft_records","thief_uid"),("security_incidents","actor_uid")):
+            rows = getattr(state,name,{})
+            row = next(reversed(rows.values()),None)
+            if row and row.witnessed and getattr(row,owner)=="player":
+                alarm.append((row.minute,row.uid))
+        incident = max(alarm,default=None)
+        if (self.prev and incident and incident != self.last_incident and
+                0 <= snapshot.minute-incident[0] <= 2):
+            self.play("oath_alarm",.52,interval=1.)
+        self.last_incident = incident
         recent = state.player_diet_history[-1] if state.player_diet_history else None
         combat = state.player_combat_log[-1] if state.player_combat_log else None
         foot = snapshot.viewer
@@ -176,7 +202,7 @@ class LocalSound:
                 self.play("clash", .43)
                 self.play(("cut","brace","steel")[sim.turn%3], .56)
             if recent is not meal and recent:
-                self.play("eat")
+                self.play("bite" if sim.turn%2 else "eat")
             elif vitals.thirst < thirst:
                 self.play("drink", .46)
             # Adding loot already gives visual feedback. Keep the rustle for
@@ -187,7 +213,7 @@ class LocalSound:
                 self.play("door", .4)
             elif old.cell != foot.cell and hypot(old.x-foot.x,old.y-foot.y) <= 2:
                 terrain = dict(snapshot.terrain).get(foot.cell,"") if foot.cell in snapshot.current_cells else ""
-                self.footstep(now, foot_surface(terrain, snapshot.interior),
+                self.footstep(now, paving(sim,snapshot,terrain),
                               getattr(state, "player_hunting_stance", "") == "stalk")
         if now < self.next_ambient and previous and previous[1] == snapshot.interior:
             return
@@ -201,6 +227,22 @@ class LocalSound:
         if hasattr(snapshot, "minute"):
             group = context(snapshot, sim, now < self.score.fishing_until)
             self.score.update(self, group, now)
+            room=getattr(snapshot,"interior_scene",None)
+            if room:
+                if group=="church":
+                    self.play("whispers",.16,interval=16)
+                elif room.function in ("smithy","carpenter","carpenter_lodge","workshop","bakery","mill"):
+                    self.play("workshop",.18,interval=14)
+                elif room.function in ("inn","market","guildhall","town_hall","barracks") and room.actors:
+                    self.play("taproom",.15,interval=17)
+                if room.actors and group!="church" and now-self.last.get("folk",now-10)>32:
+                    self.play("laugh" if group=="inn" and snapshot.minute%3 else "cough",.17)
+                    self.last["folk"]=now
+                self.last.setdefault("folk",now)
+            elif previous and previous[1]:
+                for cue in ("whispers","taproom","workshop"):
+                    if cue in self.sounds:
+                        self.sounds[cue].fadeout(350)
             if not snapshot.interior:
                 sounds_of_battle(self, sim, snapshot, now)
                 wild = "shower" if weather.get("rain") else "crickets" if snapshot.minute%1440//60 not in range(6,19) else "copse"

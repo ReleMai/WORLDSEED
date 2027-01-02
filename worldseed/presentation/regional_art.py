@@ -121,6 +121,17 @@ def wing(pg, style, job, size, cols, doors, sign, *, uid="", windows=None):
             from .window_light import dune_windows
             dune_windows(pg, windows, slot, cols)
         return None if slot is None else _dune_wing(pg, slot, job, size, cols, sign)
+    # A one-cell return is a lean-to. Scaling a whole gable here leaves
+    # transparent roof margins on both faces, producing detached towers.
+    if cols <= 1 and not doors:
+        from .modular_facade import _shingles, SLATE, WOOD, block
+        w,h = size
+        face = pg.Surface(size, pg.SRCALPHA)
+        top = h//3
+        for y in range(top,h,8):
+            block(pg,face,(0,y,w,min(8,h-y)),WOOD[(y//8)%3])
+        _shingles(pg,face,(0,top//2,w,top),SLATE,len(style))
+        return face
     slot = (0 if job in HOMES else
             2 if job in ("shrine","mayoral_manor","market","archive","watchhouse","barracks") else 1)
     w, h = size

@@ -1,12 +1,17 @@
 # Provisions
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Animations
 
 ### Armor all ten
 
 ![Armor all ten](../evidence/provisions/armor-all-ten.gif)
+
+Compare materials and watch each armor set in motion.
+
+> [!info]- Technical notes
+> The ten-set rotation and material plates make it easier to spot gaps between adjacent equipment layers.
 
 ### Armor motion
 

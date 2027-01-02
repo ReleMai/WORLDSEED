@@ -1,12 +1,17 @@
 # Gear upgrade
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Screenshots and artwork
 
 ### Blades
 
 ![Blades](../evidence/gear-upgrade/blades.png)
+
+Inspect the reshaped blades and the tools coming off the bench.
+
+> [!info]- Technical notes
+> Weapon plates show the edge profiles and the crafting view places the finished item at interface scale.
 
 ### Craft axe
 

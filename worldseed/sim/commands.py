@@ -309,6 +309,7 @@ class StealMarketCommand:
     settlement_id:str
     item_id:str
     amount:int=1
+    noise:int=0
 @dataclass(frozen=True,slots=True)
 class ToggleStealthCommand:
     actor:int
@@ -330,7 +331,7 @@ class StealContainerCommand:
     item_id:str
     amount:int=1
     book_uid:str=""
-
+    noise:int=0
 @dataclass(frozen=True,slots=True)
 class LockpickDoorCommand:
     actor:int

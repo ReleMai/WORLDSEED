@@ -93,7 +93,7 @@ def choices(sim, target, route):
         if sim.interiors.player_presence():rows.append(("punch","Throw a punch"))
         return rows
     if key == "trade":
-        rows = [("buy","May I see what you’re selling?"), ("sell","Would you take a look at my goods?"),
+        rows = [("buy","Let's Trade!"),
                 ("market_news",conversation.QUESTIONS["market_news"]), ("jobs","Do you have work for me?")]
         if target.occupation == "farmer":
             from worldseed.systems.harvest_rights import offer

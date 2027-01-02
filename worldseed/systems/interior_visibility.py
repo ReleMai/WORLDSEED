@@ -258,9 +258,21 @@ def _visible_floor_rects(width,height,walls,px,py,ambient_light,sources,viewport
             for y0,y1 in ((b,min_y),(min_y,d)):
                 if x0 < x1 and y0 < y1:
                     visit((x0,y0,x1,y1))
-    for cy in range(max(0,top//GRID), min(rows,(bottom+GRID-1)//GRID)):
-        for cx in range(max(0,left//GRID), min(cols,(right+GRID-1)//GRID)):
-            visit(grid_rect(plan,cy*cols+cx))
+    from worldseed.core.daylight import floor_sight
+    native = floor_sight(width,height,walls,px,py) if not viewport else None
+    if native is not None:
+        admitted = native
+        # Keep partial edge cells on the reference path (including slivers).
+        if width%GRID:
+            for cy in range(rows):
+                visit(grid_rect(plan,(cy+1)*cols-1))
+        if height%GRID:
+            for cx in range(width//GRID):
+                visit(grid_rect(plan,(rows-1)*cols+cx))
+    else:
+        for cy in range(max(0,top//GRID), min(rows,(bottom+GRID-1)//GRID)):
+            for cx in range(max(0,left//GRID), min(cols,(right+GRID-1)//GRID)):
+                visit(grid_rect(plan,cy*cols+cx))
     if len(admitted) > MAX_SIGHT_RECTS:
         # Keep all intact cells before the finest edge fragments. Sorting
         # every patch by distance carved a second disc in large open halls.
@@ -288,8 +300,12 @@ def remember_floor_rects(plan, rects):
             detail.pop(str(index),None)
             continue
         mask=detail.get(str(index),0)
-        for sy in range(4):
-            for sx in range(4):
+        xmin=(a-base[0])//DETAIL_GRID
+        ymin=(b-base[1])//DETAIL_GRID
+        xmax=min(4,(c-base[0]+DETAIL_GRID-1)//DETAIL_GRID)
+        ymax=min(4,(d-base[1]+DETAIL_GRID-1)//DETAIL_GRID)
+        for sy in range(ymin,ymax):
+            for sx in range(xmin,xmax):
                 x,y=base[0]+sx*DETAIL_GRID,base[1]+sy*DETAIL_GRID
                 x1,y1=min(base[2],x+DETAIL_GRID),min(base[3],y+DETAIL_GRID)
                 # Odd modded plan dimensions can create smaller edge cells.

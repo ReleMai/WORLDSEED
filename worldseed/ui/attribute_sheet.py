@@ -75,6 +75,7 @@ def draw(term,sim,route):
     pg=term.pg
     from . import skill_binding,skill_pages
     cover,right,left=skill_binding.spread(term,'Attributes',skill_pages.FOLIO_TABS)
+    route.payload['cover']=cover
     term._current_presentation="attribute_chart"
     draft=route.payload.get("draft",{})
     stats=summary(sim.state)
@@ -176,9 +177,13 @@ def show(term,sim,nav=None):
     return read(term,sim,nav)
 
 
-def read(term,sim,nav):
+def read(term,sim,nav,motion=None,index=None):
     from . import skill_pages
     route=nav.push(RouteState("attributes","Attributes"))
+    if motion:
+        route.payload['turn'] = motion
+        from .page_sound import turn
+        turn(term)
     try:
         if not hasattr(term,"_floating_feature_shell"):
             return _text(term,sim,nav,route)
@@ -188,6 +193,10 @@ def read(term,sim,nav):
             token=term.read_key()
             if token=="ESC":return
             if token=="BOOK:close" or (token.startswith("BOOK:tab:") and token[9:] in skill_pages.TABS):
+                if index and token!="BOOK:close":
+                    from .skill_journal import _turn
+                    _turn(term,route,-1)
+                    index.payload.update(turn=route.payload.get("turn"),returning=True)
                 return token
             if token in ("RESIZE","UI_REDRAW"):continue
             if token in ("PGUP","PGDN"):

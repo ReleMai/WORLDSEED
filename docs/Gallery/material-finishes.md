@@ -1,12 +1,17 @@
 # Material finishes
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Animations
 
 ### Equipped
 
 ![Equipped](../evidence/material-finishes/equipped.gif)
+
+A finished tool carries the look of its materials.
+
+> [!info]- Technical notes
+> The axe and greataxe views compare the different finishes at crafting scale.
 
 ## Screenshots and artwork
 

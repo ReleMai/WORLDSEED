@@ -1,12 +1,17 @@
 # Hearthlight and night hunters
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Films
 
 [The returning resident, torch run, campfire, loom and night hunters · MP4](../evidence/hearthlight/nightfall.mp4)
 
 ![[evidence/hearthlight/nightfall.mp4]]
+
+Carry a torch through town, tend the fire and keep an eye on the darkness.
+
+> [!info]- Technical notes
+> Hand positions anchor the flame. Fuel remaining drives the fire and the outdoor scene projects changing light through the doorway.
 
 ## Animations
 

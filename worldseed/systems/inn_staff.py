@@ -139,6 +139,9 @@ def serve(system, npc, plan, actor, minute):
             and minute - actor.last_meal_minute >= 120
             and staff_meal(system, npc, plan, actor, minute)):
         return
+    from .taproom_talk import round_tables
+    if round_tables(system,npc,plan,actor,minute):
+        return
     if actor.action != "serving":
         # A blocked or older taproom can still serve from its original table.
         counters = (f for kind in ("core:tavern_counter_piece", "core:small_table_piece")

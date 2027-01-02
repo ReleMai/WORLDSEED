@@ -150,3 +150,45 @@ def execute_visible_pickup(sim,actor,target:WorldPos,*,item_id='',nearby=False,a
         collected+=1
     return (f'Collected from {collected} ground pile(s).' if collected
             else 'Those items are no longer available.')
+
+
+def select_area(sim,start,end):
+    from worldseed.systems.field_orders import MAX_SIDE, MAX_PLOTS
+    x1,x2 = sorted((start[0],end[0]))
+    y1,y2 = sorted((start[1],end[1]))
+    if x2-x1 >= MAX_SIDE or y2-y1 >= MAX_SIDE:
+        return None
+    visible = sim.visible_tiles_set
+    points = []
+    for y in range(y1,y2+1):
+        for x in range(x1,x2+1):
+            k = pos_key(x,y,sim.player_pos.z)
+            pile = sim.state.ground_piles.get(k) if k in visible else None
+            if pile and pile.items:
+                points.append((x,y))
+                if len(points)>MAX_PLOTS:
+                    return None
+    return points,0
+
+
+def collect_area(sim,actor,points,animation):
+    if not points:
+        return 'No visible ground loot in that area.'
+    z = sim.player_pos.z
+    count = 0
+    remaining = set(points)
+    while remaining:
+        p = sim.player_pos
+        if p.z!=z or sim.combat_active() or animation.interrupted():
+            return f'Gathering stopped after {count} piles.'
+        x,y = min(remaining,key=lambda q:(abs(p.x-q[0])+abs(p.y-q[1]),q[1],q[0]))
+        remaining.remove((x,y))
+        k = pos_key(x,y,z)
+        if k not in sim.visible_tiles_set or k not in sim.state.ground_piles:
+            continue
+        result = execute_visible_pickup(sim,actor,WorldPos(x,y,z),animate=animation)
+        pile = sim.state.ground_piles.get(k)
+        if pile and pile.items:
+            return result if not result.startswith('Collected') else 'Some items could not be carried.'
+        count += 1
+    return f'Gathered from {count} ground piles.'

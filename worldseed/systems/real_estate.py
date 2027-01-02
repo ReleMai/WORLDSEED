@@ -116,6 +116,8 @@ def exchange(sim, town, npc, pack, deed):
         prop.leased_until = now + 30 * MINUTES_PER_DAY
         return f"{deed.label}. The owner keeps the keys to the cupboards."
     EstateLedger(sim.state, None).retitle(town, prop, "player")
+    from .moodlets import remember
+    remember(sim.state,"home",now)
     return f"{deed.label}. The title is yours. Collect paid rents here before selling."
 
 

@@ -242,26 +242,32 @@ def external(b,look):
     b.stroke(lit,.9,(-1,139),(1,139))
     # Linen underlayers keep each region legible independent of equipped armor.
     cloth=mix(TEAL,look.tunic,.21)
-    hem=111 if female else 148
-    b.shape(cloth,INK,(-24,58),(-17,60),(-12,74),(0,79),(12,74),(17,60),
-            (24,58),(27,80),(30,89),(23,hem),(-23,hem),(-30,89),(-27,80))
-    for b.side in (-1,1):
-        b.stroke(mix(cloth,LIGHT,.54),1.5,(21,61),(15,75),(0,81),smooth=True)
-        b.fill(mix(cloth,INK,.44),(24,66),(29,89),(22,hem),(12,hem),(21,99))
-        b.stroke(mix(cloth,LIGHT,.28),1.6,(19,77),(24,86),(23,93),smooth=True)
-        b.stroke(mix(cloth,INK,.35),1.3,(9,104),(18,101),(23,95))
-        if not female:
-            b.stroke(mix(cloth,INK,.42),2,(21,119),(16,129),(7,132),smooth=True)
-            b.stroke(mix(cloth,LIGHT,.22),1.6,(20,120),(13,133),(5,134),smooth=True)
-            b.stroke(mix(cloth,INK,.4),1.3,(20,141),(15,140),(9,142),smooth=True)
-    b.stroke(mix(cloth,LIGHT,.5),2,(-22,hem-5),(0,hem-3),(22,hem-5))
-    b.shape(cloth,INK,(-26,147),(26,147),(32,189),(4,189),(0,179),
-            (-4,189),(-32,189))
-    for b.side in (-1,1):
-        b.fill(mix(cloth,INK,.45),(25,150),(30,187),(21,188),(24,173),(20,159))
-        b.stroke(mix(cloth,LIGHT,.4),1.4,(4,185),(29,185))
-        b.stroke(mix(cloth,INK,.5),1.3,(3,178),(13,165),(21,161))
-        b.stroke(mix(cloth,LIGHT,.28),1.4,(11,167),(19,165))
+    if female:
+        hem=106
+        b.shape(cloth,INK,(-24,58),(-17,60),(-12,74),(0,79),(12,74),(17,60),
+                (24,58),(27,80),(30,89),(23,hem),(-23,hem),(-30,89),(-27,80))
+        for b.side in (-1,1):
+            b.stroke(mix(cloth,LIGHT,.54),1.5,(21,61),(15,75),(0,81),smooth=True)
+            b.fill(mix(cloth,INK,.44),(24,66),(29,89),(22,hem),(12,hem),(21,99))
+            b.stroke(mix(cloth,LIGHT,.28),1.6,(19,77),(24,86),(23,93),smooth=True)
+            b.stroke(mix(cloth,INK,.35),1.3,(9,104),(18,101),(23,95))
+        b.stroke(mix(cloth,LIGHT,.5),2,(-22,hem-5),(0,hem-3),(22,hem-5))
+        b.shape(cloth,INK,(-26,147),(26,147),(29,161),(15,166),(6,180),
+                (-6,180),(-15,166),(-29,161))
+        for b.side in (-1,1):
+            b.stroke(mix(cloth,LIGHT,.44),1.5,(26,159),(15,164),(5,177))
+    else:
+        for b.side in (-1,1):
+            b.stroke(shadow,1.6,(2,94),(19,97),(27,91),smooth=True)
+            b.stroke(lit,1.2,(3,97),(17,100),(23,97),smooth=True)
+            b.stroke(shadow,1.2,(3,80),(3,89),(1,95))
+        b.shape(cloth,INK,(-26,147),(26,147),(32,189),(4,189),(0,179),
+                (-4,189),(-32,189))
+        for b.side in (-1,1):
+            b.fill(mix(cloth,INK,.45),(25,150),(30,187),(21,188),(24,173),(20,159))
+            b.stroke(mix(cloth,LIGHT,.4),1.4,(4,185),(29,185))
+            b.stroke(mix(cloth,INK,.5),1.3,(3,178),(13,165),(21,161))
+            b.stroke(mix(cloth,LIGHT,.28),1.4,(11,167),(19,165))
     b.stroke(mix(cloth,INK,.47),6,(-24,152),(0,154),(24,152))
     b.stroke(mix(cloth,LIGHT,.45),1.2,(-24,150),(0,152),(24,150))
     b.stroke(GOLD,1.1,(-4,159),(-2,153),(3,155),(4,161))

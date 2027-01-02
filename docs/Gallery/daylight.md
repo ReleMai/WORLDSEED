@@ -1,12 +1,17 @@
 # Gathering and the town watch
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Films
 
 [Village · MP4](../evidence/daylight/village.mp4)
 
 ![[evidence/daylight/village.mp4]]
+
+Check a chest, gather supplies and follow the watch through the village.
+
+> [!info]- Technical notes
+> The reference captures compare local interactions and the direction of cast shadows at several clock readings.
 
 ## Animations
 

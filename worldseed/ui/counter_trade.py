@@ -232,7 +232,12 @@ def trade_with_person(ctx, term, nav, npc, mode):
                         term.clock.tick(30)
                     if getattr(term,'pg',None):
                         term.pg.event.pump()
+            old_purse = inv.count(personal_trade.COIN)
             ok, receipt = market_counter.deliver(sim,npc,basket,frame)
+            if ok and (delta:=inv.count(personal_trade.COIN)-old_purse) and hasattr(term,'present_gathered'):
+                from worldseed.core.events import GatheredEvent
+                term.present_gathered(ConverseCommand(ctx.player_id,npc.uid,"buy"),
+                    (GatheredEvent(ctx.player_id,sim.player_pos,personal_trade.COIN,delta),))
             if ok:
                 labels = [f'{qty} × {sim.registry.items[key].name}   {price}c'
                           for key,(qty,price) in basket.items()]

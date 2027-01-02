@@ -34,14 +34,14 @@ def _full_text(term,nav,title,text,subtitle):
     previous=None
     try:
         while True:
-            last=draw_reader(term,title,text,route.scroll,subtitle=subtitle)
+            last=draw_reader(term,title,text,route.scroll,subtitle=subtitle,back="BOOK:return")
             route.scroll=min(route.scroll,last)
             if route.scroll!=previous:
                 turn(term)
                 previous=route.scroll
             term.pg.display.flip()
             key=term.read_key()
-            if key=='ESC':
+            if key in ('ESC','BOOK:return'):
                 return
             if key in ('PGUP','UP','LEFT','BOOK:earlier'):
                 route.scroll=max(0,route.scroll-1)

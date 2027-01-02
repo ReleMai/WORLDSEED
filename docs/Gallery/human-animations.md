@@ -1,12 +1,17 @@
 # Human animations
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Animations
 
 ### Arms
 
 ![Arms](../evidence/human-animations/arms.gif)
+
+See the small movements that make a workshop feel occupied.
+
+> [!info]- Technical notes
+> Arm and bench loops isolate changes in posture and hand placement at each workstation.
 
 ### Benches
 

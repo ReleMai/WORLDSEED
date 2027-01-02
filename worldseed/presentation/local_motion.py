@@ -19,6 +19,8 @@ STRIKE_SECONDS = .18
 
 class LocalMotion:
     def __init__(self):
+        self.travel = {}
+        self.road_scale = 1.
         from .portal_art import DoorSwings
         self.doors = DoorSwings()
         self.gait = Gait()
@@ -107,6 +109,12 @@ class LocalMotion:
         self.materials = materials
         self.doors.observe(commands,now)
         self.looks = {uid:look for uid,(_,look) in current.items()}
+        from . import road_motion
+        self.travel = {} if inside else road_motion.sample(
+            self.travel, self.gait.rows, current, snapshot, now)
+        if self.travel:
+            self.road_scale = snapshot.camera.scale
+            self.settle = True
         self.gait.sample(inside.space_id if inside else snapshot.viewer.z,
             ((uid, foot, look.pose, uid == self.viewer_id)
              for uid,(foot,look) in current.items() if look), now, sprint)
@@ -233,8 +241,7 @@ class LocalMotion:
                                           (left,top,left+width,top+width),c.clip_rects,
                                           opacity=.65*sin(age*3.14159),sight_mask=c.sight_mask))
             else:
-                # Change only the admitted material, never move its foot,
-                # silhouette projection, depth order or visibility clips.
+                # Pose and travel share the same admitted actor identity.
                 uid = c.visual_id.removeprefix('sun-shadow:cast:')
                 look = self.looks.get(uid)
                 if look and self.materials is not None:
@@ -257,6 +264,13 @@ class LocalMotion:
                                               image_w=width, image_h=height)
                         self._animated[i] = c, pose, rows[i]
                         self.settle |= pose.phase >= 0 or pose.action=='strike'
+                if not reduced and uid in self.travel:
+                    dx,dy = self.travel[uid].offset(now)
+                    if dx or dy:
+                        from .gl_worldspace import translate_commands
+                        rows[i] = translate_commands((rows[i],),dx*self.road_scale,
+                                                     dy*self.road_scale,fixed_viewport=True)[0]
+                        self.settle = True
                 if not reduced and c.visual_id == self.viewer_id and (now if wall is None else wall) < self.hit_until:
                     rows[i] = replace(rows[i], opacity=c.opacity*.70)
                     self.settle = True

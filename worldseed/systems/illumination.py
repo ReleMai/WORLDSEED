@@ -82,6 +82,40 @@ def segment_clear(plan, x0: int, y0: int, x1: int, y1: int) -> bool:
     return True
 
 
+def lamp_style(function, floor):
+    if floor or function == "residence":
+        return "candle"
+    if function in {"temple", "shrine", "mayoral_manor", "guildhall"}:
+        return "chandelier"
+    if function in {"barracks", "guard_post", "stockade", "watchtower"}:
+        return "torch_post"
+    if function in {"prison", "smithy"}:
+        return "brazier"
+    if function in {"inn", "bakery", "market"}:
+        return "candelabra"
+    return "sconce"
+
+
+def lamp_mount(plan,fixture):
+    """Nearest room-facing surface on a real wall, in millimetres and quarter turns."""
+    if lamp_style(plan.function,getattr(plan,"floor_index",0)) not in ("sconce","torch_post"):
+        return None
+    x,y=fixture.x+fixture.w//2,fixture.y+fixture.h//2
+    choices=[]
+    for wall in plan.walls:
+        a,b=wall.x,wall.y
+        c,d=a+wall.w,b+wall.h
+        if wall.w>wall.h and a<=x<=c:
+            px,py,facing=(x,d+80,0) if y>d else (x,b-80,2)
+        elif wall.h>=wall.w and b<=y<=d:
+            px,py,facing=(c+80,y,1) if x>c else (a-80,y,3)
+        else:
+            continue
+        if 0<px<plan.width and 0<py<plan.height:
+            choices.append((abs(px-x)+abs(py-y),px,py,facing))
+    return min(choices)[1:] if choices else None
+
+
 def indoor_sources(plan) -> tuple[LightSource, ...]:
     from worldseed.systems.interior_furnishing import furniture_base_piece
     definitions = lighting_catalog()["sources"]
@@ -93,7 +127,9 @@ def indoor_sources(plan) -> tuple[LightSource, ...]:
             if fixture.piece_id=="core:lamp_stand_piece" and ":furnishing:" in fixture.uid:
                 # Large public halls use high standing lights, capped at 12 m.
                 radius = min(12000, max(radius, max(plan.width,plan.height)//2))
-            rows.append(LightSource(fixture.x+fixture.w//2, fixture.y+fixture.h//2,
+            mount=lamp_mount(plan,fixture) if fixture.piece_id=="core:lamp_stand_piece" else None
+            x,y=mount[:2] if mount else (fixture.x+fixture.w//2,fixture.y+fixture.h//2)
+            rows.append(LightSource(x,y,
                                     radius, source["intensity"], fixture.uid))
         if len(rows) == MAX_SOURCES:
             break

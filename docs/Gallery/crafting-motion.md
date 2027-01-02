@@ -1,12 +1,17 @@
 # Crafting motion
 
-[All updates](README.md)
+2026-12-26   ·   [All updates](README.md)
 
 ## Screenshots and artwork
 
 ### Place 000ms
 
 ![Place 000ms](../evidence/crafting-motion/place-000ms.png)
+
+Place a sample and watch the reveal.
+
+> [!info]- Technical notes
+> Timestamped stills isolate the start of each transition for checking position and timing.
 
 ### Reveal 000ms
 

@@ -1,12 +1,17 @@
 # The night watch and the inn
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Films
 
 [The Rime Tusk at the door · game capture with a post-mixed soundtrack · MP4](../evidence/gatehouse/watch.mp4)
 
 ![[evidence/gatehouse/watch.mp4]]
+
+Rent an upstairs room, inspect a deed or take shelter when the watch draws steel.
+
+> [!info]- Technical notes
+> Room offers bind to named inns and real availability. The watch sequence records the game with audio mixed into the film afterward.
 
 ## Animations
 

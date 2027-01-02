@@ -19,6 +19,10 @@ BONUS = (156, 231, 185)
 
 
 def _heading(command):
+    if type(command).__name__ == 'DropCommand':
+        return 'DROPPED'
+    if type(command).__name__ in ('ConverseCommand','BuyCommand','SellCommand','CaravanTradeCommand','HarborTradeCommand'):
+        return 'TRADE'
     if isinstance(command, (CraftCommand, ComponentCraftCommand, DiscoveryPotCommand)):
         return 'CRAFTED'
     if isinstance(command, (TakeFromContainerCommand, StealContainerCommand, FrontierCommand)):
@@ -150,7 +154,7 @@ def _row(owner, registry, iid, detail, count, width, edge):
     title = face(owner, size)
     small = face(owner, max(11, min(15, size-3)))
     color = RARITY.get(mark.rarity, CREAM) if mark else CREAM
-    gain = face(owner, min(16, size) if mark else size, bold=True).render(f'+{count}', True, GOLD)
+    gain = face(owner, min(16, size) if mark else size, bold=True).render(f'{count:+d}', True, GOLD if count>0 else (255,120,101))
     icon_size = edge + (edge//3 if mark else 0)
     x = 16 + icon_size
     lines = []
@@ -211,7 +215,7 @@ def _paint(owner, registry, heading, rows, area):
         pg.draw.line(card, (7, 20, 19, 226*i//fade), (width-1-i, 0), (width-1-i, height))
     pg.draw.line(card, GOLD, (4, 6), (4, height-7), 2)
     diamond(pg, card, 5, 15, 4, GOLD)
-    card.blit(caption.render(heading, True, GOLD), (16, 7))
+    card.blit(caption.render(heading, True, (255,120,101) if heading=="DROPPED" else GOLD), (16, 7))
     y = 24
     for row in painted:
         card.blit(row, (0, y))

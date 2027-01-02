@@ -43,13 +43,12 @@ def gate_art(pg,sill,scale,eye,locked,opened,label,exit_side=None):
     width = height*source[-2]/source[-1]
     mid = (x+r)/2
     if horizontal:
-        bottom = (b+y)/2 + (height if exit_side == (0,-1) else 0.)
+        bottom = (b+y)/2 + (scale*.62 if exit_side == (0,-1) else 0.)
     else:
         bottom = (b+y)/2+scale*.75
         if exit_side:
-            mid -= exit_side[0]*width*.5
-        if exit_side:
-            bottom += .55*scale
+            mid -= exit_side[0]*width*.15
+            bottom += .23*scale
     if exit_side:
         # The sill lies inside the perimeter to keep the old floor chevrons
         # visible. An upright jamb meets the inside edge of that perimeter.

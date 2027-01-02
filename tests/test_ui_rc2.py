@@ -32,6 +32,16 @@ def setUpModule():
 
 
 class GatehouseHudTests(unittest.TestCase):
+    def test_relationship_projections_and_portrait_do_not_rewrite_state(self):
+        from worldseed.ui.journal_badges import rank
+        from worldseed.systems import moodlets
+        self.assertEqual([0,0,1,1,2,10,10],[rank(s) for s in (-12,0,1,10,11,100,124)])
+        state = LivingWorldState()
+        moodlets.remember(state,"home",30)
+        before = state.to_dict()
+        self.assertIn("Keys of my own",[m.title for m in moodlets.active(state,Vitals(),31)])
+        self.assertEqual(before,state.to_dict())
+
     def test_civil_clock_on_midnight_noon_and_date_rollover(self):
         from worldseed.core.clock import GameClock, civil_time
         self.assertEqual([civil_time(i) for i in (0,720,1027,1441)],

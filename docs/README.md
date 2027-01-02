@@ -4,6 +4,8 @@
 
 ## Playtests
 
+[First Light · 2027-01-01](Gallery/winter.md) · [Moodlet report](research/MOODLETS.md) · [540 moodlets](research/MOODLET_ATLAS.md) · [Art decisions](reference/ART_REVIEW.md) · [Build notes](handoffs/2027-01-01-Winter.md)
+
 [Hearthlight and night hunters](handoffs/HEARTHLIGHT.md) · [Watch the gameplay](evidence/hearthlight/nightfall.mp4) · [Browse the clips](Gallery/hearthlight.md)
 
 [Home after dark](handoffs/NIGHT_WATCH_LIGHTS.md) · [Watch the resident come home](evidence/night-watch/watch.mp4) · [Street lighting and roof shadows](Gallery/night-watch.md)

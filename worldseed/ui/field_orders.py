@@ -39,20 +39,24 @@ def _draw(term, view, action, start, cursor, selection):
             c,d = point(right+1,bottom+1)
             return pg.Rect(a,b,c-a,d-b)
         ready = (165,232,141)
-        prompt = 'Drag across plants   ·   Esc to cancel'
+        noun = 'ground piles' if action=='gather' else 'plants'
+        prompt = f'Drag across {noun}   ·   Esc to cancel'
         if start is not None:
             x1,x2 = sorted((start[0],cursor[0]))
             y1,y2 = sorted((start[1],cursor[1]))
             edge = (245,206,123) if selection else (255,134,112)
             pg.draw.rect(screen,edge,rect(x1,y1,x2,y2),2)
             if selection is None:
-                prompt = f'Choose up to {orders.MAX_PLOTS} plants in a {orders.MAX_SIDE} × {orders.MAX_SIDE} box'
+                prompt = f'Choose up to {orders.MAX_PLOTS} {noun} in a {orders.MAX_SIDE} × {orders.MAX_SIDE} box'
             else:
                 plots, skipped = selection
                 for x,y in plots:
-                    pg.draw.rect(screen,ready,rect(x,y,x,y).inflate(-6,-6),2,border_radius=4)
+                    if size == 1:
+                        pg.draw.circle(screen,ready,point(x,y),11,2)
+                    else:
+                        pg.draw.rect(screen,ready,rect(x,y,x,y).inflate(-6,-6),2,border_radius=4)
                 prompt = f'{len(plots)} ready   ·   {skipped} skipped   ·   Release to start'
-        caption = ('Harvest' if action == 'harvest' else 'Weed') + '   /   ' + prompt
+        caption = action.title() + '   /   ' + prompt
         text = term.small_font.render(caption,True,(255,237,193))
         panel = pg.Rect(0,0,min(text.get_width()+66,bounds.width),max(40,text.get_height()+20))
         panel.midtop = bounds.centerx,bounds.y+max(0,min(85,bounds.height-panel.height))
@@ -65,9 +69,9 @@ def _draw(term, view, action, start, cursor, selection):
     pg.display.flip()
 
 
-def drag(term, sim, action):
+def drag(term, sim, action, *, view=None, select=None):
     pg = term.pg
-    view = term._hover_context
+    view = view or term._hover_context
     if not view:
         return None
     saved = term.screen.copy()
@@ -100,7 +104,13 @@ def drag(term, sim, action):
         here = _cell(view,event.pos)
         if here != cursor:
             cursor = here
-            selection = orders.select(sim,start,cursor,action)
+            if select:
+                selection = select(start,cursor)
+            elif action=='gather':
+                from .auto_pickup import select_area
+                selection = select_area(sim,start,cursor)
+            else:
+                selection = orders.select(sim,start,cursor,action)
             term.screen.fill((0,0,0,0))
             term.screen.blit(saved,(0,0))
             _draw(term,view,action,start,cursor,selection)
@@ -118,7 +128,7 @@ def run(ctx, term, nav, action):
     driver = getattr(term,'_time_driver',None)
     if driver and driver.paused:
         return 'World paused. Space resumes walking.'
-    paint = lambda: app._present_game_frame(term,ctx,None,'Field work  ·  Esc to stop')
+    paint = lambda: app._present_game_frame(term,ctx,None,f'{action.title()}  ·  Esc to stop')
     nav.push(RouteState('field_selection','Select plants'))
     try:
         with driver.pause_realtime() if driver else nullcontext():
@@ -128,6 +138,9 @@ def run(ctx, term, nav, action):
         nav.pop()
     if plots is None:
         return None
+    if action=='gather':
+        from .auto_pickup import collect_area
+        return collect_area(sim,ctx.player_id,plots,ApproachWalk(term,sim,paint))
     if not plots:
         return ('No ripe permitted plants. Other owners require a job or individual action.'
                 if action == 'harvest' else 'No visible weeds on land you can tend.')

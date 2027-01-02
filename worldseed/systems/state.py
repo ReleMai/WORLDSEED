@@ -587,6 +587,12 @@ class FactionState:
     influence_regions: dict[str, int] = field(default_factory=dict)
     road_investment: int = 50
     toll_policy: int = 50
+    badge_id: int = -1
+
+    def __post_init__(self):
+        if not 0<=self.badge_id<216:
+            from .heraldry import badge
+            self.badge_id=badge(self)
 
 @dataclass(slots=True)
 class ClaimMonumentState:
@@ -780,6 +786,7 @@ class TheftRecordState:
     property_id: str = ""
     source_kind: str = ""
     witness_uids: list[str] = field(default_factory=list)
+    outcome: str = ""
 
 
 @dataclass(slots=True)
@@ -1464,6 +1471,7 @@ class LivingWorldState:
     player_nutrition: dict[str, int] = field(default_factory=initial_player_nutrition)
     player_metabolism: dict[str, int] = field(default_factory=initial_metabolism)
     player_diet_history: list[dict] = field(default_factory=list)
+    mood_until: dict[str, int] = field(default_factory=dict)
     player_food_effects: dict[str, int] = field(default_factory=dict)
     player_bounties: dict[str, int] = field(default_factory=dict)
     player_crime_heat: dict[str, int] = field(default_factory=dict)
@@ -1585,6 +1593,7 @@ class LivingWorldState:
             "player_arrow": self.player_arrow,
             "protected_stacks": list(self.protected_stacks),
             "player_quick_slots": dict(self.player_quick_slots), "player_aim_target": self.player_aim_target, "player_aim_zone": self.player_aim_zone, "player_aim_quality": int(self.player_aim_quality), "player_facing_dx": int(self.player_facing_dx), "player_facing_dy": int(self.player_facing_dy), "player_guarding": bool(self.player_guarding), "player_defense_mode": self.player_defense_mode, "player_defense_quality": int(self.player_defense_quality), "player_disengage_turn": int(self.player_disengage_turn), "player_hunting_stance": self.player_hunting_stance, "player_hunting_xp": int(self.player_hunting_xp), "player_body_parts": dict(self.player_body_parts), "player_wounds": list(self.player_wounds), "player_combat_log": list(self.player_combat_log[-240:]), "player_infections": list(self.player_infections), "player_immunities": dict(self.player_immunities), "player_nutrition": dict(self.player_nutrition), "player_diet_history": list(self.player_diet_history[-DIET_HISTORY_LIMIT:]), "player_food_effects": dict(self.player_food_effects),
+            "mood_until": dict(self.mood_until),
             "player_bounties": dict(self.player_bounties), "player_crime_heat": dict(self.player_crime_heat),
             "player_stealth_mode": bool(self.player_stealth_mode),
             "player_casing_property_id": self.player_casing_property_id,
@@ -1727,6 +1736,10 @@ class LivingWorldState:
         for key in scalar:
             if key in raw:
                 setattr(s, key, raw[key])
+        from .moodlets import valid as valid_moods
+        if not valid_moods(raw.get("mood_until",{})):
+            raise ValueError("invalid moodlet clocks")
+        s.mood_until = dict(raw.get("mood_until",{}))
         # Older saves used two low profiles. Retain the stalk ID for replay and theft.
         if s.player_hunting_stance in ("crouch","sneak"):
             s.player_hunting_stance = "stalk"

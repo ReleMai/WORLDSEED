@@ -25,6 +25,7 @@ def wash(system, uid):
                 del supplies[item]
         else:
             inv.remove(item,1)
+    getattr(sim.state, "mood_until", {}).pop("grime",None)
     wound = max((w for w in sim.state.player_wounds if "core:soap" in dict(treatments(w))),
                 key=lambda w:w.get("infection",0),default=None)
     if wound is not None:

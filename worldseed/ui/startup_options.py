@@ -16,6 +16,9 @@ OPTIONS = {
                        'The arrow reopens the bar. Keys 1–8 still work when it is hidden.'),
     'zoom': ('Camera zoom', (28, 32, 36, 40, 44, 48, 52, 56),
              'Choose a starting tile size. The mouse wheel adjusts it during play. Large windows may limit the widest view.'),
+    'background_audio': ('Background audio', (False, True),
+                         'Keep music and ambience playing while minimized. The game still pauses.'),
+    'music': ('Music volume', tuple(range(0,101,5)), 'Adjust only the soundtrack.'),
     'volume': ('Game volume', tuple(range(0, 101, 5)),
                'Adjust movement sounds, work, combat and ambient weather.'),
     'tooltips': ('HUD tips', (True, False),
@@ -38,6 +41,9 @@ def _apply(term):
         if not prefs['volume'] and sound.enabled:
             sound.quiet()
         sound.gain = prefs['volume'] / 100
+        if getattr(sound, 'score', None):
+            sound.score.volume = prefs.get('music',100)/100
+            sound.score.level(sound)
         sound.enabled = bool(sound.gain and term.pg.mixer.get_init())
 
 
@@ -53,7 +59,7 @@ def load_options(term):
     sound = getattr(term, '_local_sound', None)
     prefs = dict(hotbar='Right edge', hotbar_visible=True, zoom=28, temperature="Celsius", tooltips=True, motion=term._reduced_motion)
     if sound is not None:
-        prefs['volume'] = round(sound.gain * 100)
+        prefs.update(volume=round(sound.gain * 100), background_audio=False, music=100)
     saved = read_settings()
     for key, default in prefs.items():
         value = saved.get(key) if isinstance(saved, dict) else None
@@ -73,7 +79,7 @@ def option_rows(term):
         elif isinstance(value, bool):
             label = 'On' if value else 'Off'
         else:
-            label = str(value) + ('%' if key in ('volume', 'gui_scale') else ' px')
+            label = str(value) + ('%' if key in ('volume', 'music', 'gui_scale') else ' px')
         yield MenuRow(key, name, hint), label
 
 
@@ -81,7 +87,7 @@ def change_option(term, key, direction):
     is_display = key in display_settings.OPTIONS
     choices = display_settings.choices(term, key) if is_display else OPTIONS[key][1]
     current = term.display_options[key]
-    if key == 'volume':
+    if key in ('volume','music'):
         index = min(range(len(choices)), key=lambda i: abs(choices[i] - current))
         index = max(0, min(len(choices) - 1, index + direction))
     else:

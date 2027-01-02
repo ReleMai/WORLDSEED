@@ -1,12 +1,17 @@
 # Second Skydive playtest
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Screenshots and artwork
 
 ### Architecture
 
 ![Architecture](../evidence/skydive2/architecture.png)
+
+Walk past the new facades and look inside a working bakery.
+
+> [!info]- Technical notes
+> Exterior sheets compare architecture. The bakery captures show how furnishings occupy the interior footprint.
 
 ### Bakery0
 

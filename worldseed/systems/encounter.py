@@ -191,6 +191,9 @@ def _impact(sim,actor,weapon,move,target,part,power,rng,mods=None):
             target.wounds[-1]['blackout_until']=until
         outcome+=' · knocked out'
     if dead or recovering(sim,target):
+        if player:
+            from .moodlets import remember
+            remember(state,"win",sim.clock.minute)
         if target.uid in assault_response.opponents(state):
             assault_response.disengage(state,target.uid)
     elif aftermath.yielding(sim,target):

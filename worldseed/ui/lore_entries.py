@@ -131,26 +131,17 @@ def reading_list(sim):
                 add('Places','trade:'+route.uid,f'{a.name} to {b.name}','Trade route',
                     f'A known trading road between {a.name} and {b.name}.',
                     'Walk the route to survey the road on your map.')
-    # A crowded ledger often alternates more professions than the talent
-    # tree cache holds. Resolve each distinct title just once per opening.
-    titles = {}
     for npc in sorted(people,key=lambda n:(n.uid not in introduced,n.name,n.uid)):
-        town = state.settlements.get(npc.settlement_id) if npc.settlement_id in towns else None
-        abilities = []
-        for node_id in npc_progression.talents(npc):
-            if node_id not in titles:
-                titles[node_id] = talents.lookup(node_id).title
-            abilities.append(titles[node_id])
-        profession = f'{_plain(npc.occupation)} · Level {npc_progression.level(npc)}'
-        if npc.uid in introduced:
-            profession += ' · '+conversation.attitude(npc)
-        add('People','person:'+npc.uid,npc.name,profession,
-            'Introduced in person' if npc.uid in introduced else 'Known by name',
+        known = npc.uid in introduced
+        answers = npc.backstory if known else {}
+        title = conversation.attitude(npc) if known else 'Known by name'
+        if answers.get('answer_work'):
+            title = answers['answer_work']+" · "+title
+        add('People','person:'+npc.uid,npc.name,title,
+            'Introduced in person' if known else 'Known by name',
             *journal_personal.standing(state,npc,histories.get(npc.uid,()),_date),
-            f'From {town.name}' if town else '',
-            'Specialty   ·   '+SKILLS[npc_progression.discipline(npc)].title,
-            'Talents   ·   ' + ', '.join(abilities),
-            speaker=npc.uid if npc.uid in introduced else "",children=conversations.get(npc.uid,()))
+            *(answers.get('answer_'+k,'') for k in ('origin','native_tongue','allegiance','expertise')),
+            speaker=npc.uid if known else "",children=conversations.get(npc.uid,()))
     for faction in factions:
         wars = [f.name for f in factions if f.uid in faction.at_war]
         add('Factions','faction:'+faction.uid,faction.name,f'Standing {state.player_faction_reputation.get(faction.uid,0):+d}',

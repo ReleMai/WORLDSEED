@@ -108,6 +108,8 @@ def attempt(sim, cmd):
         return offer.reason
     state, minute = sim.state, sim.clock.minute
     town = state.settlements[cmd.settlement_id]
+    from .rummage import disturb
+    disturb(sim,cmd)
     # Time and command turns advance on a real attempt, including a failed lift.
     # Inspecting a quote or loading the same checkpoint cannot reroll it.
     roll = hash_u64(getattr(sim, "seed", b""), "market-sleight", town.uid,

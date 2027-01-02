@@ -301,9 +301,14 @@ def show(term,sim,nav=None,*,attributes=False):
     try:
         if not hasattr(term,'_floating_feature_shell'):
             return _text(term,sim,nav,index)
+        def attributes_page(source=None):
+            if source:
+                _turn(term,source,1)
+            return attribute_sheet.read(term,sim,nav,source.payload.pop("turn",None) if source else None,index)
+
         previous=None
         if attributes:
-            key=attribute_sheet.read(term,sim,nav)
+            key=attributes_page()
             if not key or key=='BOOK:close':return
             _switch(index,key[9:])
         while True:
@@ -327,14 +332,16 @@ def show(term,sim,nav=None,*,attributes=False):
             if key=='BOOK:close' or (key=='ESC' and route is index):
                 return
             if key=='BOOK:tab:Attributes':
-                key=attribute_sheet.read(term,sim,nav)
+                key=attributes_page(route)
                 if key=='BOOK:close':return
                 if not key:continue
             if key.startswith('BOOK:tab:') and key[9:] in skill_pages.TABS:
                 while nav.current is not index:
                     nav.back()
-                if 'cover' in index.payload and key[9:] != index.payload['tab']:
-                    _turn(term,index,1)
+                if not index.payload.pop('returning',False) and key[9:] != route.payload['tab']:
+                    tabs = skill_pages.FOLIO_TABS
+                    _turn(term,route,1 if tabs.index(key[9:])>tabs.index(route.payload['tab']) else -1)
+                    index.payload['turn']=route.payload.get('turn')
                 _switch(index,key[9:])
             elif route.route_id=='talent-tree':
                 talent_page.handle(sim,nav,route,key,rows)

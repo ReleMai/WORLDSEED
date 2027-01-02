@@ -1,12 +1,17 @@
 # Armory
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Animations
 
 ### Armor
 
 ![Armor](../evidence/armory/armor.gif)
+
+Try on the armory’s equipment without leaving the page.
+
+> [!info]- Technical notes
+> The motion sheet shows how the equipped layers follow a turning body. Still views isolate the pieces for comparison.
 
 ## Screenshots and artwork
 

@@ -1,12 +1,17 @@
 # Guild
 
-[All updates](README.md)
+2026-12-30   ·   [All updates](README.md)
 
 ## Screenshots and artwork
 
 ### Care empty
 
 ![Care empty](../evidence/guild/care-empty.png)
+
+Review a claim and see what care is available.
+
+> [!info]- Technical notes
+> The interface captures include the empty care state and the claims view so a missing selection can be distinguished from a missing panel.
 
 ### Claims
 

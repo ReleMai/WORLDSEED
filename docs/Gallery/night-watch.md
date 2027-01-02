@@ -1,12 +1,17 @@
 # Home after dark
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Films
 
 [A resident comes home and the watch passes · MP4](../evidence/night-watch/watch.mp4)
 
 ![[evidence/night-watch/watch.mp4]]
+
+Follow a resident home and watch the windows light up.
+
+> [!info]- Technical notes
+> The street view uses occupancy on the matching floor. The empty house and arrival frames show the change at the same address.
 
 ## Animations
 

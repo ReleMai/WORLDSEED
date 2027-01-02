@@ -61,7 +61,8 @@ def open_journal(term, sim, nav, *, ctx=None):
     pages = reading_list(sim)
     journal = sim.state.field_journal
     route = nav.push(RouteState('journal','Lore journal',
-                                payload={'tab':SECTIONS[0],'saved':{},'likeness':likeness}))
+                                payload={'tab':SECTIONS[0],'saved':{},'likeness':likeness,
+                                         'banners':sim.state.factions,'people':sim.state.npcs}))
     previous = None
     try:
         while True:

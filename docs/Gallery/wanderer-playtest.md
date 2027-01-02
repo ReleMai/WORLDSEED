@@ -1,12 +1,17 @@
 # Wanderer gameplay
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Films
 
 [Combat · MP4](../evidence/wanderer-playtest/combat.mp4)
 
 ![[evidence/wanderer-playtest/combat.mp4]]
+
+See daily village interactions from a player’s seat.
+
+> [!info]- Technical notes
+> The playtest records the full interface alongside actor movement so the prompts and events can be checked together.
 
 [Fishing · MP4](../evidence/wanderer-playtest/fishing.mp4)
 

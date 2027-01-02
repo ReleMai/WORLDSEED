@@ -1,12 +1,17 @@
 # Combat, fishing and workshop contact
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Films
 
 [Combat · MP4](../evidence/wanderer-contact/combat.mp4)
 
 ![[evidence/wanderer-contact/combat.mp4]]
+
+Watch hands meet tools, catches and targets.
+
+> [!info]- Technical notes
+> The interaction studies compare pose timing with the point of contact in work, fishing and combat.
 
 [Fishing · MP4](../evidence/wanderer-contact/fishing.mp4)
 

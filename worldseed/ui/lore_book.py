@@ -133,7 +133,9 @@ def _reading(term, route, page, entry, marks):
     data=route.payload
     if entry and page.h >= 310 and not (data.get('ledger') or data.get('group')):
         height = min(184, (page.h-152)//2)
-        if not _likeness(term,route,entry,pg.Rect(page.centerx-height//2,y,height,height)):
+        from . import journal_badges
+        if (not journal_badges.draw(term,entry,route,pg.Rect(page.x,y,page.w,height))
+                and not _likeness(term,route,entry,pg.Rect(page.centerx-height//2,y,height,height))):
             index = 4 if tab=='Wildlife' else 0 if entry.key=='overview' else subject(entry.kind+' '+entry.title)
             field_plate(term,pg.Rect(page.x,y,page.w,height),index)
         y += height+6

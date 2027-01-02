@@ -118,5 +118,8 @@ def window_ports(materials,row,panes,scale):
         if candidates and cell not in doors:
             bottom_y = max(candidates)[0]
             group = [u for v,u in candidates if bottom_y-v<.35]
-            beams.append((scale*sum(group)/len(group),scale*(y+1-top),scale,mask))
+            axis=mask>>25
+            u,v=((sum(group)/len(group),y+1-top),(x-left,y+.5-top),
+                 (x+.5-left,y-top),(x+1-left,y+.5-top))[axis]
+            beams.append((scale*u,scale*v,scale,mask))
     return tuple(beams)

@@ -1,12 +1,17 @@
 # Gear review
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Screenshots and artwork
 
 ### Blades
 
 ![Blades](../evidence/gear-review/blades.png)
+
+Compare weapon silhouettes before choosing which ones to revise.
+
+> [!info]- Technical notes
+> The grouped review sheets keep similar equipment together for side-by-side inspection.
 
 ### Combat
 

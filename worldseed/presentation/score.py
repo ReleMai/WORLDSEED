@@ -2,7 +2,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1] / 'assets' / 'music'
-POOLS = dict(road=5, room=3, inn=2, fish=2, cave=3, fight=4, harbor=1)
+POOLS = dict(road=5, room=3, church=3, inn=2, fish=2, cave=3, fight=4, harbor=1)
 CALLS = {'core:ash_hound':'hound', 'core:briar_wight':'wight',
          'core:lantern_widow':'widow', 'core:rime_tusk':'beast'}
 
@@ -11,7 +11,10 @@ def context(snapshot, sim, angling):
     if getattr(sim, 'combat_active', lambda: False)():
         return 'fight'
     if snapshot.interior:
-        return 'inn' if getattr(getattr(snapshot,'interior_scene',None),'function','') == 'inn' else 'room'
+        job = getattr(getattr(snapshot,'interior_scene',None),'function','')
+        if job in ('temple','shrine','church','chapel','cathedral'):
+            return 'church'
+        return 'inn' if job == 'inn' else 'room'
     if snapshot.viewer.z < 0:
         return 'cave'
     return 'fish' if angling else 'road'
@@ -24,9 +27,31 @@ class Score:
         self.index = {}
         self.fishing_until = 0.
         self.retry = 0.
+        self.paused = False
+        self.volume = 1.
+        self.stem = ''
+
+    def level(self, bus):
+        if self.channel and self.channel.get_sound() is self.track:
+            self.channel.set_volume(bus.gain*self.volume*(.49 if self.group in ('harbor','fight') else .32))
+
+    def control(self, bus, token, now):
+        if not self.group:
+            return
+        if token == 'pause':
+            self.paused = not self.paused
+            if self.channel and self.channel.get_sound() is self.track:
+                (self.channel.pause if self.paused else self.channel.unpause)()
+            return
+        group = self.group
+        self.index[group] = self.index[group] + (-2 if token == 'prev' else 0)
+        self.paused = False
+        self.group = ''
+        self.update(bus,group,now)
+
 
     def update(self, bus, group, now):
-        if not bus.enabled or now < self.retry:
+        if not bus.enabled or self.paused or now < self.retry:
             return
         pg = bus.pg
         try:
@@ -41,10 +66,11 @@ class Score:
             track = pg.mixer.Sound(str(ROOT / (stem + '.ogg')))
             if current:
                 self.channel.fadeout(640)
-            channel.set_volume(bus.gain * (.49 if group in ('harbor','fight') else .32))
+            channel.set_volume(bus.gain * self.volume * (.49 if group in ('harbor','fight') else .32))
             channel.play(track, fade_ms=650)
             self.track, self.channel, self.group = track, channel, group
             self.index[group] = index
+            self.stem = stem
         except (pg.error, OSError):
             self.retry = now + 15
 

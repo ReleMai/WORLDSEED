@@ -107,13 +107,13 @@ def _vitals(owner, area, vitals):
 
 def _identity(owner, box, state):
     from worldseed.presentation.character_models import player_look
-    from worldseed.presentation.conversation_art import field_portrait
+    from worldseed.presentation.conversation_art import conversation_portrait
     s = min(86, box.h+10, box.w//2)
     x, y = box.x+2, box.centery-s//2
-    portrait = field_portrait(player_look(state))
+    owner._pointer_targets.append((owner.pg.Rect(x,y,s,s),"RAIL:sheet"))
     owner.screen.blit(art(owner,(8,2,80,82),(s,s)), (x,y))
     d = round(s*.72)
-    image = owner.pg.transform.scale(portrait,(d,d))
+    image = owner.pg.transform.smoothscale(conversation_portrait(player_look(state),128),(d,d))
     mask = owner.pg.Surface((d,d),owner.pg.SRCALPHA)
     owner.pg.draw.circle(mask,(255,255,255,255),(d//2,d//2),d//2)
     mask.blit(image,(0,0),special_flags=owner.pg.BLEND_RGBA_MULT)
@@ -263,6 +263,9 @@ def draw(owner, sim, vitals, message, place, weather, *, equipment=None):
         owner.pg.draw.rect(owner.screen, BRASS, box, 1, border_radius=4)
         label(owner,box,caption,16,GOLD)
         owner._hud_tooltips.append((box,caption,"Open Map to find, replace or clear this pin."))
+    if owner._input_mode=='world' and not combat:
+        from .portrait_rail import draw as draw_rail
+        draw_rail(owner,sim,vitals,status,place_box)
     owner._hud_tooltip_bounds = bounds
     if getattr(owner, '_pickups', None) and not getattr(owner, '_ui_gpu', None):
         from .pickup_notice import draw_software

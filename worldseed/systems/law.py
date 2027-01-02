@@ -64,6 +64,7 @@ class LawSystem:
                         100,self.state.player_crime_heat.get(town.uid,0)+heat
                     )
                     theft.resolved=True
+                    theft.outcome="reported"
                     self.history.record(
                         'law',f'{town.name} authorities recorded a theft charge.',
                         minute,town.region_x,town.region_y,

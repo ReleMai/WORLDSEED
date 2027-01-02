@@ -518,12 +518,21 @@ class NPCSystem:
         tend_pens(self, minute, player_pos)
         sim = getattr(self.interiors,"sim",None)
         from .beast_alarm import step as alarm_step
+        from .rummage import investigate
         if sim and getattr(self.state,"player_party",()):
             party.follow(sim)
-        for npc in self._indexed_tick_npcs(self.tick_managed_npcs(player_pos),minute):
+        from .road_parties import coordinate
+        walkers = tuple(self.tick_managed_npcs(player_pos))
+        hold = coordinate(sim, (n for n in walkers if n.uid not in interior_start and not self.speaking(n)),
+                          minute) if sim else set()
+        for npc in self._indexed_tick_npcs(walkers,minute):
             if party.reserved(self.state,npc.uid,minute):continue
             if not npc.alive or npc.uid in interior_start or self._inside(npc) or self.speaking(npc):continue
             if sim and npc.memories and alarm_step(sim, npc, minute):
+                continue
+            if sim and investigate(sim,npc,minute):
+                continue
+            if npc.uid in hold:
                 continue
             if sim and (getattr(self.state,"frontier",None) or getattr(self.state,"watch",None)
                         or getattr(self.state,"player_bounties",None) or getattr(self.state,"graves",None)
@@ -540,6 +549,13 @@ class NPCSystem:
                 if outdoor(sim,npc,minute):continue
             town=self.state.settlements.get(npc.settlement_id)
             if not town:continue
+            if npc.occupation == "merchant" and 1125 <= minute%1440 < 1140:
+                from .npc_commerce import at_market, market_frontage
+                from .market_counter import pack_up
+                if sim and self.settlement_physicalization:
+                    point = market_frontage(self.settlement_physicalization,town)
+                    if point and at_market(self.state,self.settlement_physicalization,npc,town,point):
+                        pack_up(sim,npc,town,minute)
             if not npc.home_id:self._assign_property(npc,town)
             self.refresh_schedule(npc,town,minute)
             if not npc.tasks:self._choose_goal_and_plan(npc,town,minute)
@@ -730,6 +746,12 @@ class NPCSystem:
             "worship":(needs.get("faith",0)*2+routine["worship"]) if npc.occupation=="priest" or needs.get("faith",0)>55 or scheduled_goal=="worship" else 0,
             "learn":(needs.get("learning",0)*2+routine["learn"]) if npc.occupation=="scholar" or "curious" in npc.traits or npc.age<16 or scheduled_goal=="learn" else 0,
         }
+        from .moodlets import company, bonus
+        mood = tuple(company(npc,minute))
+        if mood:
+            scores["socialize"] += bonus(mood,"charm")
+            if scores["work"] > 0:
+                scores["work"] = max(1,scores["work"]+bonus(mood,"vigor"))
         # Unmet social needs can saturate when everyone else is busy. Do not
         # spend every subsequent shift looking for a conversation partner.
         # Meals, thirst, fatigue, health and urgent overrides keep full weight.

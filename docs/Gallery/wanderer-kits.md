@@ -1,12 +1,17 @@
 # Wanderer kits
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Animations
 
 ### Actions
 
 ![Actions](../evidence/wanderer-kits/actions.gif)
+
+Follow the same traveler through several kinds of work.
+
+> [!info]- Technical notes
+> The grouped action loops show the same model changing poses and equipment for each activity.
 
 ### Civic
 

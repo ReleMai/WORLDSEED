@@ -1,0 +1,192 @@
+{
+  "winter": [
+    "2027-01-01",
+    "Mara gets a full belly, a guilty conscience and a better view of the village.",
+    "The GPU captures below use a staged town and character to expose otherwise rare combinations. The map reads prepared terrain, and the fluctuating white flecks are snow."
+  ],
+  "gatehouse": [
+    "2027-01-01",
+    "Rent an upstairs room, inspect a deed or take shelter when the watch draws steel.",
+    "Room offers bind to named inns and real availability. The watch sequence records the game with audio mixed into the film afterward."
+  ],
+  "hearthlight": [
+    "2027-01-01",
+    "Carry a torch through town, tend the fire and keep an eye on the darkness.",
+    "Hand positions anchor the flame. Fuel remaining drives the fire and the outdoor scene projects changing light through the doorway."
+  ],
+  "night-watch": [
+    "2027-01-01",
+    "Follow a resident home and watch the windows light up.",
+    "The street view uses occupancy on the matching floor. The empty house and arrival frames show the change at the same address."
+  ],
+  "afterglow": [
+    "2027-01-01",
+    "Read a conversation as the morning fog gives way to sun and lamplight.",
+    "The timed views compare the same village across the day. Speech bubbles and the scrolling event log share the conversation."
+  ],
+  "daylight": [
+    "2027-01-01",
+    "Check a chest, gather supplies and follow the watch through the village.",
+    "The reference captures compare local interactions and the direction of cast shadows at several clock readings."
+  ],
+  "pickups": [
+    "2027-01-01",
+    "Keep an eye on your haul while you work.",
+    "A stack of temporary receipts shows item art and quantities alongside crafting progress."
+  ],
+  "trailer": [
+    "2027-01-01",
+    "Spend a day in the wilds, from the first errand to the last light.",
+    "The film collects multiple activities into a single edit. Use the short loop below to inspect individual motions."
+  ],
+  "gear-fit": [
+    "2027-01-01",
+    "See how armor sits as a traveler turns and raises a weapon.",
+    "Rotation and weapon grips are shown separately to check limb alignment at different facings."
+  ],
+  "provisions": [
+    "2027-01-01",
+    "Compare materials and watch each armor set in motion.",
+    "The ten-set rotation and material plates make it easier to spot gaps between adjacent equipment layers."
+  ],
+  "armory": [
+    "2027-01-01",
+    "Try on the armory’s equipment without leaving the page.",
+    "The motion sheet shows how the equipped layers follow a turning body. Still views isolate the pieces for comparison."
+  ],
+  "material-finishes": [
+    "2027-01-01",
+    "A finished tool carries the look of its materials.",
+    "The axe and greataxe views compare the different finishes at crafting scale."
+  ],
+  "gear-upgrade": [
+    "2027-01-01",
+    "Inspect the reshaped blades and the tools coming off the bench.",
+    "Weapon plates show the edge profiles and the crafting view places the finished item at interface scale."
+  ],
+  "gear-review": [
+    "2027-01-01",
+    "Compare weapon silhouettes before choosing which ones to revise.",
+    "The grouped review sheets keep similar equipment together for side-by-side inspection."
+  ],
+  "wanderer-contact": [
+    "2027-01-01",
+    "Watch hands meet tools, catches and targets.",
+    "The interaction studies compare pose timing with the point of contact in work, fishing and combat."
+  ],
+  "wanderer-playtest": [
+    "2027-01-01",
+    "See daily village interactions from a player’s seat.",
+    "The playtest records the full interface alongside actor movement so the prompts and events can be checked together."
+  ],
+  "human-animations": [
+    "2027-01-01",
+    "See the small movements that make a workshop feel occupied.",
+    "Arm and bench loops isolate changes in posture and hand placement at each workstation."
+  ],
+  "wanderer-kits": [
+    "2027-01-01",
+    "Follow the same traveler through several kinds of work.",
+    "The grouped action loops show the same model changing poses and equipment for each activity."
+  ],
+  "wanderers": [
+    "2027-01-01",
+    "Watch villagers go about their work and respond to danger.",
+    "Civic and combat sequences separate ordinary actions from attack poses for frame review."
+  ],
+  "skydive2": [
+    "2027-01-01",
+    "Walk past the new facades and look inside a working bakery.",
+    "Exterior sheets compare architecture. The bakery captures show how furnishings occupy the interior footprint."
+  ],
+  "guild": [
+    "2026-12-30",
+    "Review a claim and see what care is available.",
+    "The interface captures include the empty care state and the claims view so a missing selection can be distinguished from a missing panel."
+  ],
+  "blood": [
+    "2026-12-30",
+    "Follow freight from the worker’s hands to the trade network.",
+    "The cargo studies check grip placement while the accompanying simulation evidence records the trade run."
+  ],
+  "dev75": [
+    "2026-12-26",
+    "Find work and check active notices without losing sight of the street.",
+    "The board captures show active jobs at different list lengths and the surrounding town context."
+  ],
+  "dev73": [
+    "2026-12-26",
+    "See how exploration fills in a survey.",
+    "The discovery and ordering views compare the cells presented to the traveler as knowledge grows."
+  ],
+  "dev72": [
+    "2026-12-26",
+    "Fog closes in and exposure starts to matter.",
+    "Weather visibility and the exposure readout appear in separate frames so the effect on the character can be compared with the scene."
+  ],
+  "crafting-motion": [
+    "2026-12-26",
+    "Place a sample and watch the reveal.",
+    "Timestamped stills isolate the start of each transition for checking position and timing."
+  ],
+  "crafting": [
+    "2026-12-26",
+    "Try a material and see what the experiment teaches you.",
+    "Matched before and after captures show which recipe information the discovery reveals."
+  ],
+  "dev71": [
+    "2026-12-26",
+    "Look across the river by daylight and after dusk.",
+    "The captures compare water rendering and night shading against the earlier river view."
+  ],
+  "dev70": [
+    "2026-12-26",
+    "Step into the workshop and find the tools you need.",
+    "The workshop capture records the arrangement of work surfaces, furniture and walkable space."
+  ],
+  "dev69": [
+    "2026-12-26",
+    "Follow the riverbank into the wilderness.",
+    "The river comparison documents the projected shoreline and nearby terrain at play scale."
+  ],
+  "dev68-survival": [
+    "2026-12-26",
+    "Get through the door and see what another day of survival costs.",
+    "The doorway and later-day captures connect an immediate interaction with the longer survival readouts."
+  ],
+  "dev67-survival": [
+    "2026-12-26",
+    "Prepare a meal and find something to eat on a smaller screen.",
+    "The cooking view uses a 640 × 480 viewport. The meal selection is shown at 1280 × 720."
+  ],
+  "dev66-precipitation": [
+    "2026-10-27",
+    "Compare the rain before and after the weather pass.",
+    "The matched stills isolate the precipitation overlay from the underlying terrain."
+  ],
+  "smooth-sight-player": [
+    "2026-10-17",
+    "Walk along the edge of what you can see.",
+    "Outdoor views and memory checks distinguish visible ground from remembered space as the viewer moves."
+  ],
+  "indoor-shadow-pass2": [
+    "2026-10-16",
+    "See where shadows fall inside a room.",
+    "The reference frame records the second indoor shadow pass alongside its timing sample."
+  ],
+  "indoor-darkzone": [
+    "2026-10-16",
+    "Look through an opening into a darkened room.",
+    "The before and after pair documents which parts of the floor remain occluded by walls."
+  ],
+  "gpu-playtest-recovery": [
+    "2026-10-16",
+    "Check the Windows playtest controls at a glance.",
+    "The HUD capture locates the main controls. The accompanying interior diagnostics record a separate rendering check."
+  ],
+  "w4-landscape": [
+    "2026-10-16",
+    "Compare the landscape under different viewing conditions.",
+    "The terrain studies preserve the viewing conditions in their capture names and keep the original render evidence."
+  ]
+}

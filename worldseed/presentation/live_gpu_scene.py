@@ -123,8 +123,12 @@ def facade_ports(sim,buildings,terrain,resources,current):
             x,y,z = cell
             if cell in doors:
                 axis = ('south','west','north','east').index(threshold_style(row.shell,(x,y)))
-            elif row.windows_lit and (x,y+1) not in row.shell.footprint:
-                axis = 0
+            elif row.windows_lit:
+                axis = next((i for i,(vx,vy) in enumerate(OUTWARD)
+                             if (x+vx,y+vy) not in row.shell.footprint
+                             and (x+vx,y+vy,z) in current),None)
+                if axis is None:
+                    continue
             else:
                 continue
             dx,dy = OUTWARD[axis]
@@ -267,11 +271,18 @@ class LiveGpuSnapshot:
         from .floor_cutaway import backing, frame_edges
         from .gl_worldspace import translate_commands
         camera = self.floor_camera
+        key = (self.interior_scene, camera, self.viewer_look, show_explored_memory, viewport_offset)
+        cached = getattr(materials, 'last_floor', None)
+        if cached and cached[0] == key:
+            return replace(town, scenery=town.scenery+cached[1])
         inside = prepare_interior_frame(self.interior_scene, camera, camera.center, materials,
                                         viewer_look=self.viewer_look,
                                         show_explored_memory=show_explored_memory)
         floor = (backing(camera), *inside.ground, *frame_edges(camera), *inside.scenery)
-        return replace(town, scenery=town.scenery+translate_commands(floor,*viewport_offset))
+        layer = translate_commands(floor,*viewport_offset) if viewport_offset != (0,0) else floor
+        if hasattr(materials, '_cache'):
+            materials.last_floor = (key, layer)
+        return replace(town, scenery=town.scenery+layer)
 
     def atmosphere(self, elapsed_seconds=0.):
         if self.interior:
@@ -310,7 +321,7 @@ def _viewport_keys(left, top, right, bottom, z):
                  for y in range(top, bottom))
 
 
-def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuSnapshot:
+def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None, interior_memory=True) -> LiveGpuSnapshot:
     """Copy one viewport using simulation sight and prepared spatial indexes.
 
     Current sight is never inferred from discovery or lighting. The existing
@@ -339,10 +350,16 @@ def capture_live_scene(sim, camera: WorldCamera, *, floor_view=None) -> LiveGpuS
     if space:
         from .floor_cutaway import FloorCamera
         floor_camera = FloorCamera(floor_view or camera, space, viewer)
-        scene = capture_interior(sim, floor_camera)
+        scene = capture_interior(sim, floor_camera, memory=interior_memory)
+        if not interior_memory:
+            # The play view draws only the current room and admitted panes.
+            # Avoid walking thousands of invisible exterior memory cells.
+            return LiveGpuSnapshot(camera, viewer, (), (), (), frozenset(), frozenset(),
+                (), (), minute, season, True, (), None, scene, viewer_look=viewer_look,
+                floor_camera=floor_camera)
     elif interior:
         camera = replace(camera, center=viewer)
-        scene = capture_interior(sim, camera)
+        scene = capture_interior(sim, camera, memory=interior_memory)
         return LiveGpuSnapshot(camera, viewer, (), (), (), frozenset(), frozenset(),
             (), (), minute, season, True, (), None, scene, viewer_look=viewer_look)
     terrain = []

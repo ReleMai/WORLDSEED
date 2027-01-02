@@ -1,10 +1,34 @@
 """Build Obsidian gallery notes referencing the original playtest media."""
 import argparse
+import json
+from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
 DOCS = Path(__file__).resolve().parents[1] / 'docs'
+NOTES = json.loads(Path(__file__).with_name("update_media_notes.json").read_text(encoding="utf8"))
+FEATURES = {
+    "winter/1-loading.png": ("A survey under the northern lights",
+        "The cartographers are still negotiating with the hills.",
+        "The game draws a compass while it waits for the terrain worker. Once the map arrives, small hatching marks, waves and trees distinguish terrain. This test village sits on a remarkably flat meadow."),
+    "winter/2-sheet.png": ("Well fed, poorly washed",
+        "Click the portrait to find out what is helping or hurting. Mara won a fight and lost an argument with a bar of soap.",
+        "The sheet lists sources, remaining minutes and capped Vigor and Charm. The first release reads current needs and remembers short events. [Read the design study](../research/MOODLETS.md) or [browse 540 conditions](../research/MOODLET_ATLAS.md)."),
+    "winter/3-ties.png": ("Ask Tomas first",
+        "Tomas likes you. That still leaves a few things to ask about.",
+        "Each relationship uses ten pips and a signed value. Personal answers unlock journal fields separately. A greeting alone leaves the details blank."),
+    "winter/4-theft.png": ("A quiet withdrawal",
+        "Drag a real item slowly past the clutter into the green strip. The cutlery has strong opinions about sudden movement.",
+        "The pull speed sets a clatter risk. A home amplifies that risk. Hearing draws attention, while identification and the charge go through the existing crime checks."),
+    "winter/5-music.png": ("A smaller orchestra",
+        "Open Music below the clock to browse tracks or let the music play while the game is minimized.",
+        "The player reads the active track length from the mixer, exposes previous, pause and next, and saves the volume and background setting. Three original church pieces join the score."),
+    "winter/6-badges.png": ("Guilds and their marks",
+        "Even the bakers have a banner. Nobody wants to cross a guild with that much dough.",
+        "Eighteen motifs each have twelve variants. A stable faction identity and archetype select a cell in the 12 × 18 sheet. Each cell measures 40 × 44 pixels."),
+}
 TITLES = {
+    'winter': 'First Light · A day in the life of Mara',
     'gatehouse': 'The night watch and the inn',
     'hearthlight': 'Hearthlight and night hunters',
     'night-watch': 'Home after dark',
@@ -85,7 +109,10 @@ def gallery(folder):
             continue
         name = TITLES.get(group.name, title(group.name))
         page = group.name+'.md'
-        lines = ['# '+name, '[All updates](README.md)']
+        when,short,technical = NOTES[group.name]
+        date.fromisoformat(when)
+        lines = ['# '+name, when+'   ·   [All updates](README.md)']
+        first = True
         counts = []
         for suffix, label in TYPES.items():
             media = [p for p in assets if p.suffix.lower()==suffix]
@@ -94,19 +121,26 @@ def gallery(folder):
                 continue
             lines.append('## '+label)
             for p in media:
-                caption = CAPTIONS.get(p.as_posix(),title(p.stem))
+                feature = FEATURES.get(p.as_posix())
+                caption = feature[0] if feature else CAPTIONS.get(p.as_posix(),title(p.stem))
                 url = '../evidence/'+quote(p.as_posix())
                 if suffix=='.mp4':
                     lines += [f'[{caption} · MP4]({url})', f'![[evidence/{p.as_posix()}]]']
                 else:
                     lines += [f'### {caption}', f'![{caption}]({url})']
+                if first or feature:
+                    easy, detail = feature[1:] if feature else (short,technical)
+                    lines += [easy, '> [!info]- Technical notes\n> '+detail]
+                first = False
         pages[page] = '\n\n'.join(lines)+'\n'
-        summaries.append(f'| [{name}]({quote(page)}) | '+ ' | '.join(map(str,counts))+' |')
+        summaries.append((when,group.name=="winter",f'| {when} · [{name}]({quote(page)}) | '+ ' | '.join(map(str,counts))+' |'))
     index = ['# WORLDSEED gallery', '',
-             'Open an update to browse its clips and stills. Each preview uses the original file in the update folder.', '',
+             '[![First Light](../evidence/winter/1-loading.png)](winter.md)', '',
+             '**[First Light](winter.md)**   ·   A day with Mara, from a good breakfast to a questionable visit to the market.', '',
+             'Open an update for clips and stills. Expand technical notes for implementation details. Archive dates use the latest recorded media change for each update.', '',
              '[Project notes](../README.md) · [Watch the trailer](../evidence/trailer/worldseed.mp4)', '',
              '| Update | Films | GIFs | Images |', '| --- | ---: | ---: | ---: |']
-    pages['README.md'] = '\n'.join(index+summaries)+'\n'
+    pages['README.md'] = '\n'.join(index+[row for _,_,row in sorted(summaries,reverse=True)])+'\n'
     return pages
 
 

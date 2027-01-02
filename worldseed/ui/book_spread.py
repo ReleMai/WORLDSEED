@@ -278,6 +278,8 @@ def draw_reader(term,title,text,page=0,*,subtitle='',back='ESC',leaf_breaks=Fals
         _label(term,lesson.book.author,(left.centerx,left.bottom-46),14,FAINT,left.w,center=True)
         _label(term,lesson.prompt(),(right.centerx,right.bottom-46),13 if compact else 15,
                TEAL,right.w,bold=True,center=True)
+    if back == 'BOOK:return':
+        _button(term,term.pg.Rect(left.centerx-44,left.bottom-31,88,31),'BOOK:return','Back')
     if page:
         _button(term,term.pg.Rect(left.x,left.bottom-31,86,31),'BOOK:earlier','‹  Earlier')
     if page<maximum:

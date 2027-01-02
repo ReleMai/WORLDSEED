@@ -85,8 +85,10 @@ def report(sim, victim, kind):
     witnesses = [victim.uid] if victim_identifies else []
     candidates = []
     order = ("family", "guard", "friend", "group", "faction")
+    from .road_parties import escort
+    companions = escort(sim,victim)
     for npc,gap in _witnesses(sim,victim):
-        bond = connection(npc,victim)
+        bond = "group" if npc.uid in companions else connection(npc,victim)
         if npc.uid in state.player_party and bond != "family":
             continue
         witnesses.append(npc.uid)

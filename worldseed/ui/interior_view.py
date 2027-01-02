@@ -92,8 +92,12 @@ def refresh_hover(term, *, update_display: bool = True) -> None:
     used = ctx['used']
     # GPU snapshots contain transparent world pixels. Alpha-blitting that
     # snapshot alone cannot erase an earlier hover outline or tooltip.
-    term.screen.fill((0, 0, 0, 0), used)
-    term.screen.blit(ctx['snapshot'], used.topleft)
+    if ctx['snapshot'] is None:
+        # Copy a large RGBA surface only when a hover actually lands.
+        ctx['snapshot'] = term.screen.subsurface(used).copy()
+    else:
+        term.screen.fill((0, 0, 0, 0), used)
+        term.screen.blit(ctx['snapshot'], used.topleft)
     ctx['hover_uid'] = uid
     if furniture:
         rect = region['rect'] if 'draw' in region else region['rect'].union(region['base'])

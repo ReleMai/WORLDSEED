@@ -1,12 +1,17 @@
 # Dev75 · The notice board
 
-[All updates](README.md)
+2026-12-26   ·   [All updates](README.md)
 
 ## Screenshots and artwork
 
 ### Ash
 
 ![Ash](../evidence/dev75/ash.png)
+
+Find work and check active notices without losing sight of the street.
+
+> [!info]- Technical notes
+> The board captures show active jobs at different list lengths and the surrounding town context.
 
 ### Board street active 5
 

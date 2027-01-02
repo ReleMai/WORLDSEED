@@ -132,7 +132,7 @@ class GatehouseTests(unittest.TestCase):
     def test_music_and_fitting_catalog(self):
         from worldseed.presentation.score import POOLS, ROOT
         from worldseed.presentation.room_lights import lamp_style
-        self.assertEqual(sum(POOLS.values()),20)
+        self.assertEqual(sum(POOLS.values()),23)
         for group,count in POOLS.items():
             for i in range(1,count+1):
                 name = group if group=="harbor" else group+str(i)

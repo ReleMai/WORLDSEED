@@ -1316,6 +1316,9 @@ def _steal_property_storage_action(ctx:GameContext,term:Terminal,container)->str
         for iid,n in sorted(container.items.items()) if n>0 and iid in reg.items
     ]
     if not rows:return f'{container.name} is empty.'
+    if hasattr(term,"_panel_item_sprite"):
+        from worldseed.ui.rummage import play
+        return play(ctx,term,container.items,container=container) or UI_BACK
     iid=_select(term,'PROPERTY STORAGE',rows,subtitle=f'{container.name} • taking an item is theft.')
     if not iid:return UI_BACK
     maximum=min(10,int(container.items.get(iid,0)))
@@ -1346,6 +1349,9 @@ def _steal_market_action(ctx:GameContext,term:Terminal,town)->str:
         if n<=0 or iid not in reg.items:continue
         value=sim.player_trade_price(town.uid,iid,True)
         rows.append((iid,f'{reg.items[iid].name} — stock {n} — value {value}c'))
+    if hasattr(term,"_panel_item_sprite"):
+        from worldseed.ui.rummage import play
+        return play(ctx,term,town.stocks,town=town) or UI_BACK
     iid=_select(
         term,'STEAL FROM MARKET',rows,
         subtitle='Sight cones use NPC facing plus real terrain, doors and generated building walls.',
@@ -2467,6 +2473,16 @@ def _transfer_contents(ctx,term,container):
             if value is not None:
                 container_query=value;route.selected=0;route.scroll=0;last_selected=None
             continue
+        if (private and hasattr(term,"_panel_item_sprite") and (choice=='UI_ACTION:take_many'
+                or choice in ('UI_ACTION:transfer','UI_ACTION:quick_transfer') and rows
+                and 0<=route.selected<len(rows) and entries[rows[route.selected][0]]['side']!='pack')):
+            from worldseed.ui.rummage import play
+            status=play(ctx,term,container.items,container=container)
+            last_selected=None
+            action_amount=1
+            if sim.state.watch.get(container.settlement_id,{}).get("speaker"):
+                return status
+            continue
         if choice in ('UI_ACTION:store_many','UI_ACTION:take_many'):
             if choice.endswith('take_many') and private and sim.state.player_hunting_stance!='stalk':
                 status='Select Sneak mode before stealing from private storage.'
@@ -3066,7 +3082,7 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
             result=_world_context_menu(ctx,term,point,selected_layer=selection)
             if result==UI_BACK:continue
             return result
-        if choice in ('weed_area','harvest_area'):
+        if choice in ('weed_area','harvest_area','gather_area'):
             from worldseed.ui.field_orders import run
             result=run(ctx,term,nav,choice.split('_',1)[0])
             if result is None:continue
@@ -5333,6 +5349,8 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     if plan.piles:
         from worldseed.ui.world_actions import floor_pickup_rows
         pickups=floor_pickup_rows(sim,plan,actor,pile_uid)
+        if pile_uid and getattr(term,"_interior_context",None):
+            pickups.append(("gather_floor","Gather all · drag area"))
         if pile_uid and not pickups:return 'Move closer to the floor items. Walls block pickup.'
         if pile_uid:rows[:0]=pickups
         else:rows.extend(pickups)
@@ -5405,6 +5423,9 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     elif choice=='sleep_inn' and choice in dict(rows):
         from worldseed.sim.commands import RestCommand
         sim.execute(RestCommand(ctx.player_id, 720))
+    elif choice=="gather_floor" and choice in dict(rows):
+        from worldseed.ui.floor_gather import run
+        return run(ctx,term,nav) or UI_BACK
     elif choice=='floor_info':return 'Follow the stairs down to the ground-floor entrance.'
     elif choice=='read_here' and container is not None and choice in dict(rows):
         return book_reader.open_books(ctx,term,nav,furniture.uid)

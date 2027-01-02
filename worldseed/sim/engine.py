@@ -491,6 +491,18 @@ class Simulation:
         # Keep the raw message intact for callers. Only annotate a new entry
         # in the transient Chronicle. Queue steps run their own inner command.
         before=self.state.player_experience
+        verb=type(command).__name__
+        before_needs = None
+        if verb in ("EatCommand","EatMealCommand","DrinkCommand","UseInteriorFurnitureCommand"):
+            vit=self.entities.try_get(self.player_id,Vitals)
+            if vit:
+                before_needs=(vit.hunger,vit.thirst)
+        receipt = getattr(self,"_gathered_callback",None)
+        exchange = verb in ("BuyCommand","SellCommand","CaravanTradeCommand","HarborTradeCommand") or (
+            verb=="ConverseCommand" and command.subject in ("buy","sell"))
+        item = "core:copper_coin" if exchange else command.item_id if verb=="DropCommand" else ""
+        pack = self.entities.try_get(self.player_id,Inventory) if receipt and item else None
+        held = pack.count(item) if pack else 0
         log=getattr(self,'log',None)
         previous=log[-1] if log else None
         # Compound jobs finish adjusting the queue after their inner action.
@@ -509,6 +521,15 @@ class Simulation:
         if getattr(self.state, "player_hand_artifact", ""):
             from worldseed.systems.gear_appearance import reconcile_hand
             reconcile_hand(self.state, self.entities.try_get(self.player_id, Inventory))
+        if before_needs:
+            from worldseed.systems.moodlets import aftermath
+            aftermath(self,command,before_needs)
+        if pack and (delta:=pack.count(item)-held):
+            receipt(command,(GatheredEvent(self.player_id,self.player_pos,item,delta),))
+        if verb=="GatherCommand" and any(isinstance(e,GatheredEvent) for e in result.events):
+            from worldseed.systems.moodlets import remember
+            if any(any(k in e.item_id.partition(":")[2].split("_") for k in ("clay","ore","coal","peat")) for e in result.events if isinstance(e,GatheredEvent)):
+                remember(self.state,"grime",self.clock.minute)
         gained=self.state.player_experience-before
         event=log[-1] if log else None
         if (gained>0 and event is not previous and isinstance(event,GameEvent)
@@ -3728,6 +3749,8 @@ class Simulation:
         town=self.state.settlements.get(container.settlement_id)
         if town is None:
             self._message("The property's settlement record is unavailable.");return
+        from worldseed.systems.rummage import disturb
+        disturb(self,cmd)
         witnesses=list(self.stealth.witnesses(self.player_pos,self.clock.minute,town.uid))
         container.items[cmd.item_id]-=amount
         if container.items[cmd.item_id]<=0:

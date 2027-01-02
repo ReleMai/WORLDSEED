@@ -502,6 +502,16 @@ def validate_sim_state(raw: dict[str, Any] | None, *, player_inventory=None) -> 
         return []
     issues: list[str] = []
     from worldseed.systems.hearth import STATIONS
+    from worldseed.systems.moodlets import valid as valid_moods
+    if not valid_moods(raw.get("mood_until",{})):
+        issues.append("invalid moodlet clocks")
+    for uid, faction in raw.get("factions",{}).items():
+        badge = faction.get("badge_id",0)
+        if type(badge) is not int or not 0 <= badge < 216:
+            issues.append(f"invalid faction badge at {uid}")
+    for uid,record in raw.get("theft_records",{}).items():
+        if record.get("outcome","") not in ("","returned","reported"):
+            issues.append(f"invalid theft outcome at {uid}")
     expiry = raw.get("player_torch_until",0)
     if type(expiry) is not int or expiry < 0:
         issues.append("invalid torch expiry")

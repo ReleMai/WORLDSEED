@@ -117,6 +117,8 @@ def pickup_rows(sim, target, pile, distance):
     verb = 'Pick up' if distance <= 1 else 'Walk & pick up'
     action = 'pickup' if distance <= 1 else 'pickup_walk'
     rows = _stack_rows(sim, stacks, verb, action)
+    if rows:
+        rows.append(('gather_area','Gather all · drag area'))
     extras = {iid for _, another in nearby_piles(sim, target)
               for iid, n in another.items.items() if n > 0}
     for iid, _ in stacks:

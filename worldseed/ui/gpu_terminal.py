@@ -140,8 +140,11 @@ class GpuTerminal(PygameTerminal):
         event=display_settings.logical_event(self,pg,event)
         if event.type==getattr(pg,'WINDOWFOCUSLOST',-1):
             self._log_drag = None
-            if getattr(self, '_local_sound', None):
+            if getattr(self, '_local_sound', None) and not self.display_options.get("background_audio"):
                 self._local_sound.quiet()
+                if pg.mixer.get_init():
+                    pg.mixer.pause()
+                    self._audio_held = True
             self._held_movement.clear();self._active_movement_key=None
             self._movement_next_repeat_ms=0
             # Duplicate SDL loss notifications must not overwrite the original
@@ -154,6 +157,12 @@ class GpuTerminal(PygameTerminal):
                 if self._focus_resume:driver.pause()
         elif event.type==getattr(pg,'WINDOWFOCUSGAINED',-2):
             pg.mouse.set_visible(True)
+            if getattr(self,"_audio_held",False) and pg.mixer.get_init():
+                pg.mixer.unpause()
+                score=self._local_sound.score
+                if score.paused and score.channel:
+                    score.channel.pause()
+                self._audio_held=False
             self._focused=True
             self._free_movement_last_ms=pg.time.get_ticks()
             driver=getattr(self._realtime_callback,'__self__',None)
@@ -234,6 +243,10 @@ class GpuTerminal(PygameTerminal):
             return token
 
     def _pump_realtime(self):
+        if not self._focused and getattr(self,'display_options',{}).get("background_audio"):
+            bus=getattr(self,"_local_sound",None)
+            if bus and bus.score.group:
+                bus.score.update(bus,bus.score.group,time.monotonic())
         return super()._pump_realtime() if self._focused else False
 
     def _pump_free_movement(self,now_ms=None):
@@ -445,7 +458,7 @@ class GpuTerminal(PygameTerminal):
             return
         # Recompose from the resident scene between simulation snapshots.
         # Exterior weather used to be capped at 20 Hz even at maximum pace.
-        interval = 50 if self._snapshot is None or self._snapshot.interior else self._exterior_frame_ms
+        interval = 50 if self._snapshot is None else getattr(self, "_exterior_frame_ms", 10)
         if self._snapshot is not None and now-self._gpu_last_idle>=interval:
             self._gpu_last_idle=now
             if (getattr(self,"_speech_ink",None) and self._world_input_active()
@@ -604,7 +617,7 @@ class GpuTerminal(PygameTerminal):
             from worldseed.presentation.scroll_ground import padded_camera
             padded = padded_camera(camera)
         with measure_if_enabled(profiler,'gpu.scene_capture'):
-            snapshot=capture_live_scene(sim,padded or camera,floor_view=floor_view)
+            snapshot=capture_live_scene(sim,padded or camera,floor_view=floor_view,interior_memory=False)
         from worldseed.presentation.gpu_objects import gpu_resource_style
         with measure_if_enabled(profiler,'gpu.command_preparation'):
             drawing = (self._local_motion.with_fallen(self._snapshot,snapshot,sim.state)
@@ -672,6 +685,8 @@ class GpuTerminal(PygameTerminal):
         from worldseed.presentation.audible_motion import listen
         cue = listen(self,sim,snapshot)
         if cue:
+            from .portrait_rail import sound_arc
+            sound_arc(self,snapshot,cue,viewport)
             note = self.small_font.render(cue,True,(253,221,146))
             box = note.get_rect(midtop=(viewport.centerx,viewport.y+106)).inflate(26,12)
             pg.draw.rect(self.screen,(20,36,38),box,border_radius=6)
@@ -690,7 +705,7 @@ class GpuTerminal(PygameTerminal):
         if self._interior_context:
             # Hover restores this layer on every mouse move. Keep the current
             # sight cones underneath the active person's outline and hint.
-            self._interior_context['snapshot']=self.screen.subsurface(viewport).copy()
+            self._interior_context['snapshot']=None
             if not self._room_entry and not self._drawing_target:
                 from .interior_view import refresh_hover
                 refresh_hover(self,update_display=False)

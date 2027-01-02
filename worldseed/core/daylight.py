@@ -19,6 +19,11 @@ def native():
         for fn, count in ((lib.ws_rays_v1, 3), (lib.ws_watch_v1, 2)):
             fn.argtypes = [ct.c_void_p, ct.c_size_t] * count
             fn.restype = ct.c_int32
+        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2)):
+            fn = getattr(lib,symbol,None)
+            if fn:
+                fn.argtypes = [ct.c_void_p,ct.c_size_t]*count
+                fn.restype = ct.c_int32
         if hasattr(lib, 'ws_hearing_v1'):
             lib.ws_hearing_v1.argtypes = [ct.c_void_p, ct.c_size_t]*2
             lib.ws_hearing_v1.restype = ct.c_int32
@@ -94,3 +99,52 @@ def hearing(rows):
     if not rows or not hasattr(lib, 'ws_hearing_v1') or len(rows)>64:
         return hearing_reference(rows)
     return _batch(lib.ws_hearing_v1, len(rows), array('i', (n for pair in rows for n in pair)))
+
+
+def mood_reference(rows):
+    return tuple(min(15,max(-20,sum(row))) for row in rows)
+
+
+def mood_effects(rows):
+    fn = getattr(native(), 'ws_mood_v1', None)
+    if not rows or not fn or len(rows)>128:
+        return mood_reference(rows)
+    return tuple(_batch(fn,len(rows),array('i',(n for row in rows for n in row))))
+
+
+@lru_cache(maxsize=3)
+def _patches(width,height):
+    return tuple((x,y,x+500,y+500) for y in range(0,height-499,500) for x in range(0,width-499,500))
+
+
+@lru_cache(maxsize=8192)
+def _edges(x,y,mask):
+    result = []
+    while mask:
+        bit = mask & -mask
+        n = bit.bit_length()-1
+        mask -= bit
+        q,k = divmod(n-5,4) if n>=5 else (n-1,0)
+        a,b = x+q//2*250+k//2*125,y+q%2*250+k%2*125
+        size = 125 if n>=5 else 250
+        result.append((a,b,a+size,b+size))
+    return tuple(result)
+
+
+def floor_sight(width,height,walls,px,py):
+    fn = getattr(native(), 'ws_sight_v1', None)
+    if (not fn or not 0<width<=40000 or not 0<height<=40000 or
+            width<500 or height<500 or width*height>4096*250000 or
+            not 0<=px<=width or not 0<=py<=height or len(walls)>256 or
+            any(not (0<=x<u<=40000 and 0<=y<v<=40000) for x,y,u,v in walls)):
+        return None
+    cells = _patches(width,height)
+    flags = _batch(fn,len(cells),array('i',[px,py,width,height]),
+                   array('i',(v for wall in walls for v in wall)))
+    result = []
+    for cell,mask in zip(cells,flags):
+        if mask == 1:
+            result.append(cell)
+        elif mask:
+            result.extend(_edges(*cell[:2],mask))
+    return result

@@ -15,10 +15,6 @@ def standing(state,npc,history,date):
         encounters.append(history[0]["minute"])
     if encounters:
         lines.append("Last spoke   ·   "+date(max(encounters)))
-    lines.append("Speaks   ·   "+language.name(state,language.spoken(state,npc)))
-    faction = state.factions.get(npc.faction_id)
-    if faction and faction.uid in state.discovered_factions:
-        lines.append(f"{faction.name}   ·   Standing {state.player_faction_reputation.get(faction.uid,0):+d}")
     return lines
 
 
@@ -49,6 +45,24 @@ def warrants(sim,add):
             scope+" warrant"+(" for "+reason if reason else "") if cost else "",
             active,uniform,
             "Speak to a guard or warden to pay the bounty." if cost else "")
+    from worldseed.systems.law import LawSystem
+    for theft in reversed(state.theft_records.values()):
+        if theft.thief_uid!="player":
+            continue
+        item=sim.registry.items.get(theft.item_id)
+        town=state.settlements.get(theft.settlement_id)
+        fine,_=LawSystem._charge(True,town.law.get("theft",30) if town else 30,theft.value)
+        names=[state.npcs[k].name if k in state.introduced_npcs and k in state.npcs else "Stranger"
+               for k in theft.witness_uids]
+        caught="Caught by "+(", ".join(names) or "an unknown witness") if theft.witnessed else "No apparent witness"
+        status={"reported":"Reported","returned":"Returned · no charge"}.get(theft.outcome,
+                "Closed" if theft.resolved else "No report recorded")
+        add("Notoriety","theft:"+theft.uid,item.name if item else "Stolen goods",status,
+            f"Day {theft.minute//1440+1}   ·   {theft.minute//60%24:02}:{theft.minute%60:02}",
+            f"{theft.quantity} × {item.name if item else theft.item_id}",caught,
+            town.name if town and town.uid in known else "",
+            f"Potential fine   ·   {fine} copper under local law",
+            "Resisting a demand can bring a 30 copper charge." if not theft.resolved else "")
     other = sum(amount for sid,amount in debts.items() if sid not in known)
     if other:
         add("Notoriety","watch:unknown","Unidentified jurisdiction",f"Wanted   ·   {other} copper",

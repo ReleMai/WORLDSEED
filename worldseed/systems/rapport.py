@@ -140,6 +140,15 @@ def exchange(sim, npc, key):
         and note["minute"]//180 == sim.clock.minute//180 and note["reply"] != _MISSED
         for note in reversed(sim.state.conversation_notes))
     speech, trust, affection = reaction(npc, key, rel, repeated=repeated)
+    from .moodlets import active, bonus, company, remember
+    from worldseed.entities.components import Vitals
+    v = sim.entities.try_get(sim.player_id,Vitals)
+    if v and trust>0 and not repeated:
+        charm = bonus(active(sim.state,v,sim.clock.minute),"charm")+bonus(company(npc,sim.clock.minute),"charm")
+        if charm <= -5:
+            return "Perhaps another time. You look like you need a break."
+        if charm>=6:
+            trust += 1
     option = DialogueOption(key, LINES[key], speech, trust_delta=trust, affection_delta=affection,
                             familiarity_delta=4 if trust > 0 else 0, effect_id="remark."+key)
     before = scores(npc)
@@ -147,4 +156,9 @@ def exchange(sim, npc, key):
         return speech + "  ·  No further change. " + (next_turn(sim.clock.minute) if trust > 0 else "")
     if any(new>old for new,old in zip(scores(npc),before)):
         skills.practice(sim, "conversation", 3)
+        remember(sim.state,"chat",sim.clock.minute)
+        rel=npc.relationships.setdefault("player",{})
+        rel["good_until"]=sim.clock.minute+90
+        if affection>0 and rel.get("affection",0)>=15 and npc.age>=18:
+            remember(sim.state,"fond",sim.clock.minute)
     return speech + changes(npc,before)

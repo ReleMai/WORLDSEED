@@ -261,6 +261,14 @@ def paint(pg,shell,width,height,variant_id='',*,windows=None):
         if job=='log_cabin' and (x,y-1) in shell.footprint:
             # A shared valley joins the next bay beneath its sloping hips.
             _shingles(pg,root,(x0,y0,w,max(2,h//2)),shade(base,-26),seed)
+        if variant_id and u-x==1 and job!='log_cabin':
+            # Join narrow wings only across shared edges, never across an empty lot.
+            for side in (-1,1):
+                for cy in range(y+1,v):
+                    if (x+side,cy) in shell.footprint:
+                        ax=x0 if side<0 else x0+w
+                        start=round((cy-top)*dy)
+                        block(pg,root,(ax-w//2,start,w,round((cy+1-top)*dy)-start),WOOD[1])
         from .regional_art import wing
         glass = windows.subsurface((x0,y0,w,h)) if windows is not None else None
         regional = wing(pg, variant_id.partition("|")[0], job, (w,h), u-x, occupied, sign,

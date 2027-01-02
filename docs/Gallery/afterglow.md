@@ -1,12 +1,17 @@
 # Street conversations and lantern light
 
-[All updates](README.md)
+2027-01-01   ·   [All updates](README.md)
 
 ## Films
 
 [Market street · MP4](../evidence/afterglow/market-street.mp4)
 
 ![[evidence/afterglow/market-street.mp4]]
+
+Read a conversation as the morning fog gives way to sun and lamplight.
+
+> [!info]- Technical notes
+> The timed views compare the same village across the day. Speech bubbles and the scrolling event log share the conversation.
 
 ## Animations
 

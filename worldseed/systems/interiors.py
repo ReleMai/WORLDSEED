@@ -1426,6 +1426,9 @@ class InteriorSystem:
                 if duty(self,npc,actor,plan,minute):
                     continue
             town = self.state.settlements.get(npc.settlement_id)
+            from .rummage import investigate
+            if investigate(self.sim,npc,minute,plan,actor):
+                continue
             refresh = getattr(getattr(self.sim, "npcs", None), "refresh_schedule", None)
             if town is not None and callable(refresh):
                 refresh(npc, town, minute)

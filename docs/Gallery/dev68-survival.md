@@ -1,12 +1,17 @@
 # Dev68 survival
 
-[All updates](README.md)
+2026-12-26   ·   [All updates](README.md)
 
 ## Screenshots and artwork
 
 ### Day four
 
 ![Day four](../evidence/dev68-survival/day-four.png)
+
+Get through the door and see what another day of survival costs.
+
+> [!info]- Technical notes
+> The doorway and later-day captures connect an immediate interaction with the longer survival readouts.
 
 ### Door
 
