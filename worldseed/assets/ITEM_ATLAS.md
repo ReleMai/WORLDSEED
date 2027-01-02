@@ -21,6 +21,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/pine_bough.png" width="48" height="48"> | Pine Boughs | `core:pine_bough` | `pine_bough.png` |
 | <img src="sprites/items/reeds.png" width="48" height="48"> | Reeds | `core:reed_bundle` | `reeds.png` |
 | <img src="sprites/items/stone.png" width="48" height="48"> | Stone | `core:stone` | `stone.png` |
+| <img src="sprites/items/tin_ore.png" width="48" height="48"> | Tin Ore | `core:tin_ore` | `tin_ore.png` |
 | <img src="sprites/items/wood.png" width="48" height="48"> | Wood | `core:wood` | `wood.png` |
 
 ## Wild Plants
@@ -293,6 +294,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/bone_meal.png" width="48" height="48"> | Bone Meal | `core:bone_meal` | `bone_meal.png` |
 | <img src="sprites/items/craft_botanical_brewing_sachet.png" width="48" height="48"> | Botanical Brewing Sachet | `core:botanical_brewing_sachet` | `craft_botanical_brewing_sachet.png` |
 | <img src="sprites/items/craft_braided_wool_cord.png" width="48" height="48"> | Braided Wool Cord | `core:braided_wool_cord` | `craft_braided_wool_cord.png` |
+| <img src="sprites/items/bronze_ingot.png" width="48" height="48"> | Bronze Ingot | `core:bronze_ingot` | `bronze_ingot.png` |
 | <img src="sprites/items/craft_canvas_panel.png" width="48" height="48"> | Canvas Panel | `core:canvas_panel` | `craft_canvas_panel.png` |
 | <img src="sprites/items/craft_carbon_pigment.png" width="48" height="48"> | Carbon Pigment | `core:carbon_pigment` | `craft_carbon_pigment.png` |
 | <img src="sprites/items/craft_carved_bone_barb.png" width="48" height="48"> | Carved Bone Barb | `core:carved_bone_barb` | `craft_carved_bone_barb.png` |
@@ -431,6 +433,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/crude_knife.png" width="48" height="48"> | Crude Knife | `core:crude_knife` | `crude_knife.png` |
 | <img src="sprites/items/crude_lockpick.png" width="48" height="48"> | Crude Lockpick | `core:crude_lockpick` | `crude_lockpick.png` |
 | <img src="sprites/items/crafted_pick.png" width="48" height="48"> | Crude Metal Pickaxe | `core:crafted_pick` | `crafted_pick.png` |
+| <img src="sprites/items/armor_hammer.png" width="48" height="48"> | Delicate Armorsmith’s Hammer | `core:armor_hammer` | `armor_hammer.png` |
 | <img src="sprites/items/digging_stick.png" width="48" height="48"> | Digging Stick | `core:digging_stick` | `digging_stick.png` |
 | <img src="sprites/items/craft_felling_axe.png" width="48" height="48"> | Felling Axe | `core:felling_axe` | `craft_felling_axe.png` |
 | <img src="sprites/items/fiber_line.png" width="48" height="48"> | Fiber Fishing Line | `core:fiber_line` | `fiber_line.png` |
@@ -448,6 +451,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_carpenter_brace.png" width="48" height="48"> | Hand Drill | `core:carpenter_brace` | `craft_carpenter_brace.png` |
 | <img src="sprites/items/craft_wood_plane.png" width="48" height="48"> | Hand Plane | `core:wood_plane` | `craft_wood_plane.png` |
 | <img src="sprites/items/craft_heavy_quarry_pick.png" width="48" height="48"> | Heavy Pickaxe | `core:heavy_quarry_pick` | `craft_heavy_quarry_pick.png` |
+| <img src="sprites/items/smith_hammer.png" width="48" height="48"> | Heavy Smithing Hammer | `core:smith_hammer` | `smith_hammer.png` |
 | <img src="sprites/items/craft_horn_seam_needle.png" width="48" height="48"> | Horn Needle | `core:horn_seam_needle` | `craft_horn_seam_needle.png` |
 | <img src="sprites/items/craft_iron_adze.png" width="48" height="48"> | Iron Adze | `core:iron_adze` | `craft_iron_adze.png` |
 | <img src="sprites/items/craft_iron_chisel.png" width="48" height="48"> | Iron Chisel | `core:iron_chisel` | `craft_iron_chisel.png` |
@@ -479,6 +483,7 @@ The runtime atlas is `assets/atlases/items.png`; `assets/item_catalog.png` is th
 | <img src="sprites/items/craft_sinew_stripper.png" width="48" height="48"> | Sinew Stripper | `core:sinew_stripper` | `craft_sinew_stripper.png` |
 | <img src="sprites/items/craft_tracker_skinning_set.png" width="48" height="48"> | Skinning Kit | `core:tracker_skinning_set` | `craft_tracker_skinning_set.png` |
 | <img src="sprites/items/craft_antler_skinning_knife.png" width="48" height="48"> | Skinning Knife | `core:antler_skinning_knife` | `craft_antler_skinning_knife.png` |
+| <img src="sprites/items/smith_tongs.png" width="48" height="48"> | Smithing Tongs | `core:smith_tongs` | `smith_tongs.png` |
 | <img src="sprites/items/craft_root_lifting_spade.png" width="48" height="48"> | Spade | `core:root_lifting_spade` | `craft_root_lifting_spade.png` |
 | <img src="sprites/items/craft_splitting_maul.png" width="48" height="48"> | Splitting Maul | `core:splitting_maul` | `craft_splitting_maul.png` |
 | <img src="sprites/items/tempered_lockpick.png" width="48" height="48"> | Steel Lockpick | `core:tempered_lockpick` | `tempered_lockpick.png` |

@@ -405,16 +405,19 @@ def furnish_plan(plan, registry=None, actors=(), *, wings_only=False, aprons=())
     prefix = plan.uid + ":furnishing:"
     existing = {f.uid for f in plan.furniture}
     used = sum(uid.startswith(prefix) for uid in existing)
-    # Leave room for the two title-bearing fixtures in a full legacy hall.
-    retrofit = getattr(plan,"furnishing_version",0) == 2 and plan.function in ("market","prison")
-    budget = max(2 if retrofit else 0, catalog["maximum_additions"] - used)
+    from .trade_interiors import programs, fit_workplace
+    # A saved hall with a full decoration budget may still need its workstations.
+    retrofit = 0
+    if getattr(plan, "furnishing_version", 0) == 2 and not plan.floor_index:
+        retrofit = (2 if plan.function in ("market", "prison") else
+                    len(programs().get(plan.function, {}).get("once_per_floor", ())))
+    budget = max(retrofit, catalog["maximum_additions"] - used)
     if budget <= 0:
         return 0
     protected = [*_protected_routes(plan),*aprons]
     occupants = [InteriorRect(actor.x - ACTOR_RADIUS - 250, actor.y - ACTOR_RADIUS - 250,
                               (ACTOR_RADIUS + 250) * 2, (ACTOR_RADIUS + 250) * 2)
                  for actor in actors if actor.space_id == plan.uid]
-    from .trade_interiors import programs, fit_workplace
     if plan.function in programs() and not wings_only and plan.rooms:
         return fit_workplace(plan,registry,occupants,protected,budget)
     added = 0

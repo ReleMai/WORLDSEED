@@ -71,6 +71,18 @@ class ItemDatabaseTests(unittest.TestCase):
                 self.assertLessEqual(x+w,sheet.width,iid);self.assertLessEqual(y+h,sheet.height,iid)
                 self.assertIsNotNone(sheet.crop((x,y,x+w,y+h)).getchannel("A").getbbox(),iid)
 
+    def test_tongs_have_distinct_empty_and_loaded_icons(self):
+        paths = [ASSETS / "sprites" / "items" / "smith_tongs.png"]
+        paths.extend(ASSETS / "sprites" / "items" / "states" / f"smith_tongs_{state}.png"
+                     for state in ("crucible", "hot", "cold"))
+        variants = set()
+        for path in paths:
+            with Image.open(path) as sprite:
+                self.assertEqual(sprite.size, (64, 64))
+                self.assertEqual(sprite.getchannel("A").getextrema(), (0, 255))
+                variants.add(sprite.tobytes())
+        self.assertEqual(len(variants), len(paths))
+
     def test_readable_catalog_has_every_live_id_and_asset_once_in_database_order(self):
         text=(ASSETS/"ITEM_ATLAS.md").read_text(encoding="utf-8")
         rows=re.findall(r"\| `([^`]+)` \| `([a-z0-9_]+\.png)` \|",text)

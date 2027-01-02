@@ -630,6 +630,9 @@ class ResourceSystem:
             if pos.z < -1:
                 targets.add("deep_wall")
             minutes=adjust(self,pos,targets,out,minutes)
+            if t.gather_item=="core:copper_ore":
+                from .ore_quality import associated_tin
+                associated_tin(self.seed,pos,out)
             pretty=", ".join(f"{n} {self.registry.items[i].name.lower()}" for i,n in out.items())
             return True,f"You mine {pretty} from the wall.",minutes,out
         return False,"There is nothing harvestable there.",5,{}

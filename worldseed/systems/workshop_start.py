@@ -7,6 +7,7 @@ from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from worldseed.sim.commands import EquipCommand
 
+from . import smith_shop
 from .appearance import starting_gear
 from .civic_leagues import LEAGUES
 from .knowledge import OCCUPATION_KNOWLEDGE
@@ -19,6 +20,13 @@ COPPER = 30
 BASICS = ("stone_flake", "plant_cordage", "reclaim_plant_fiber", "crude_knife",
           "wicker_basket", "bandage", "splint", "craft_split_sound_wood")
 GEAR = starting_gear(ORIGIN)
+
+# Carry one ready charge and store spare metal and fuel in the household chest.
+SMITH_RESERVES = {
+    "core:iron_ore": 4, "core:copper_ore": 6, "core:tin_ore": 3, "core:coal": 8,
+    "core:steel_billet": 2, "core:iron_bloom": 2, "core:wood": 3, "core:hide": 3,
+    "core:leather": 3, "core:tool_handles": 2, "core:iron_pick": 1, "core:fiber": 3,
+}
 
 
 class NoFrontage(RuntimeError):
@@ -59,9 +67,14 @@ TRADES = (
           ("smoke_bass", "reed_rod", "twist_mixed_cord_line", "fishing_net", "craft_split_fish_fillets",
            "craft_rack_dried_fish", "craft_twisted_reed_line", "craft_jointed_fishing_rod")),
     Trade("Blacksmith", "smith", "mining", "hooded_forge",
-          (("stone_hammer", 1), ("stone_pick", 1), ("iron_ore", 2), ("coal", 2)),
+          (("smith_tongs", 1), ("smith_hammer", 1), ("armor_hammer", 1), ("wood", 1),
+           ("iron_ore", 2), ("coal", 6), ("fiber", 1), ("hide", 1), ("plant_cordage", 2),
+           ("tool_handles", 2), ("leather_scraps", 2)),
           ("iron_bloom", "copper_ingot", "lockpick", "iron_helmet", "craft_forge_fasteners",
-           "craft_rivet_set", "craft_claw_hammer", "craft_iron_chisel")),
+           "craft_rivet_set", "craft_claw_hammer", "craft_iron_chisel", "iron_pick", "iron_sword",
+           "steel_sword", "steel_helmet", "steel_pick", "craft_copper_sheet", "craft_shear_iron_offcuts",
+           "craft_draw_copper_wire", "iron_heater_shield", "greatsword", "sledgehammer", "greataxe",
+           "craft_smith_hammer", "craft_armor_hammer", "craft_smith_tongs")),
     Trade("Alchemist", "healer", "medicine", "herbalist_table",
           (("ceramic_pestle", 1), ("medicinal_herb", 3), ("berries", 1), ("yarrow", 1)),
           ("apothecary_tonic", "craft_bitter_herbal_extract", "craft_silverleaf_powder",
@@ -103,7 +116,11 @@ def _train(sim, trade):
     sim.crafting.sync_discoveries(inv)
     for item in GEAR.values():
         sim._equip(EquipCommand(sim.player_id, item))
-    for skill, floor in ((trade.skill, 4), ("crafting", 3)):
+    training = [(trade.skill, 4), ("crafting", 3)]
+    if trade.occupation == "smith":
+        training.extend([("smithing", 3), ("smelting", 3), ("toolsmithing", 2),
+                         ("armorsmithing", 2), ("bladesmithing", 2)])
+    for skill, floor in training:
         sim.state.player_skills[skill] = max(floor, sim.state.player_skills.get(skill, 0))
     for fact in OCCUPATION_KNOWLEDGE.get(trade.occupation, ()):
         sim.crafting.learn(fact)
@@ -182,6 +199,11 @@ def begin(sim, profession=None):
                  residents="1", capacity="1", rent="None",
                  tool=sim.registry.items["core:" + trade.kit[0][0]].name)
     notes["station:" + trade.station] = sim.registry.settlement_pieces[trade.piece].name
+    if trade.occupation == "smith":
+        chest = sim.interiors.container_for_furniture(plan.furniture[-1].uid)
+        chest.items.update(SMITH_RESERVES)
+        for key in smith_shop.COSTS:
+            notes["station:" + key.removesuffix("_piece")] = sim.registry.settlement_pieces[key].name
     if potter:
         notes["tool"] = notes["station:" + trade.station]
         notes["station:core:kiln"] = sim.registry.settlement_pieces["core:kiln_piece"].name
@@ -194,6 +216,9 @@ def begin(sim, profession=None):
         sim._message(f"Your home in {town.name} is ready. Shape your clay at the wheel, then fire it in the kiln.")
         return sim.player_pos
     sim._message(f"{trade.name} of {town.name} · You know {count} locals and have the guilds’ trust.")
+    if trade.occupation == "smith":
+        sim._message("Start at the smelter. Carry the crucible to the mold with tongs. Your chest holds extra ore and fuel.")
+        return sim.player_pos
     recipe = sim.registry.recipes[trade.first_recipe]
     sim._message(f"Your first job is ready. Open Crafting and choose {recipe.name}.")
     return sim.player_pos

@@ -138,7 +138,7 @@ class ThrowingTests(TestCase):
             return bench.work.contacts
         self.assertEqual(line((24,0)),line(reversed(range(25))))
 
-    def test_band_sweeps_both_ways_and_pauses_without_a_jump(self):
+    def test_band_keeps_moving_with_rib_lifted_and_resumes_without_a_jump(self):
         bench = ui.Bench(self.ctx,self.term)
         bench.grip = "clay"
         bench.speed_milli = 65000
@@ -152,16 +152,20 @@ class ThrowingTests(TestCase):
         self.assertLess(max(abs(a-b) for a,b in zip(samples,samples[1:])),650)
         self.assertEqual(len(bench.work.contacts),1)
         bench.grip = None
+        speed = bench.speed_milli
         bench.advance(3000)
         bench.contact((ui.AXIS+90,bench.top))
         bench.draw()
-        self.assertEqual((bench.pull_ms,bench.goal_milli),(10000,samples[-1]))
+        self.assertEqual(bench.speed_milli,speed)
+        self.assertEqual(bench.pull_ms,13000)
+        self.assertNotEqual(bench.goal_milli,samples[-1])
+        resumed = bench.goal_milli
         bench.grip = "clay"
         bench.last_point = None
         bench.contact(bench.point)
-        self.assertEqual(bench.work.band_at(bench.pull_ms)[1],samples[-1])
+        self.assertEqual(bench.work.band_at(bench.pull_ms)[1],resumed)
         bench.advance(20)
-        self.assertLess(abs(bench.goal_milli-samples[-1]),900)
+        self.assertLess(abs(bench.goal_milli-resumed),900)
         bench.begin(clay.POT)
         self.assertEqual((bench.pull_ms,bench.goal_milli),(0,samples[0]))
 
@@ -228,12 +232,17 @@ class ThrowingTests(TestCase):
         bench.grip = None
         bench.contact((ui.AXIS+90,bench.top))
         self.assertEqual(bench.work.targets(bench.band)[0],38)
-        self.assertEqual(bench.targets[0],53)  # Hover previews the rim without moving the paused band.
+        self.assertEqual(bench.targets[0],53)  # Hover alone consumes no time.
         bench.contact(point)
         self.assertEqual(bench.targets[0],53)
         bench.drive_key(pg.K_e,True)
         bench.advance(680)
         bench.drive_key(pg.K_e,False)
+        self.assertNotEqual(bench.goal,53)
+        while not bench.on_speed:
+            k = pg.K_e if bench.rpm<bench.goal else pg.K_q
+            bench.drive_key(k,True)
+            bench.drive_key(k,False)
         self.assertTrue(bench.on_speed)
         self.assertFalse(bench.work.steady)
         bench.grip = "clay"

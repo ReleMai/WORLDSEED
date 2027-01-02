@@ -165,7 +165,7 @@ class CraftingVariantTests(unittest.TestCase):
         self.assertEqual((rebuilt.material, rebuilt.components["gear"]["base"]), ("core:steel", output["name"]))
 
     @unittest.skipUnless(PygameTerminal.available(), "requires pygame-ce")
-    def test_workbench_keyboard_spends_selected_alloy_once(self):
+    def test_workbench_keyboard_cannot_bypass_the_anvil_with_an_alloy(self):
         term = PygameTerminal(800, 550)
         term.enter()
         self.addCleanup(term.restore)
@@ -186,10 +186,12 @@ class CraftingVariantTests(unittest.TestCase):
                 term.read_key = lambda: next(events)
                 ctx = SimpleNamespace(sim=sim,registry=self.registry,entities=sim.entities,player_id=sim.player_id)
                 _crafting_menu_graphical(ctx,term,initial_tab=tab,initial_station="core:forge")
-                self.assertEqual(commands,[CraftCommand(sim.player_id,SWORD,"bronze")],messages)
-                self.assertEqual(inv.items, {SWORD: 1})
-                item, = sim.state.artifacts.values()
-                self.assertEqual(item.material, "core:bronze")
+                self.assertEqual(commands,[],messages)
+                self.assertEqual(inv.items,stock)
+                self.assertFalse(sim.state.artifacts)
+                ok,reason=sim.crafting.can_craft(SWORD,inv,FORGE,preference="bronze")
+                self.assertFalse(ok)
+                self.assertIn("anvil",reason)
 
     def test_every_metal_pattern_preserves_other_parts_and_accepts_all_five_metals(self):
         supported = []

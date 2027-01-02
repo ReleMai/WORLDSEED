@@ -559,6 +559,13 @@ class Simulation:
             minute=int(self.clock.minute),position=(self.player_pos.x,self.player_pos.y,self.player_pos.z),
         )
         result=TickResult()
+        if (getattr(self.state,"smith_work",{}).get("stage") in ("carry","crucible") and
+                getattr(command,"actor",None)==self.player_id and not isinstance(command,(
+                SmithCommand,MoveCommand,WaitCommand,EnterInteriorCommand,ExitInteriorCommand,
+                UseInteriorStairsCommand,VerticalMoveCommand,InvestigateFurnitureCommand))):
+            result.chat_reply="Both hands hold the smithing tongs. Set the load down at its station first."
+            self._message(result.chat_reply)
+            return result
         if (getattr(command, "actor", None) is not None
                 and command.actor == getattr(self, "player_id", None)
                 and hauling.blocked(self.state, command, self.registry)):
@@ -670,6 +677,15 @@ class Simulation:
             self._message(self.interiors.exit());return result
         if isinstance(command,UseInteriorStairsCommand):
             self._message(self.interiors.use_stairs(command.stair_uid));return result
+        if isinstance(command,SmithCommand):
+            from worldseed.systems import smithing
+            result.chat_reply,duration=smithing.operate(self,command)
+            if duration:
+                self.turn+=1
+                self._advance_time(duration)
+                self._post_action()
+            self._message(result.chat_reply)
+            return result
         if isinstance(command,UseInteriorFurnitureCommand) and command.action in ("throw","fire","collect"):
             from worldseed.systems import pottery
             result.chat_reply, duration = pottery.operate(self,command)
@@ -2593,17 +2609,16 @@ class Simulation:
         # work can teach an item, satisfy an order or change pack weight.
         if outputs:
             inv = self.entities.get(command.actor, Inventory)
-            from worldseed.systems import meal_quality, mine_water, ore_quality
+            from worldseed.systems import meal_quality, ore_quality
             for iid, amount in outputs.items():
                 if command.actor == self.player_id and iid in ore_quality.RAW:
                     face = source
-                    grade = ore_quality.assay(self.economy.industry, self.seed, face, iid,
-                                              self.player_skill("mining"), mine_water.depth_at(self.state, self.player_pos))
+                    grade = ore_quality.mined_grade(self, inv, face, iid)
                     if (face.z < 0 and amount >= 3 and hash_u64(self.seed, "ore-boulder", face.x, face.y, face.z) % 2 == 0
                             and hauling.bulky_yield(self, "boulder", iid, amount-1, face, grade=grade)):
                         amount = 1
                     meal_quality.mark(self.state, "player", iid, amount, grade)
-                    self._message(f"{ore_quality.label(grade)} {self.registry.items[iid].name} · grade {grade}/100.")
+                    self._message(f"{ore_quality.label(grade)} {self.registry.items[iid].name} · {grade}% purity.")
                 inv.add(iid, amount)
                 # Bulky ore can remain at the face. Report only the packed portion.
                 result.events.append(GatheredEvent(command.actor,source,iid,amount))
@@ -2661,7 +2676,13 @@ class Simulation:
         # The excavated material is real output; ore-bearing rock yields ore,
         # ordinary strata yield stone. Aquifers are breached into local fluid.
         if dest.terrain.gather_item and dest.terrain.gather_amount>0:
-            inv.add(dest.terrain.gather_item,max(1,dest.terrain.gather_amount))
+            from worldseed.systems import meal_quality, ore_quality
+            debris = {dest.terrain.gather_item:max(1,dest.terrain.gather_amount)}
+            ore_quality.associated_tin(self.seed,below,debris)
+            for item,count in debris.items():
+                inv.add(item,count)
+                if item in ore_quality.RAW:
+                    meal_quality.mark(self.state,"player",item,count,ore_quality.mined_grade(self,inv,below,item))
         self.world.set_terrain(pos,'core:cave_mouth' if pos.z==0 else 'core:shaft')
         self.world.set_terrain(below,'core:shaft')
         if 'water_source' in dest.terrain.tags:
@@ -2710,6 +2731,10 @@ class Simulation:
         indoor=getattr(self,'interiors',None) is not None and self.interiors.player_presence() is not None
         bonus=0 if indoor else self.building.environmental_bonuses(self.player_pos).get('work_bonus',0)
         recipe=self.registry.recipes.get(cmd.recipe_id)
+        from worldseed.systems.smithing import manual
+        if reason:=manual(self.state,recipe,cmd.material_preference):
+            self._message(reason)
+            return 0
         stations=self._player_station_ids()
         if (not indoor and recipe and recipe.station and recipe.station not in stations
                 and not workshop_perks.rank_for(self.state,recipe.id,'portable')
@@ -3895,6 +3920,8 @@ class Simulation:
         for iid,n in list(inv.items.items()):pile.items[iid]=pile.items.get(iid,0)+n
         for iid in list(self.state.player_equipment.values()):pile.items[iid]=pile.items.get(iid,0)+1
         self.state.player_equipment.clear();self.state.player_equipped_artifacts.clear();self.state.player_wounds.clear();self.state.player_body_parts=trauma.healthy_parts()
+        if self.state.smith_work.get("stage") in ("crucible","carry"):
+            self.state.smith_work = {}
         self.state.player_hand_artifact = self.state.player_readied_weapon = self.state.player_held_tool = ""
         self.state.player_arrow = ""
         # A successor cannot inherit the deceased person's active illnesses.

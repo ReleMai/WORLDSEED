@@ -115,6 +115,13 @@ class InteriorWorkstationUITests(unittest.TestCase):
                 sim, plan, furniture, inv, messages = self.fixture(piece, inputs)
                 sim.state.player_discovered_recipes = [recipe_id]
                 sim.state.player_knowledge = ["tech:smelting"]
+                if recipe_id=="core:iron_bloom":
+                    Simulation._craft(sim, CraftCommand(sim.player_id, recipe_id))
+                    self.assertIn("smelter",messages[-1])
+                    self.assertEqual(inv.items,inputs)
+                    self.assertEqual(inv.count(output),0)
+                    # The legacy, pre-discovery forge still pays its original bill.
+                    sim.state.player_crafting_discovery_enabled=False
                 Simulation._craft(sim, CraftCommand(sim.player_id, recipe_id))
                 self.assertEqual(inv.count(output), 1, messages)
                 for item in inputs:

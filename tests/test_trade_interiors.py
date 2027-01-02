@@ -43,6 +43,8 @@ class TradeInteriorsTests(TestCase):
 
     def test_trade_specific_equipment(self):
         for kind,piece,count in (("mill","millstone",1),("bakery","bakery_oven",3),
+                                 ("smithy","forge",1),("smithy","anvil",1),("smithy","smelter",1),
+                                 ("smithy","ingot_mold",1),("smithy","quench_trough",1),
                                  ("weavery","loom",1),("prison","straw_pallet",2)):
             plan=self.home.floors(kind)[0]
             self.assertEqual([f.piece_id for f in plan.furniture].count("core:"+piece+"_piece"),count)

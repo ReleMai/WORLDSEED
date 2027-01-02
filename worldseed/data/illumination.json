@@ -8,6 +8,7 @@
     "core:hooded_forge_piece": {"radius": 5700, "intensity": 50100},
     "core:forge_piece": {"radius": 6200, "intensity": 53000},
     "core:kiln_piece": {"radius": 5100, "intensity": 47200},
+    "core:smelter_piece": {"radius": 3900, "intensity": 36700},
     "core:brazier_piece": {"radius": 4800, "intensity": 45000},
     "core:house_hearth_piece": {"radius": 4500, "intensity": 42000},
     "core:mine_lamp_post_piece": {"radius": 4500, "intensity": 42000}

@@ -10,7 +10,7 @@ CRAFT_NOTICE = 'Unique craft · '
 def craft_notice(piece):
     """A title is earned when rolled, never from an inspection or transfer."""
     mark = piece.components.get('gear', {})
-    if mark.get('origin') != 'craft' or mark.get('rarity') not in RARITIES[2:]:
+    if mark.get('origin') != 'craft' or not mark.get('named', mark.get('rarity') in RARITIES[2:]):
         return ''
     return f"{CRAFT_NOTICE}{piece.name} · {mark['rarity']} · Q{piece.quality}"
 
@@ -126,6 +126,7 @@ def valid_record(record):
     if (not isinstance(record, dict) or type(record.get('version')) is not int
             or record['version'] != 1 or record.get('origin') not in ORIGINS
             or record.get('rarity') not in RARITIES
+            or type(record.get('named', False)) is not bool
             or not isinstance(record.get('base'), str) or not record['base'].strip()):
         return False
     traits, bonuses = record.get('traits'), record.get('bonuses')

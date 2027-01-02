@@ -19,7 +19,8 @@ def native():
         for fn, count in ((lib.ws_rays_v1, 3), (lib.ws_watch_v1, 2)):
             fn.argtypes = [ct.c_void_p, ct.c_size_t] * count
             fn.restype = ct.c_int32
-        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2),('ws_pull_v2',2),('ws_wheel_band_v1',2)):
+        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2),('ws_pull_v2',2),('ws_wheel_band_v1',2),
+                              ('ws_charge_v1',2),('ws_smith_finish_v1',2),('ws_strike_v1',2)):
             fn = getattr(lib,symbol,None)
             if fn:
                 fn.argtypes = [ct.c_void_p,ct.c_size_t]*count

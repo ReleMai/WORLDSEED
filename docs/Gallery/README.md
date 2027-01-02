@@ -1,5 +1,9 @@
 # WORLDSEED gallery
 
+[![A hot sword on the anvil](../evidence/smithing/anvil.png)](smithing.md)
+
+**[From ore to edge](smithing.md)**   ·   Watch the smith cast a bar, hammer a blade in two heats and quench the sword. See the pottery wheel keep moving with the rib lifted.
+
 [![A Spiral Chalice on the wheel with all 25 rings steady](../evidence/throwing/sweep-finish.png)](throwing.md)
 
 **[The potter’s touch](throwing.md)**   ·   Follow the moving band with Q and E, check six pots in the kiln and follow a watch torch after dark.
@@ -10,6 +14,7 @@ Open an update for clips and stills. Expand technical notes for implementation d
 
 | Update | Films | GIFs | Images |
 | --- | ---: | ---: | ---: |
+| 2027-01-02 · [From ore to edge](smithing.md) | 2 | 0 | 13 |
 | 2027-01-02 · [The potter’s touch](throwing.md) | 4 | 0 | 16 |
 | 2027-01-02 · [The potter and the pickpocket](embers.md) | 3 | 0 | 11 |
 | 2027-01-01 · [Clay and company](clay.md) | 0 | 0 | 6 |

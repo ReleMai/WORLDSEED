@@ -4,11 +4,25 @@ from worldseed.systems.gear_slots import in_hand
 from worldseed.systems.gear_traits import CRAFT_NOTICE
 from worldseed.systems.gear_appearance import piece_for, worn_piece
 from worldseed.systems.quick_equipment import KEYS, slots
-from .field_style import CREAM, GOLD, diamond, face
+from .field_style import ART, CREAM, GOLD, diamond, face
 from .forester_hud import BRASS, MUTED, DEEP, DANGER, label, split
 from .gpu_hud import _icon, _button_key
 from .layout import event_line
 from .router import FIELD_MENUS, HUD_BUTTONS
+
+
+def _held_metal(owner,sim,iid,box):
+    from worldseed.systems.smith_shop import TONGS
+    from worldseed.systems import smith_heat, smithing
+    w = getattr(sim.state,"smith_work",{})
+    if iid!=TONGS or w.get("stage") not in smithing.IN_HAND:
+        return ""
+    heat = min(smith_heat.heat(w,sim.clock.minute))
+    state = "crucible" if w["stage"]=="crucible" else "hot" if heat>=smith_heat.WORKABLE else "cold"
+    sprite = owner._load_sprite(ART/f"sprites/items/states/smith_tongs_{state}.png",box.w-4,box.h-4)
+    if sprite is not None:
+        owner.screen.blit(sprite,sprite.get_rect(center=box.center))
+    return f"Tongs · {w['material'][5:]} · heat {heat} · " + smithing.GUIDE[w["stage"]]
 
 
 def _target(owner, box, token, title, detail):
@@ -182,7 +196,7 @@ def _equipment(owner, sim, equipment):
         active = bool(available and iid==held)
         _button(owner,box,active)
         piece = piece_for(sim.state,iid,carried=True) if available else None
-        if item:
+        if item and not _held_metal(owner,sim,iid,box):
             owner._draw_item_icon(iid,box.inflate(-4,-4),material=piece.material if piece else '')
         elif not iid:
             diamond(owner.pg,owner.screen,*box.center,3,(81,93,70))
@@ -224,8 +238,10 @@ def _equipment(owner, sim, equipment):
             desc = "Cart shafts · Click to park" if towing else ("Carcass" if cargo.startswith("body:") else cargo.title())+" · Right-click to place"
         elif iid in registry.items:
             piece = worn_piece(sim.state,'hand' if iid==held else 'offhand',iid)
-            owner._draw_item_icon(iid,box.inflate(-4,-4),material=piece.material if piece else '')
-            desc = (piece.name if piece else registry.items[iid].name)+" · Click for hand actions"
+            desc = _held_metal(owner,sim,iid,box)
+            if not desc:
+                owner._draw_item_icon(iid,box.inflate(-4,-4),material=piece.material if piece else '')
+                desc = (piece.name if piece else registry.items[iid].name)+" · Click for hand actions"
         badge = pg.Rect(box.x+1,box.y+1,15,15)
         screen.fill(DEEP,badge)
         label(owner,badge,side,12,GOLD)

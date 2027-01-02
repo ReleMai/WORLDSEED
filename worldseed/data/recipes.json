@@ -2208,6 +2208,76 @@
     "station": "core:forge"
   },
   {
+    "id": "core:craft_smith_tongs",
+    "name": "Smithing Tongs",
+    "inputs": {
+      "core:iron_bloom": 1
+    },
+    "outputs": {
+      "core:smith_tongs": 1
+    },
+    "minutes": 35,
+    "category": "metalworking",
+    "skill": "smithing",
+    "difficulty": 3,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:iron_bloom"
+    ],
+    "discovery_mode": "experiment",
+    "description": "Lock the long jaws around a hot crucible, ingot or workpiece. Carrying it occupies both hands.",
+    "station": "core:forge",
+    "knowledge": "tech:smelting"
+  },
+  {
+    "id": "core:craft_smith_hammer",
+    "name": "Heavy Smithing Hammer",
+    "inputs": {
+      "core:iron_bloom": 1,
+      "core:tool_handles": 1
+    },
+    "outputs": {
+      "core:smith_hammer": 1
+    },
+    "minutes": 35,
+    "category": "metalworking",
+    "skill": "smithing",
+    "difficulty": 3,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:iron_bloom",
+      "core:tool_handles"
+    ],
+    "discovery_mode": "experiment",
+    "description": "A weighty cross-peen for drawing out blades and forging sturdy tool heads.",
+    "station": "core:forge",
+    "knowledge": "tech:smelting"
+  },
+  {
+    "id": "core:craft_armor_hammer",
+    "name": "Delicate Armorsmith’s Hammer",
+    "inputs": {
+      "core:iron_bloom": 1,
+      "core:tool_handles": 1
+    },
+    "outputs": {
+      "core:armor_hammer": 1
+    },
+    "minutes": 35,
+    "category": "metalworking",
+    "skill": "smithing",
+    "difficulty": 3,
+    "tool_qualities": {},
+    "discovery_items": [
+      "core:iron_bloom",
+      "core:tool_handles"
+    ],
+    "discovery_mode": "experiment",
+    "description": "A small polished hammer for raising curved plates and smoothing thin armor without gouging it.",
+    "station": "core:forge",
+    "knowledge": "tech:smelting"
+  },
+  {
     "id": "core:craft_claw_hammer",
     "name": "Claw Hammer",
     "inputs": {

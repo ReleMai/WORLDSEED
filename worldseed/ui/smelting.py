@@ -1,0 +1,223 @@
+"""Local rehearsal. Only a completed pourable melt returns a command payload."""
+from worldseed.entities.components import Inventory
+from worldseed.systems import ore_quality, smelting as mix
+from .field_style import ART, INK, DEEP, GOLD, CREAM, RULE, TIDE, diamond
+from .pointer import WindowCloseRequested
+from .pottery import Bench, SIZE, TEAL, MUTED, CORAL, PANEL, sound
+from .smelter_art import hearth
+
+
+NAMES = ("Iron ore", "Washed iron", "Copper ore", "Copper granules", "Tin ore", "Coal")
+ICONS = ("iron_ore","craft_washed_ore_fragments","copper_ore","craft_copper_granules","tin_ore","coal")
+
+
+class Smelter(Bench):
+    def __init__(self, ctx, t):
+        self.ctx,self.t,self.pg,self.sim = ctx,t,t.pg,ctx.sim
+        self.canvas = t.pg.Surface(SIZE)
+        inv = ctx.sim.entities.get(ctx.player_id,Inventory)
+        self.available = tuple(inv.count(iid) for iid in mix.FEED)
+        self.sprites = {}
+        self.point = (-1,-1)
+        self.phase = 0
+        self.buttons = {}
+        self.reset()
+
+    def reset(self):
+        self.quantities = [0]*len(mix.FEED)
+        self.samples = []
+        self.firing = False
+        self.held = set()
+        self.press = None
+        self.drag = None
+        self.elapsed = 0
+
+    @property
+    def done(self):
+        return len(self.samples)==mix.STEPS
+
+    def sprite(self, index):
+        if index not in self.sprites:
+            tag = ICONS[index]
+            self.sprites[index] = self.pg.image.load(str(ART/"sprites/items"/(tag+".png")))
+        return self.sprites[index]
+
+    def advance(self, dt):
+        self.phase += dt/1000
+        if not self.firing or self.done:
+            return
+        self.elapsed += dt
+        pressure = int(self.pg.K_e in self.held or self.press=="pump")
+        pressure -= int(self.pg.K_q in self.held or self.press=="vent")
+        ticks = min(mix.STEPS,self.elapsed//mix.TICK)
+        self.samples.extend([pressure]*(ticks-len(self.samples)))
+
+    def add(self, i, delta):
+        if not self.firing:
+            limit = min(mix.LIMITS[i],self.available[i])
+            self.quantities[i] = max(0,min(limit,self.quantities[i]+delta))
+
+    def activate(self, key):
+        if key=="reset":
+            self.reset()
+        elif key in ("vent","pump"):
+            self.press = key
+        elif type(key) is int:
+            self.drag = key
+        elif isinstance(key,tuple):
+            self.add(*key)
+        elif key=="commit":
+            q = mix.preview(self.sim,self.quantities,self.samples)
+            if self.done and q.molten:
+                return (*self.quantities,*self.samples)
+            if not q.reason and (not self.firing or self.done):
+                self.samples.clear()
+                self.elapsed = 0
+                self.firing = True
+                sound(self.t,"kiln")
+
+    def contents(self, charge):
+        self.rect((26,69,366,401),DEEP,RULE)
+        self.text("FROM PACK",43,91,15,GOLD,bold=True)
+        self.text("LEFT",225,91,14,MUTED,"center")
+        self.text("CHARGE",324,91,15,GOLD,"center",True)
+        for i,(item,n,stock) in enumerate(zip(mix.FEED,self.quantities,self.available)):
+            y = 137+52*i
+            left = stock-n
+            row = self.rect((33,y-25,352,49),PANEL if n else INK)
+            self.canvas.blit(self.pg.transform.scale(self.sprite(i),(40,40)),(38,y-20))
+            self.text(NAMES[i],84,y-9,15,CREAM if stock else MUTED)
+            info = "Fuel" if i==5 else "None left"
+            if i<5 and left:
+                skip = n
+                for grade,qty in ore_quality.runs(self.sim.state,"player",item,stock):
+                    if skip<qty:
+                        info = f"Next  {grade}% pure"
+                        break
+                    skip -= qty
+            self.text(info,84,y+10,13,MUTED)
+            self.text(str(left),225,y,16,MUTED,"center")
+            self.button((i,-1),(268,y-17,34,34),"−",not self.firing and n>0)
+            self.text(str(n),325,y,18,GOLD if n else MUTED,"center",True)
+            enabled = not self.firing and left and n<mix.LIMITS[i]
+            self.button((i,1),(347,y-17,34,34),"+",enabled)
+            if enabled:
+                self.buttons[i] = self.pg.Rect(row.left,row.top,230,row.height)
+        self.text("Ore purity",43,447,16,MUTED)
+        self.text(f"{charge.grade}%" if charge.grade else "—",371,447,18,TEAL,"midright",True)
+
+    def readout(self,q):
+        self.rect((403,69,503,401),DEEP,GOLD if self.drag is not None else RULE)
+        self.canvas.blit(hearth(self,q,self.phase),(414,80))
+        label = f"{q.name.title()}   × {q.count}" if q.name else "Load the crucible"
+        self.text(label,425,332,21,GOLD,bold=True)
+        if q.name:
+            note = f"{100-q.tin}% Cu   ·   {q.tin}% Sn" if q.name in ("bronze","copper") else f"{self.quantities[-1]/q.count:g} coal per bar"
+            self.text(note,882,332,16,CREAM,"midright")
+        if not self.firing:
+            self.rect((424,355,459,1),RULE)
+            for i,line in enumerate(("Iron   ·   2 ore or 1 washed lot + 2 coal",
+                                     "Steel   ·   Use 4 coal per iron bar",
+                                     "Copper   ·   2 copper portions + 1 coal",
+                                     "Bronze   ·   Add tin to reach 10% Sn")):
+                self.text(line,425,374+i*25,16,TEAL if q.name and line.lower().startswith(q.name) else MUTED)
+            return
+        near = abs(q.heat-q.target)<=mix.WINDOW
+        self.text(f"{q.heat}°C",425,366,19,TEAL if near else CORAL,bold=True)
+        self.text(f"Aim for {q.target}°C   ·   {q.steady/10:.1f} s in range",882,366,16,MUTED,"midright")
+        self.rect((425,388,456,12),TIDE)
+        def x(value):
+            return 425+round((value-200)*456/1600)
+        a,b = x(q.target-mix.WINDOW),x(q.target+mix.WINDOW)
+        self.rect((a,388,b-a,12),TEAL)
+        diamond(self.pg,self.canvas,x(q.heat),394,10,GOLD)
+        self.text(f"Firing   ·   {len(self.samples)/10:.1f} / {mix.STEPS/10:.0f} s",425,425,16,CREAM)
+        self.text(f"{q.purity}% pure   ·   Quality {q.quality}",882,425,16,TEAL,"midright")
+        self.rect((425,445,456,5),TIDE)
+        self.rect((425,445,456*len(self.samples)//mix.STEPS,5),GOLD)
+
+    def draw(self):
+        self.buttons = {}
+        self.rect((0,0,*SIZE),INK,GOLD)
+        self.text("Smelter",26,36,31,GOLD,title=True)
+        for i,label in enumerate(("Charge","Fire","Lift")):
+            color = TEAL if i==int(self.firing)+int(self.done) else MUTED
+            diamond(self.pg,self.canvas,311+i*119,36,5,color)
+            self.text(label,325+i*119,36,17,color,bold=True)
+        self.button("close",(790,19,116,34),"Esc   Exit")
+        q = mix.preview(self.sim,self.quantities,self.samples)
+        self.contents(q)
+        self.readout(q)
+        active = self.firing and not self.done
+        hint = q.reason or "Hold E to heat. Ease off near the green band and vent with Q if needed."
+        hint_color = CREAM
+        if not any(self.quantities):
+            hint = "Drag ore into the crucible or use + and −. Look for tin in copper veins."
+        elif self.done:
+            hint = ("Lift with tongs and carry the hot crucible to the ingot mold." if q.molten
+                    else "Too cool to pour. Stoke the bellows longer on the next firing.")
+            hint_color = TEAL if q.molten else CORAL
+        elif active and q.heat>q.target+mix.WINDOW:
+            hint = "Too hot! Vent with Q. Prolonged overheating reduces purity."
+            hint_color = CORAL
+        elif active and q.molten:
+            hint = "In range. Tap E to keep the heat steady. Vent with Q if it rises too far."
+            hint_color = TEAL
+        self.text(hint,466,497,17,hint_color,"center")
+        self.button("reset",(26,529,126,47),"Clear",any(self.quantities))
+        for i,(key,caption,code) in enumerate((("vent","Q   Vent",self.pg.K_q),("pump","E   Bellows",self.pg.K_e))):
+            held = self.press==key or code in self.held
+            self.button(key,(196+i*192,529,178,47),caption,active,held)
+        caption = "Firing…" if active else "Light fire"
+        if self.done:
+            caption = "Lift crucible" if q.molten else "Fire again"
+        self.button("commit",(632,529,274,47),caption,not active and not q.reason,True)
+        if self.drag is not None:
+            sprite = self.pg.transform.scale(self.sprite(self.drag),(52,52))
+            self.canvas.blit(sprite,sprite.get_rect(center=self.point))
+        return self.canvas
+
+
+def play(ctx,t):
+    pg = t.pg
+    bench = Smelter(ctx,t)
+    box = pg.Rect(0,0,*SIZE).fit(t.screen.get_rect().inflate(-12,-12))
+    if box.w>1165:
+        box.size = (1165,753)
+    box.center = t.screen.get_rect().center
+    saved, clock = t.screen.copy(),pg.time.Clock()
+    try:
+        while True:
+            bench.advance(clock.tick(45))
+            t.screen.blit(pg.transform.smoothscale(bench.draw(),box.size),box)
+            pg.display.flip()
+            for event in pg.event.get():
+                if event.type in (pg.WINDOWCLOSE,pg.QUIT):
+                    raise WindowCloseRequested
+                if event.type in (pg.WINDOWFOCUSLOST,pg.WINDOWRESIZED,pg.VIDEORESIZE):
+                    pg.event.post(event)
+                    return None
+                if event.type==pg.KEYDOWN and event.key==pg.K_ESCAPE:
+                    return None
+                if event.type in (pg.KEYDOWN,pg.KEYUP) and event.key in (pg.K_q,pg.K_e):
+                    (bench.held.add if event.type==pg.KEYDOWN else bench.held.discard)(event.key)
+                if event.type not in (pg.MOUSEBUTTONDOWN,pg.MOUSEMOTION,pg.MOUSEBUTTONUP):
+                    continue
+                if event.type!=pg.MOUSEMOTION and event.button!=1:
+                    continue
+                point = tuple(round((v-o)*d/w) for v,o,d,w in zip(event.pos,box.topleft,SIZE,box.size))
+                bench.point = point
+                if event.type==pg.MOUSEBUTTONDOWN:
+                    key = next((k for k,r in bench.buttons.items() if r.collidepoint(point)),None)
+                    if key=="close":
+                        return None
+                    payload = bench.activate(key)
+                    if payload:
+                        return payload
+                elif event.type==pg.MOUSEBUTTONUP:
+                    if bench.drag is not None and pg.Rect(403,69,503,240).collidepoint(point):
+                        bench.add(bench.drag,1)
+                    bench.drag = bench.press = None
+    finally:
+        t.screen.blit(saved,(0,0))
+        pg.display.flip()

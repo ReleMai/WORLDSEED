@@ -3,16 +3,18 @@ from collections import Counter
 from worldseed.core.rng import hash_u64
 from .artifacts import transfer_inventory_metadata
 from .household_economy import record_work_trade
+from .smith_shop import ARMOR_HAMMER, HAMMER, TONGS
 
 
 def _ids(names):
     return tuple("core:" + i for i in names.split())
 
 
-GOODS = _ids("wooden_bowl clay_pot bone_needle soap leather_hood walking_boot linen_shirt "
-             "herbal_tonic jointed_fishing_rod harvest_sickle felt_cap woven_cloth leather_vest "
-             "wood_round_shield iron_helmet steel_helmet steel_sword iron_pick steel_pick "
-             "counting_vest alder_robe")
+SMITH_TOOLS = (TONGS, HAMMER, ARMOR_HAMMER)
+COMMON_GOODS = _ids("wooden_bowl clay_pot bone_needle soap leather_hood walking_boot linen_shirt "
+                    "herbal_tonic jointed_fishing_rod harvest_sickle felt_cap woven_cloth leather_vest")
+GOODS = SMITH_TOOLS + COMMON_GOODS + _ids(
+    "wood_round_shield iron_helmet steel_helmet steel_sword iron_pick steel_pick counting_vest alder_robe")
 MEALS = _ids("bread hearth_root_stew berry_barley_bun bean_crispbread smoked_fish twice_baked_rusk milk egg "
              "wheat turnip beans carrot")
 SUPPLIES = _ids("wood iron_ore iron_bloom coal leather hide flour fiber steel_billet plant_cordage")
@@ -30,14 +32,16 @@ def founding_stock(town, registry, seed):
             iid = "core:" + item
             if iid in registry.items:
                 town.stocks[iid] = town.stocks.get(iid, 0) + units
-    for i, iid in enumerate(GOODS):
+    for iid in GOODS:
         if iid not in registry.items:
             continue
-        if i >= 13 and not town.is_capital:
+        if iid not in COMMON_GOODS and not town.is_capital:
             continue
         if not town.is_capital and hash_u64(seed, "market-stock", town.uid, iid)%100 > town.founding_prosperity:
             continue
-        quantity = max(1, lots//2) if i >= 13 else lots
+        quantity = lots if iid in COMMON_GOODS else max(1, lots//2)
+        if iid in SMITH_TOOLS:
+            quantity = max(2, quantity)
         town.stocks[iid] = town.stocks.get(iid, 0) + quantity
 
 

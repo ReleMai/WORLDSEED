@@ -5,6 +5,10 @@
   "interiors": {
     "core:pottery_wheel_piece": "assets/sprites/interiors/pottery_wheel.png",
     "core:kiln_piece": "assets/sprites/interiors/kiln.png",
+    "core:smelter_piece": "assets/sprites/interiors/smelter.png",
+    "core:ingot_mold_piece": "assets/sprites/interiors/ingot_mold.png",
+    "core:anvil_piece": "assets/sprites/interiors/anvil.png",
+    "core:quench_trough_piece": "assets/sprites/interiors/quench_trough.png",
     "core:butcher_table_piece": "assets/sprites/interiors/butcher_table.png",
     "core:cutting_board_piece": "assets/sprites/interiors/cutting_board.png",
     "core:hospital_bed_piece": "assets/sprites/interiors/hospital_bed.png",

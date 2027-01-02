@@ -72,3 +72,17 @@ class SalesFloorTests(TestCase):
         self.assertTrue(all(o.container==room.uid for o in offers))
         for iid, qty in room.items.items():
             self.assertEqual(qty+self.town.stocks[iid],12)
+
+    def test_capital_smith_tools_move_from_real_stocks_to_the_counter_once(self):
+        from worldseed.systems import merchant_counters, smith_shop
+        self.town.is_capital = True
+        merchant_counters.founding_stock(self.town, self.sim.registry, self.sim.seed)
+        initial = dict(self.town.stocks)
+        plan = self.prepare("market")
+        room = self.sim.interiors._storage_by_space[plan.uid][plan.uid + ":furnishing:market_stock"]
+        for iid in (smith_shop.TONGS, smith_shop.HAMMER, smith_shop.ARMOR_HAMMER):
+            self.assertGreater(room.items[iid], 0)
+            self.assertEqual(room.items[iid] + self.town.stocks[iid], initial[iid])
+        remaining = dict(self.town.stocks)
+        self.sim.interiors._furnish_prepared([plan])
+        self.assertEqual(remaining, self.town.stocks)

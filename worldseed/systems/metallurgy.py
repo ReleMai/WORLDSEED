@@ -23,7 +23,7 @@ class MetallurgySystem:
     metal without metadata is treated as a generic 50-quality batch when consumed.
     """
 
-    METAL_ITEMS = {"core:iron_bloom", "core:steel_billet", "core:copper_ingot"}
+    METAL_ITEMS = {"core:iron_bloom", "core:steel_billet", "core:copper_ingot", "core:bronze_ingot"}
 
     def __init__(self, state: LivingWorldState, registry: ContentRegistry, seed: bytes) -> None:
         self.state = state
@@ -179,8 +179,8 @@ class MetallurgySystem:
         if to_owner == "player":
             if item_id == "core:steel_billet":
                 self._create_batch(item_id, to_owner, "core:steel", 1800, 25, 8, 72, 58, minute, ["market stock"])
-            elif item_id == "core:copper_ingot":
-                self._create_batch(item_id, to_owner, "core:copper", 1800, 25, 0, 72, 56, minute, ["market stock"])
+            elif item_id in ("core:copper_ingot","core:bronze_ingot"):
+                self._create_batch(item_id, to_owner, self.registry.items[item_id].material, 1800, 25, 0, 72, 56, minute, ["market stock"])
             else:
                 self._create_batch(item_id, to_owner, "core:iron", 2000, 25, 3, 68, 52, minute, ["market stock"])
 
@@ -204,9 +204,11 @@ class MetallurgySystem:
         rows = self.batches(owner, item_id)
         if rows:
             return rows[-1]
-        material = "core:steel" if item_id == "core:steel_billet" else "core:copper" if item_id == "core:copper_ingot" else "core:iron"
-        mass = 1800 if item_id in {"core:steel_billet", "core:copper_ingot"} else 2000
-        carbon = 8 if item_id == "core:steel_billet" else 0 if item_id == "core:copper_ingot" else 3
+        material = "core:steel" if item_id == "core:steel_billet" else "core:iron"
+        if item_id in ("core:copper_ingot","core:bronze_ingot"):
+            material = self.registry.items[item_id].material
+        mass = 2000 if material == "core:iron" else 1800
+        carbon = 8 if material == "core:steel" else 3 if material == "core:iron" else 0
         return MetalBatchState("generic", item_id, owner, material, mass, 25, carbon, 65, 50, 0, 0, ["legacy/generic"])
 
     def _take_batch(self, item_id: str, owner: str) -> MetalBatchState:

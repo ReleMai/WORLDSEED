@@ -1704,6 +1704,24 @@ class GPUPrimaryNavigationTests(unittest.TestCase):
 
 
 class HandBarTests(unittest.TestCase):
+    def test_tongs_change_in_both_hands_as_the_work_cools(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from worldseed.ui.field_controls import _held_metal
+        from worldseed.systems.smith_shop import TONGS
+        work={"stage":"crucible","last":0,"heat":[100]*16,"material":"core:iron"}
+        sim=SimpleNamespace(state=SimpleNamespace(smith_work=work),clock=SimpleNamespace(minute=0))
+        owner=Mock()
+        owner._load_sprite.return_value=None
+        box=SimpleNamespace(w=40,h=40)
+        for stage,minute,icon in (("crucible",0,"crucible"),("carry",1,"hot"),("carry",50,"cold")):
+            work["stage"]=stage
+            sim.clock.minute=minute
+            self.assertIn("iron",_held_metal(owner,sim,TONGS,box))
+            self.assertEqual(owner._load_sprite.call_args[0][0].name,f"smith_tongs_{icon}.png")
+        work["stage"]="anvil"
+        self.assertFalse(_held_metal(owner,sim,TONGS,box))
+
     def test_hands_follow_shortcuts_without_clipping(self):
         from worldseed.ui.layout import gear_layout
         for width,height in ((640,480),(1280,720),(1920,1080)):

@@ -3242,6 +3242,10 @@ def _world_context_menu(ctx:GameContext,term:Terminal,target:WorldPos,*,building
     if choice=='use_fixture' and fixture_station in WORKSHOP_PROFILES:
         from worldseed.systems import pottery
         piece=physical.fixture_piece_id
+        from worldseed.systems.smithing import STATIONS
+        if piece in STATIONS:
+            from worldseed.ui.smithing import play
+            return play(ctx,term,pottery.fixture_uid(physical,piece)) or UI_BACK
         if piece in (pottery.WHEEL,pottery.KILN):
             from worldseed.ui.pottery import play
             action="throw" if piece==pottery.WHEEL else "fire"
@@ -5343,6 +5347,9 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
             rows.insert(0, ("throw","Throw clay · choose a pattern"))
         elif furniture.piece_id == pottery.KILN:
             rows.insert(0, ("fire","Open kiln · load, check or collect pottery"))
+        from worldseed.systems.smithing import STATIONS
+        if furniture.piece_id in STATIONS:
+            rows.insert(0,("smith",STATIONS[furniture.piece_id]))
         if sim.interiors.can_rearrange(furniture):rows.append(('move',f'Reposition {label} freely'))
     from worldseed.systems import remains, aftermath
     from worldseed.ui import combat_result
@@ -5409,6 +5416,9 @@ def _interior_context_menu(ctx,term,x:int,y:int,object_kind:str='',object_uid:st
     while True:
         choice=_select(term,nav.current.title,rows,state=nav.current,
                        subtitle='Objects use their actual position and outline.',presentation='world_context')
+        if choice=="smith" and choice in dict(rows):
+            from worldseed.ui.smithing import play
+            return play(ctx,term,furniture) or UI_BACK
         if choice in ("throw","fire") and choice in dict(rows):
             from worldseed.ui.pottery import play
             return play(ctx,term,furniture,choice) or UI_BACK

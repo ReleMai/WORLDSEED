@@ -11,8 +11,8 @@ from tests.test_homestead_safety import prepared_engine
 from worldseed import app
 from worldseed.entities.components import Inventory
 from worldseed.persistence.validation import validate_sim_state
-from worldseed.sim.commands import CraftCommand, StoreCommand
-from worldseed.systems import workshop_home, workshop_start
+from worldseed.sim.commands import CraftCommand, SmithCommand, StoreCommand
+from worldseed.systems import smith_shop, workshop_home, workshop_start
 from worldseed.systems.civic_leagues import LEAGUES
 from worldseed.systems.homestead_blueprints import doorway, footprint
 from worldseed.systems.interiors import placement_clear, position_clear, exit_reachable
@@ -32,6 +32,30 @@ def street(sim):
 
 
 class WorkshopStartTests(unittest.TestCase):
+    def test_blacksmith_can_start_tools_weapons_and_armor_without_fetching_fittings(self):
+        from worldseed.systems import home_furnishings, smithing, smith_patterns
+        sim, _ = prepared_engine(self)
+        sim.state.player_origin = "workshop"
+        sim.state.player_crafting_discovery_enabled = True
+        inv = sim.entities.get(sim.player_id, Inventory)
+        inv.items.clear()
+        street(sim)
+        workshop_start.begin(sim, "Blacksmith")
+        for iid in (smith_shop.HAMMER, smith_shop.ARMOR_HAMMER, smith_shop.TONGS):
+            self.assertEqual(inv.count(iid), 1)
+        self.assertEqual(inv.count("core:coal"), 6)  # one smelt, initial heat, three reheats
+        patterns = smith_patterns.patterns(sim)
+        for rid in ("core:iron_pick", "core:iron_sword", "core:iron_helmet",
+                    "core:craft_smith_tongs", "core:craft_smith_hammer", "core:craft_armor_hammer"):
+            billet = {"material": "core:iron", "item": "core:iron_bloom"}
+            self.assertEqual(smithing.requirements(sim, billet, patterns[rid]), "", rid)
+        catalog = home_furnishings.catalog(sim.registry)
+        for fixture in (smith_shop.SMELTER, smith_shop.MOLD, smith_shop.FURNACE, smith_shop.ANVIL, smith_shop.TROUGH):
+            self.assertTrue(catalog[fixture])
+            for iid, count in catalog[fixture].items():
+                self.assertIn(iid, sim.registry.items)
+                self.assertGreater(count, 0)
+
     def test_seed_selects_all_five_independently_of_order_and_town(self):
         cases = {b"mint":"Carpenter", b"workshop":"Fisherman", b"copper":"Blacksmith",
                  b"oak":"Alchemist", b"wheat":"Farmer"}
@@ -57,12 +81,15 @@ class WorkshopStartTests(unittest.TestCase):
                 self.assertEqual(sim.state.door_security[plan.door_uid].owner_uid, "player")
                 self.assertIn(doorway(site)[1][:2], road.polyline)
                 self.assertFalse({xy[:2] for xy in footprint(site)}.intersection(road.polyline))
+                smith = trade.occupation == "smith"
+                extra = [smith_shop.SMELTER, smith_shop.MOLD, smith_shop.ANVIL, smith_shop.TROUGH] if smith else []
                 self.assertEqual([f.piece_id for f in plan.furniture],
-                                 [trade.piece, "core:single_bed_piece", "core:house_chest_piece"])
+                                 [trade.piece, "core:single_bed_piece", *extra, "core:house_chest_piece"])
                 stores = [sim.interiors.container_for_furniture(f.uid) for f in plan.furniture]
-                self.assertEqual(stores[:2], [None, None])
+                self.assertEqual(stores[:-1], [None] * (len(stores)-1))
                 chest = stores[-1]
-                self.assertEqual((chest.owner, chest.items), ("player", {}))
+                supplies = workshop_start.SMITH_RESERVES if smith else {}
+                self.assertEqual((chest.owner, chest.items), ("player", supplies))
                 for f in plan.furniture:
                     self.assertEqual(sim.interiors.furniture_use_status(f.uid), "available")
                 self.assertEqual(sim.state.player_equipment, workshop_start.GEAR)
@@ -75,14 +102,19 @@ class WorkshopStartTests(unittest.TestCase):
                 self.assertEqual(validate_sim_state(sim.state.to_dict()), [])
                 with patch.object(sim,"_advance_time"),patch.object(sim,"_post_action"):
                     sim.execute(StoreCommand(sim.player_id,"core:copper_coin",1,chest.uid))
-                self.assertEqual(chest.items, {"core:copper_coin":1})
+                self.assertEqual(chest.items, {**supplies, "core:copper_coin":1})
                 saved, _ = reload_engine(self,sim,db)
                 self.assertEqual(saved.state.player_languages[town.culture_id],100)
                 self.assertEqual(saved.interiors.current_plan().furniture,plan.furniture)
                 self.assertEqual(saved.state.player_equipment,workshop_start.GEAR)
                 data = report(saved,site["uid"],plan=saved.interiors.current_plan())
                 self.assertIn(("Resident’s trade",trade.name,""), data["tabs"]["work"])
-                self.assertIn(("Contents","Empty",""), data["tabs"]["belongings"])
+                if smith:
+                    self.assertCountEqual(data["tabs"]["belongings"][1:], [
+                        ("Stored", f"{qty} × {saved.registry.items[iid].name}", iid)
+                        for iid, qty in supplies.items()])
+                else:
+                    self.assertIn(("Contents","Empty",""), data["tabs"]["belongings"])
                 self.assertEqual(saved.interiors.container_for_furniture(plan.furniture[-1].uid).items,chest.items)
                 pack = saved.entities.get(saved.player_id, Inventory)
                 self.assertEqual(pack.count("core:copper_coin"),29)
@@ -102,7 +134,18 @@ class WorkshopStartTests(unittest.TestCase):
                         saved.execute(shortcut(saved.state,pack,saved.registry,saved.player_id,'1'))
                         self.assertEqual(in_hand(saved.state),'core:stone_knife')
                     saved.execute(CraftCommand(saved.player_id,trade.first_recipe))
-                self.assertIn("complete",saved.log[-1].message)
+                if smith:
+                    self.assertIn("smelter", saved.log[-1].message.lower())
+                    smelter = saved.interiors.current_plan().furniture[2]
+                    with patch.object(app, "_select", return_value="smith"), patch("worldseed.ui.smithing.play") as play:
+                        app._interior_context_menu(ctx, None, smelter.x, smelter.y, "furniture", smelter.uid)
+                        play.assert_called_once_with(ctx, None, smelter)
+                    with patch.object(saved, "_advance_time"), patch.object(saved, "_post_action"):
+                        saved.execute(SmithCommand(saved.player_id, smelter.uid, "smelt",
+                                                   payload=(2, 0, 0, 0, 0, 2) + (1,) * 80))
+                    self.assertEqual(saved.state.smith_work["stage"], "crucible")
+                else:
+                    self.assertIn("complete",saved.log[-1].message)
                 with self.assertRaises(ValueError):
                     workshop_start.begin(saved)
                 for turn in range(4):

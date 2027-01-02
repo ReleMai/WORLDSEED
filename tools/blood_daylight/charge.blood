@@ -1,0 +1,53 @@
+namespace ws_daylight
+
+// Replay an eight-second bellows trace, allowing partial traces for preview.
+@export("ws_charge_v1")
+pub fn charge(row: [i32], mut out: [i32]) -> i32 {
+    if row.len() < 7 || row.len() > 87 || out.len() != 5 { return 1 }
+    let metal = row[0]
+    let grade = row[1]
+    let tin = row[2]
+    let fuel = row[3]
+    let count = row[4]
+    let skill = row[5]
+    let skim = row[6]
+    if metal < 0 || metal > 3 || grade < 0 || grade > 100 || tin < 0 || tin > 100 ||
+       fuel < 1 || fuel > 12 || count < 1 || count > 3 || skill < 0 || skill > 12 ||
+       skim < 0 || skim > 12 { return 2 }
+    let target = if metal == 0 { 1580 } else if metal == 1 { 1510 } else if metal == 2 { 1130 } else { 1080 }
+    let ideal = count * (if metal == 0 { 2 } else if metal == 1 { 4 } else { 1 })
+    let penalty = (if fuel > ideal { fuel-ideal } else { ideal-fuel }) * 9 / count
+    if metal == 3 {
+        penalty = penalty + 3*(if tin > 10 { tin-10 } else { 10-tin })
+    }
+    let heat = 350i32
+    let steady = 0i32
+    let scale = 0i32
+    for i in 0..(row.len()-7) {
+        let p = row[i+7]
+        if p < -1 || p > 1 { return 2 }
+        heat = heat + 42*p + (if heat < target-100 { 6 } else { -8 }) + (i.to_i32()/10%3-1)*4
+        if heat < 250 { heat = 250 }
+        if heat > target+190 { heat = target+190 }
+        if heat >= target-65 && heat <= target+65 { steady = steady+1 }
+        if heat > target+110 { scale = scale+1 }
+    }
+    let purity = 30 + skim + grade*3/5 + (if steady > 40 { 40 } else { steady })/4 - penalty/2 - scale/3
+    if purity < 1 { purity = 1 }
+    if purity > 100 { purity = 100 }
+    let quality = (purity*2+grade)/3 + skill - penalty/2 - (if steady < 36 { 36-steady } else { 0 })/2
+    out[0] = target
+    out[1] = heat
+    out[2] = steady
+    out[3] = purity
+    out[4] = if quality < 1 { 1 } else if quality > 100 { 100 } else { quality }
+    0
+}
+
+test "charge keeps different melts separate" {
+    let out: [i32; 5] = [0; 5]
+    assert charge([3,70,10,1,1,0,2,1], mut out) == 0
+    assert out[0] == 1080 && out[1] == 394 && out[3] == 74
+    assert charge([1,80,0,4,1,1,0,2], mut out) == 2
+    assert charge([1,80,0,4,1,1,0], mut out) == 0 && out[0] == 1510
+}

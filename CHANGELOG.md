@@ -1,5 +1,11 @@
 # WORLDSEED changes
 
+## In development · From ore to edge
+
+- [Try the Blacksmith workshop](docs/Updates/2027-01-02-Smithing.md). Balance ore, tin and fuel, work the bellows, pour into the mold and heat stock in the furnace. Tongs occupy both hands during each transfer.
+- Choose from 81 illustrated patterns. Time each blow for the section under the hammer. Reheat cold metal to avoid fractures. The final quench sets quality and gear stats. Skilled weapon and armor smiths can learn the matching naming talent.
+- A lifted pottery rib now stops pressure while the green speed target keeps moving. [Watch both minigames](docs/Gallery/smithing.md).
+
 ## In development · The potter’s touch
 
 - [Watch the wheel, kiln and night patrol](docs/Gallery/throwing.md). Drag to shape the clay while using **Q** to slow the wheel and **E** to speed it up. The green target sweeps back and forth as you pull, easing between the foot, wall and rim. Higher Pottery skill reduces drag and softens the swings. The rib angle and moisture adjust automatically.

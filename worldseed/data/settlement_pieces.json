@@ -1886,6 +1886,96 @@
     "materialization_family": "furniture"
   },
   {
+    "id": "core:smelter_piece",
+    "name": "Crucible Smelter",
+    "category": "workshop",
+    "layer": "structure",
+    "glyph": "W",
+    "tags": [
+      "smelter",
+      "smithy",
+      "station"
+    ],
+    "room_tags": [
+      "smithy"
+    ],
+    "settlement_roles": [
+      "industrial"
+    ],
+    "material": "mixed",
+    "passable": false,
+    "blocks_sight": false,
+    "enclosure_role": "",
+    "workplace_role": "",
+    "interior_allowed": true,
+    "exterior_allowed": false,
+    "road_access_required": false,
+    "support_strength": 0,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "workshop"
+  },
+  {
+    "id": "core:ingot_mold_piece",
+    "name": "Ingot Mold",
+    "category": "workshop",
+    "layer": "structure",
+    "glyph": "W",
+    "tags": [
+      "ingot_mold",
+      "smithy",
+      "station"
+    ],
+    "room_tags": [
+      "smithy"
+    ],
+    "settlement_roles": [
+      "industrial"
+    ],
+    "material": "mixed",
+    "passable": false,
+    "blocks_sight": false,
+    "enclosure_role": "",
+    "workplace_role": "",
+    "interior_allowed": true,
+    "exterior_allowed": false,
+    "road_access_required": false,
+    "support_strength": 0,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "workshop"
+  },
+  {
+    "id": "core:quench_trough_piece",
+    "name": "Quenching Trough",
+    "category": "workshop",
+    "layer": "structure",
+    "glyph": "W",
+    "tags": [
+      "quench_trough",
+      "smithy",
+      "station"
+    ],
+    "room_tags": [
+      "smithy"
+    ],
+    "settlement_roles": [
+      "industrial"
+    ],
+    "material": "mixed",
+    "passable": false,
+    "blocks_sight": false,
+    "enclosure_role": "",
+    "workplace_role": "",
+    "interior_allowed": true,
+    "exterior_allowed": false,
+    "road_access_required": false,
+    "support_strength": 0,
+    "comfort": 0,
+    "work_bonus": 0,
+    "materialization_family": "workshop"
+  },
+  {
     "id": "core:forge_piece",
     "name": "Forge",
     "category": "workshop",

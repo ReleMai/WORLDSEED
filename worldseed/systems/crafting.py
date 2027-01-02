@@ -380,6 +380,9 @@ class CraftingSystem:
             from .craft_projects import resume_blocker
             reason=resume_blocker(self,recipe_id,job,inv,nearby_structures)
             return [reason] if reason else []
+        from .smithing import manual
+        if reason:=manual(self.state,r,preference):
+            return [reason]
         try:r=batch_recipe(r,batches)
         except ValueError as error:return [str(error)]
         if known is None:
@@ -409,6 +412,9 @@ class CraftingSystem:
     def can_craft(self,recipe_id:str,inv:Inventory,nearby_structures:set[str],*,preference="auto")->tuple[bool,str]:
         r=self.registry.recipes.get(recipe_id)
         if not r:return False,"Unknown recipe."
+        from .smithing import manual
+        if reason:=manual(self.state,r,preference):
+            return False,reason
         if preference not in variants.PRIORITIES and preference not in variants.options(r,self.registry):
             return False,"Invalid material for this pattern."
         if not self.recipe_is_discovered(recipe_id):return False,"You have not discovered that recipe yet."
@@ -516,10 +522,15 @@ class CraftingSystem:
         lines.extend(notice for piece in made if (notice := craft_notice(piece)))
         return True,"\n".join(lines),minutes
 
-    def can_craft_design(self,design_id:str,choices:dict[str,str],inv:Inventory,nearby_structures:set[str])->tuple[bool,str]:
+    def can_craft_design(self,design_id:str,choices:dict[str,str],inv:Inventory,nearby_structures:set[str],*,creator="player")->tuple[bool,str]:
         d=self.registry.designs.get(design_id)
         if not d:return False,"Unknown component design."
         if d.knowledge and d.knowledge not in self.state.player_knowledge:return False,f"You lack knowledge: {d.knowledge}."
+        if creator=="player" and self.state.player_crafting_discovery_enabled and d.station=="core:forge":
+            from .smith_patterns import METALS
+            primary = d.components[d.primary_component].get(choices.get(d.primary_component), {})
+            if primary.get("material") in METALS:
+                return False,"Heat the stock in a furnace and choose this modular design at an anvil."
         if d.station and d.station not in nearby_structures:return False,f"Requires {self.registry.structures[d.station].name}."
         costs={}
         for slot,options in d.components.items():
@@ -530,7 +541,7 @@ class CraftingSystem:
         return True,""
 
     def craft_design(self,design_id:str,choices:dict[str,str],inv:Inventory,nearby_structures:set[str],minute:int=0,creator:str='player',*,reserve_minutes=0)->tuple[bool,str,int]:
-        ok,why=self.can_craft_design(design_id,choices,inv,nearby_structures)
+        ok,why=self.can_craft_design(design_id,choices,inv,nearby_structures,creator=creator)
         if not ok:return False,why,0
         d=self.registry.designs[design_id]
         if set(choices)!=set(d.components):

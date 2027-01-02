@@ -1,0 +1,31 @@
+namespace ws_daylight
+
+@export("ws_strike_v1")
+pub fn strike(v: [i32], mut out: [i32]) -> i32 {
+    if v.len() != 6 || out.len() != 3 { return 1 }
+    for i in 0..6 {
+        if v[i] < 0 || v[i] > 100 { return 2 }
+    }
+    if v[3] > 1 || v[4] > 1 || v[5] > 12 { return 2 }
+    let fine = v[3] == 1
+    if v[0] < 45 {
+        out[0] = v[1]
+        out[1] = 24 + (45-v[0])/2 + (if fine { 0 } else { 9 })
+        out[2] = 5
+    } else {
+        let factor = if v[4] == 1 { 100 } else { 64 }
+        let next = v[1] + v[2]*factor/100 + v[5]*2
+        out[0] = if next > 100 { 100 } else { next }
+        out[1] = (if v[1] >= 72 && !fine { 6 } else { 0 }) + (if v[2] < 35 { 2 } else { 0 })
+        out[2] = if fine { 7 } else { 13 }
+    }
+    0
+}
+
+test "cold strikes fracture without drawing metal" {
+    let out: [i32;3] = [0;3]
+    assert strike([23,10,100,0,1,4], mut out) == 0
+    assert out[0] == 10 && out[1] == 44
+    assert strike([80,10,100,1,1,4], mut out) == 0
+    assert out[0] == 100 && out[1] == 0
+}

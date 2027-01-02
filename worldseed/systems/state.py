@@ -1420,6 +1420,7 @@ class LivingWorldState:
     player_unfinished_crafts: dict[str,dict] = field(default_factory=dict)
     craft_expertise: dict[str,int] = field(default_factory=dict)
     unfired_vessel: dict = field(default_factory=dict)
+    smith_work: dict = field(default_factory=dict)
     kiln_loads: dict[str, list[dict | None]] = field(default_factory=dict)
     player_party: list[str] = field(default_factory=list)
     party_order: str = "follow"
@@ -1586,6 +1587,7 @@ class LivingWorldState:
             "player_unfinished_crafts": deepcopy(self.player_unfinished_crafts),
             "craft_expertise": dict(self.craft_expertise),
             "unfired_vessel": deepcopy(self.unfired_vessel),
+            "smith_work": deepcopy(self.smith_work),
             "kiln_loads": deepcopy(self.kiln_loads),
             "player_party": list(self.player_party), "party_order": self.party_order,
             "party_target": self.party_target, "combat_forms": {k:dict(v) for k,v in self.combat_forms.items()},
@@ -1739,6 +1741,10 @@ class LivingWorldState:
             raise ValueError("Invalid craft expertise or unfired vessel")
         s.craft_expertise = dict(raw.get("craft_expertise",{}))
         s.unfired_vessel = deepcopy(raw.get("unfired_vessel",{}))
+        from .smithing import valid as valid_smith
+        if not valid_smith(raw):
+            raise ValueError("Invalid smithing work")
+        s.smith_work = deepcopy(raw.get("smith_work",{}))
         from .kilns import valid as valid_kilns
         if not valid_kilns(raw):
             raise ValueError("Invalid kiln loads")

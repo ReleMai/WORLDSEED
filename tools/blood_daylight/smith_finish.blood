@@ -1,0 +1,32 @@
+namespace ws_daylight
+
+// Only the final quench calls this. The simulation supplies the deterministic
+// roll and the learned talent rank, separately from attribute-adjusted skill.
+@export("ws_smith_finish_v1")
+pub fn smith_finish(row: [i32], mut out: [i32]) -> i32 {
+    if row.len() != 9 || out.len() != 2 { return 1 }
+    for i in 0..9 {
+        if row[i] < 0 || row[i] > 100 { return 2 }
+    }
+    let stock_and_fit = (row[0]*2 + row[1]*3 + row[2]*5)/10
+    let raw = stock_and_fit + row[4] + row[5] + row[6] - 5
+    let intact = if raw > 100 { 100 } else { raw }
+    let grade = if intact <= row[3] { 1 } else { intact - row[3] }
+    let chance = 12 + (row[7]-5)*8 + grade-70 + row[8]*2
+    out[0] = grade
+    out[1] = if row[7] < 5 || row[8] == 0 || grade < 70 { 0 }
+             else if chance > 90 { 90 } else { chance }
+    0
+}
+
+test "final quench gates and cold damage" {
+    let out: [i32; 2] = [0; 2]
+    assert smith_finish([70,70,70,0,0,0,5,5,1], mut out) == 0
+    assert out[0] == 70 && out[1] == 14
+    assert smith_finish([70,70,70,1,0,0,5,5,1], mut out) == 0
+    assert out[0] == 69 && out[1] == 0
+    assert smith_finish([100,100,100,0,5,10,4,10,0], mut out) == 0
+    assert out[0] == 100 && out[1] == 0
+    assert smith_finish([100,100,100,32,12,48,10,10,12], mut out) == 0
+    assert out[0] == 68 && out[1] == 0
+}

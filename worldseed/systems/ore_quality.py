@@ -7,7 +7,7 @@ from worldseed.core.rng import hash_u64
 
 from . import industry, meal_quality
 
-RAW = frozenset(("core:copper_ore", "core:iron_ore"))
+RAW = frozenset(("core:copper_ore", "core:iron_ore", "core:tin_ore"))
 REFINED = frozenset(("core:washed_ore_fragments", "core:copper_granules"))
 FEED = RAW | REFINED
 
@@ -16,13 +16,27 @@ def label(grade):
     return "Bonanza" if grade >= 90 else "Rich" if grade >= 70 else "Lean" if grade < 40 else "Standard"
 
 
-def assay(native, seed, face, item, skill, water):
-    """Nearby faces share a mineral signal. Skill selects cleaner rock."""
+def assay(native, seed, face, item, skill, water, pick=0):
+    """Nearby faces share a mineral signal. A sharper pick separates more gangue."""
     rich = hash_u64(seed, "ore-lode", item, face.x//4, face.y//4, face.z) % 101
     speck = hash_u64(seed, "ore-face", item, face.x, face.y, face.z) % 101
-    row = [0, (3*rich + speck)//4, min(12, max(0, -face.z)),
+    node = (3*rich + speck)//4
+    selection = min(100,node+3*max(0,min(9,pick)))
+    row = [0, selection, min(12, max(0, -face.z)),
            min(10, max(0, int(skill))), min(255, max(0, water)), 0, 0]
     return getattr(native, "ore", industry.ore)(1, row)[0]
+
+
+def mined_grade(sim, inv, face, item):
+    from . import mine_water
+    return assay(sim.economy.industry, sim.seed, face, item, sim.player_skill("mining"),
+                 mine_water.depth_at(sim.state, sim.player_pos), sim.resources.tool_power(inv,"pick"))
+
+
+def associated_tin(seed, face, outputs):
+    """One small parcel of accessory cassiterite in selected copper-bearing lodes."""
+    if outputs.get("core:copper_ore") and hash_u64(seed,"cassiterite",face.x//3,face.y//3,face.z)%3 == 0:
+        outputs["core:tin_ore"] = 1
 
 
 def runs(state, holder, item, quantity):
@@ -81,14 +95,16 @@ def details(state, holder, item, count):
     """A compact description of each physical grade, highest withdrawn first."""
     if item not in FEED or count < 1:
         return []
-    rows = ["Ore grade · Best marked pieces used first"]
+    rows = ["Ore purity · Best marked pieces used first"]
     left = count
     for grade, amount in meal_quality.portions(state, holder, item, count):
-        rows.append(f"{label(grade)} · q{grade}/100 × {amount}")
+        rows.append(f"{label(grade)} · q{grade}/100 · {grade}% purity × {amount}")
         left -= amount
     if left:
         rows.append(f"Unassayed · q50/100 × {left}")
-    rows.append("Richer ore raises metal purity and quality at the forge.")
+    rows.append("Richer ore raises metal purity and quality at the smelter.")
+    if item=="core:copper_ore":
+        rows.append("Some copper veins also yield tin ore for bronze.")
     return rows
 
 

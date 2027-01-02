@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from dataclasses import replace
 from math import floor
 from types import SimpleNamespace as Row
@@ -93,9 +94,29 @@ class RoomTests(unittest.TestCase):
         furnish_plan(plan)
         bay = next(r for r in plan.rooms if r.name == "Side workshop")
         forge, = [f for f in plan.furniture if f.source_uid == "source:forge"]
+        self.assertEqual([f for f in plan.furniture if furniture_base_piece(f.piece_id) == "core:forge_piece"], [forge])
+        for fixture_name in ("smelter", "ingot_mold", "anvil", "quench_trough"):
+            piece_id = "core:" + fixture_name + "_piece"
+            self.assertEqual(sum(f.piece_id == piece_id for f in plan.furniture), 1)
         self.assertTrue(bay.rect.contains(forge.x, forge.y))
         self.assertIsNotNone(InteriorSystem.fixture_use_position(plan, forge))
         self.assertTrue(approaches_clear(plan))
+
+    def test_furnished_legacy_smithy_keeps_source_and_gets_only_missing_stations(self):
+        building, door, shell = fixture("smithy", "chamfered_cottage")
+        pieces = [Row(role="fixture", piece_id="core:forge_piece", uid="source:forge"),
+                  Row(role="fixture", piece_id="core:house_chest_piece", uid="source:chest")]
+        with patch("worldseed.systems.trade_interiors.programs", return_value={}):
+            plan = build_interior(building, door, pieces=pieces, shell=shell)
+            furnish_plan(plan)
+            plan.furnishing_version = 2
+        saved = InteriorPlan.from_dict(plan.to_dict())
+        self.assertEqual(furnish_plan(saved), 4)
+        self.assertEqual(saved.furniture[:len(plan.furniture)], plan.furniture)
+        self.assertEqual({f.piece_id for f in saved.furniture[-4:]}, {
+            "core:smelter_piece", "core:ingot_mold_piece", "core:anvil_piece", "core:quench_trough_piece"})
+        self.assertTrue(approaches_clear(saved))
+        self.assertEqual(furnish_plan(saved), 0)
 
     def test_tables_have_seats_at_perimeter_and_clear_room_centres(self):
         building, door, shell = fixture()

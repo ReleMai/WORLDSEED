@@ -21,7 +21,7 @@ def programs():
 
 def ground_profile(profile, function):
     row = programs().get(function)
-    if row is None:
+    if not row or "geometry" not in row:
         return profile
     return dict(profile, geometry=row["geometry"], hall=row["hall"],
                 rooms=row["rooms"], split=row.get("split", 0))
@@ -205,6 +205,8 @@ def fit_workplace(plan, registry, occupants, protected, budget):
             slots = row["fixtures"].get(key,["lamp_stand"])
         if getattr(plan,"furnishing_version",0) == 2 and plan.function in ("market","prison"):
             slots = [s for s in slots if s.endswith((":market_stock",":cashbox",":evidence"))]
+        if plan.furnishing_version == 2 and not plan.floor_index and row.get("once_per_floor"):
+            slots = [s for s in slots if s in row["once_per_floor"]]
         rooms.append((room, slots))
     for i in range(max((len(s) for _,s in rooms),default=0)):
         for room, slots in rooms:
@@ -218,8 +220,10 @@ def fit_workplace(plan, registry, occupants, protected, budget):
             # Retain existing source beds and fixtures. Extras are furniture,
             # never additional aggregate worker or housing capacity.
             r = room.rect
+            # An existing forge may occupy a side workshop outside the hall.
+            shared = name in row.get("once_per_floor", ())
             already = [f for f in plan.furniture if furniture_base_piece(f.piece_id)==piece
-                       and r.contains(f.x+f.w//2, f.y+f.h//2)]
+                       and (shared or r.contains(f.x+f.w//2, f.y+f.h//2))]
             if not tag and len(already)>=slots[:i+1].count(name):
                 continue
             w,h = furniture_dimensions(piece)

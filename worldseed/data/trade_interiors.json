@@ -1,4 +1,12 @@
 {
+  "smithy": {
+    "once_per_floor":["forge","anvil","smelter","ingot_mold","quench_trough"],
+    "fixtures":{
+      "hall":["forge","anvil","smelter","ingot_mold","quench_trough","lamp_stand","lamp_stand","water_barrel"],
+      "Metal store":["house_chest","lamp_stand","wall_shelf","pantry_crate"],
+      "Tool room":["wall_shelf","lamp_stand","bench","house_chest"]
+    }, "wing":["wall_shelf","lamp_stand"]
+  },
   "pottery": {
     "geometry":"front_hall","split":42,
     "hall":"Throwing studio","rooms":["Kiln room","Clay store"],

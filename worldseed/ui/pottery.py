@@ -116,9 +116,11 @@ class Bench:
         if not self.fire:
             direction = (self.pg.K_e in self.held) - (self.pg.K_q in self.held)
             drag = 0
-            if self.grip=="clay" and self.over_clay():
+            # After the first cut the target keeps moving even with the rib lifted.
+            if self.work.contacts:
                 self.pull_ms = min(clay.MAX_PULL_MS,self.pull_ms+milliseconds)
                 self.goal_milli = self.work.band_at(self.pull_ms)[1]
+            if self.grip=="clay" and self.over_clay():
                 drag = self.work.pressure_drag
             self.change_speed(milliseconds*(DRIVE_RPM_PER_SECOND*direction-drag))
             rpm = self.rpm
@@ -297,7 +299,7 @@ class Bench:
         elif len(work.touched)==clay.BANDS:
             tip = "All rings shaped. Retrace orange marks at the right speed to steady those rings, or lift now."
         else:
-            tip = "Watch for the green band to change direction. Release the mouse to pause the pull."
+            tip = "Keep tracking the green band. Lifting the rib stops the drag, but the target keeps moving."
         text(tip,31,482,16)
         text(f"Shaped {len(work.touched)} / {clay.BANDS} rings",32,542,16,MUTED)
         self.button("reset",(324,516,145,50),"Start again")

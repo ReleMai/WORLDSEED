@@ -37,7 +37,7 @@ def description(draft):
     task = {
         'Carpenter': 'Equip your stone knife and make a storage box at your sawbench.',
         'Fisherman': 'Equip your stone knife to smoke the bass. Switch to the rod to fish.',
-        'Blacksmith': 'Fire the forge with your coal and turn the ore in your pack into an iron bloom.',
+        'Blacksmith': 'Smelt your ore, carry the crucible to the mold with tongs, then heat, hammer and quench your first piece.',
         'Alchemist': 'Grind herbs with your ceramic pestle to make an apothecary tonic.',
         'Farmer': 'Mill the wheat in your pack into flour. Save your seeds for planting.',
     }[t.name]

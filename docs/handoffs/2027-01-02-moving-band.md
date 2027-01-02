@@ -2,7 +2,7 @@
 
 2 January 2027 · [How to play](../Updates/2027-01-02-Pottery.md) · [Gallery](../Gallery/throwing.md) · [Earlier fixed targets](2027-01-02-wheel-speed.md)
 
-Built on `88fbda36`. The wheel keeps one speed gauge, Q to slow down and E to speed up. The target now changes pace and direction while the rib is on the clay. Releasing the mouse pauses the target and the drag. The player can still adjust speed while paused.
+Built on `88fbda36`. The wheel keeps one speed gauge, Q to slow down and E to speed up. This first version paused the target when pressure stopped. The [smithing update](2027-01-02-smithing.md) supersedes that behavior. Once shaping starts, only pressure drag stops on release.
 
 ## Motion and scoring
 

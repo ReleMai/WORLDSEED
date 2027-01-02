@@ -8,6 +8,7 @@ from .furniture_storage import materialize_storage
 from .home_design import ROOM
 from .interior_state import ACTOR_RADIUS, InteriorFurniture, InteriorRect
 from .interiors import exit_reachable, furniture_size, placement_clear, room_at
+from .smith_shop import COSTS as SMITH_FITTINGS
 from .workshops import STATION_PIECE_ALIASES
 
 # Name the existing settlement pieces. All workshops take their actual
@@ -38,6 +39,9 @@ def catalog(registry):
         station=registry.structures.get(STATION_PIECE_ALIASES.get(key))
         if station and station.cost and key in registry.settlement_pieces:
             costs[key]=dict(station.cost)
+    for key, materials in SMITH_FITTINGS.items():
+        if key in registry.settlement_pieces:
+            costs[key] = dict(materials)
     return costs
 
 

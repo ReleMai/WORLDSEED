@@ -74,6 +74,11 @@ TEACH = {}
 ICONS = {}
 
 
+# Extend the existing grade stars so earned ranks and their save slots survive.
+NAMING = {"bladesmithing": ("1_grade", "Named weapons"),
+          "armorsmithing": ("0_grade", "Named armor")}
+
+
 def _compile():
     for skill,paths in PATHS.items():
         result = []
@@ -82,6 +87,10 @@ def _compile():
             for rule,*args in [['pattern'],*perks]:
                 tag = f"{branch}_{rule}"
                 title,effect = _describe(rule,args,_name(product),label)
+                if skill in NAMING and tag == NAMING[skill][0]:
+                    title = NAMING[skill][1]
+                    effect = ("At skill 5+, a Q70+ final quench may earn a name. "
+                              "Skill, quality and talent ranks improve the odds. " + effect)
                 nodes.append((title,effect,tag))
                 target = args[0] if rule == 'link' else rid
                 if rule in ('pattern','link'):

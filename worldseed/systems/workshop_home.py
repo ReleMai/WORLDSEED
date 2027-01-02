@@ -79,6 +79,7 @@ def _building_lot(sim, *, village=False):
 
 
 def _interior(site, trade):
+    from . import smith_shop
     from .workshop_start import POTTER_TRADE
     plan = module_plan(site)
     plan.name = "Potter’s Cottage" if trade is POTTER_TRADE else trade.name + "’s Workshop"
@@ -87,7 +88,18 @@ def _interior(site, trade):
     fixtures = [("station", trade.piece, 1350, 1400), ("bed", "core:single_bed_piece", 4500, 1350)]
     if trade is POTTER_TRADE:
         fixtures.append(("kiln", "core:kiln_piece", 4700, 4650))
-    fixtures.append(("chest", "core:house_chest_piece", 1650, 4400))
+    if trade.occupation == "smith":
+        # Leave a cross aisle for all door orientations and short hot transfers.
+        fixtures = [
+            fixtures[0], ("bed", "core:single_bed_piece", 5000, 1350),
+            ("smelter", smith_shop.SMELTER, 1500, 4035),
+            ("mold", smith_shop.MOLD, 1580, 5000),
+            ("anvil", smith_shop.ANVIL, 3850, 1800),
+            ("trough", smith_shop.TROUGH, 4525, 4035),
+            ("chest", "core:house_chest_piece", 4235, 4895),
+        ]
+    else:
+        fixtures.append(("chest", "core:house_chest_piece", 1650, 4400))
     for name, piece, x, y in fixtures:
         furniture = candidate(piece, x, y)
         # Fit a full-size work surface and a bed outside the door apron for

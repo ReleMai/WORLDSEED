@@ -211,6 +211,7 @@ def _light(pg,s,kind):
 
 
 NEW_FITTINGS = frozenset(("pottery_wheel", "kiln", "butcher_table", "cutting_board",
+                          "smelter", "ingot_mold", "anvil", "quench_trough",
                           "hospital_bed", "instrument_table", "medicine_cabinet", "medicine_chest"))
 
 

@@ -271,6 +271,21 @@
     "sprite_tag": "stone"
   },
   {
+    "id": "core:tin_ore",
+    "name": "Tin Ore",
+    "asset": "tin_ore",
+    "sprite_tag": "tin_ore",
+    "category": "resource",
+    "material": "core:stone",
+    "mass_g": 350,
+    "volume_ml": 95,
+    "tags": ["ore", "raw"],
+    "base_value": 6,
+    "description": "A small parcel of heavy cassiterite crystals from a copper vein. Charge it with copper to cast bronze.",
+    "flavor": "Brown-black prisms flash silver along their edges.",
+    "utility_roles": ["smelting", "trade"]
+  },
+  {
     "id": "core:wood",
     "name": "Wood",
     "asset": "wood",
@@ -6792,6 +6807,21 @@
     "flavor": "\"Good husbandry gives braided wool cord a job to do.\""
   },
   {
+    "id": "core:bronze_ingot",
+    "name": "Bronze Ingot",
+    "asset": "bronze_ingot",
+    "sprite_tag": "bronze_ingot",
+    "category": "material",
+    "material": "core:bronze",
+    "mass_g": 1800,
+    "volume_ml": 215,
+    "tags": ["metal"],
+    "base_value": 23,
+    "description": "A cast bar of copper and tin. Reheat it at the furnace before shaping it on the anvil.",
+    "flavor": "Its warm gold face still bears the seam of the mold.",
+    "utility_roles": ["metalworking", "trade"]
+  },
+  {
     "id": "core:canvas_panel",
     "name": "Canvas Panel",
     "asset": "craft_canvas_panel",
@@ -9217,6 +9247,29 @@
     "two_handed": true
   },
   {
+    "id": "core:armor_hammer",
+    "name": "Delicate Armorsmith’s Hammer",
+    "asset": "armor_hammer",
+    "sprite_tag": "armor_hammer",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 600,
+    "volume_ml": 510,
+    "base_value": 16,
+    "tags": [
+      "tool",
+      "hammer"
+    ],
+    "description": "A small polished hammer for raising curved plates and smoothing thin armor without gouging it.",
+    "flavor": "Hundreds of small blows leave a single smooth surface.",
+    "utility_roles": [
+      "metalworking"
+    ],
+    "tool_qualities": {
+      "hammer": 3
+    }
+  },
+  {
     "id": "core:digging_stick",
     "name": "Digging Stick",
     "asset": "digging_stick",
@@ -9580,6 +9633,30 @@
       "hammer": 3
     },
     "two_handed": true
+  },
+  {
+    "id": "core:smith_hammer",
+    "name": "Heavy Smithing Hammer",
+    "asset": "smith_hammer",
+    "sprite_tag": "smith_hammer",
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 1700,
+    "volume_ml": 950,
+    "base_value": 17,
+    "tags": [
+      "tool",
+      "hammer"
+    ],
+    "description": "A weighty cross-peen for drawing out blades and forging sturdy tool heads.",
+    "flavor": "The head is polished where a thumb rests before a careful blow.",
+    "utility_roles": [
+      "metalworking"
+    ],
+    "tool_qualities": {
+      "hammer": 5,
+      "crush": 3
+    }
   },
   {
     "id": "core:horn_seam_needle",
@@ -10230,6 +10307,30 @@
     "tool_qualities": {
       "cut": 4,
       "skin": 4
+    }
+  },
+  {
+    "id": "core:smith_tongs",
+    "name": "Smithing Tongs",
+    "asset": "smith_tongs",
+    "sprite_tag": "smith_tongs",
+    "two_handed": true,
+    "category": "tool",
+    "material": "core:iron",
+    "mass_g": 1100,
+    "volume_ml": 850,
+    "base_value": 18,
+    "tags": [
+      "tool",
+      "tongs"
+    ],
+    "description": "Lock the long jaws around a hot crucible, ingot or workpiece. Carrying it occupies both hands.",
+    "flavor": "Mind the hinge. These jaws will close faster than you can flinch.",
+    "utility_roles": [
+      "metalworking"
+    ],
+    "tool_qualities": {
+      "tongs": 4
     }
   },
   {
