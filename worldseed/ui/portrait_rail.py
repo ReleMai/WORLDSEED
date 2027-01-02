@@ -33,7 +33,10 @@ def _button(t,rect,title,token,selected=False):
 
 def draw(t,sim,vitals,status,clock):
     pg=t.pg
-    moods=moodlets.active(sim.state,vitals,sim.clock.minute)
+    # Interior previews may only supply a clock label. Don't guess expiry times.
+    minute = getattr(sim.clock, "minute", None)
+    moods = (tuple(moodlets.needs(vitals)) if minute is None
+             else moodlets.active(sim.state, vitals, minute))
     x,y=status.x+5,status.bottom+4
     cap=min(8,max(1,(t.screen.get_width()//3)//38))
     for i,mood in enumerate(moods[:cap]):

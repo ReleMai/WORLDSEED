@@ -77,6 +77,18 @@ class InteriorPresentationTests(unittest.TestCase):
         after = (vars(self.player), vars(self.furniture), vars(self.plan))
         self.assertEqual(before, after)
 
+    def test_label_only_clock_keeps_needs_without_inventing_time(self):
+        self.entities.get(self.pid, Vitals).thirst = 80
+        self.sim.state.mood_until = {"chat": 120}
+        self.render()
+        labels = [tip[1] for tip in self.term._hud_tooltips]
+        self.assertIn("Parched", labels)
+        self.assertNotIn("A good conversation", labels)
+        self.sim.clock.minute = 119
+        self.render()
+        self.assertIn("A good conversation", [tip[1] for tip in self.term._hud_tooltips])
+        self.assertEqual(self.sim.state.mood_until, {"chat": 120})
+
     def test_right_click_selects_stable_furniture_id(self):
         self.render()
         ctx = self.term._interior_context
