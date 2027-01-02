@@ -27,7 +27,8 @@ class UseInteriorFurnitureCommand:
     furniture_uid: str
     action: str = ""
     vessel: str = ""
-    contacts: tuple[tuple[int,int,int,int,int], ...] = ()
+    # Live pulls append the elapsed time under pressure to each legacy contact.
+    contacts: tuple[tuple[int,int,int,int,int] | tuple[int,int,int,int,int,int], ...] = ()
 @dataclass(frozen=True, slots=True)
 class UseInteriorStairsCommand: actor:int; stair_uid:str
 

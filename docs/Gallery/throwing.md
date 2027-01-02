@@ -1,8 +1,26 @@
 # The potter’s touch
 
-2027-01-02 · [All updates](README.md) · [How to play](../Updates/2027-01-02-Pottery.md) · [Research](../research/THROWING_CLAY.md) · [Wheel tests](../handoffs/2027-01-02-wheel-speed.md) · [Kiln and lighting tests](../handoffs/2027-01-02-throwing.md)
+2027-01-02 · [All updates](README.md) · [How to play](../Updates/2027-01-02-Pottery.md) · [Research](../research/THROWING_CLAY.md) · [Wheel tests](../handoffs/2027-01-02-moving-band.md) · [Kiln and lighting tests](../handoffs/2027-01-02-throwing.md)
 
-## Keeping the wheel turning
+## Following the green band
+
+[Watch the Spiral Chalice throw · 20 seconds](../evidence/throwing/sweep.mp4)
+
+![[evidence/throwing/sweep.mp4]]
+
+Watch the wall at about ten seconds. Leif holds **Q** as the band travels left. The wheel is turning at 49 rpm.
+
+![Braking on the wall with a target of 45–55 rpm](../evidence/throwing/fall.png)
+
+Less than two seconds later the band has reversed. Leif is pressing **E** to keep up at 71 rpm. The rib is still on the wall.
+
+![Accelerating on the same wall with a target of 67–77 rpm](../evidence/throwing/rise.png)
+
+The chalice came off the wheel with 25 steady rings and a finish of 70. Look at the gap between the guide and the foot to see where the profile could improve.
+
+![The finished wet chalice and the guide along its right edge](../evidence/throwing/sweep-finish.png)
+
+## Earlier wheel with fixed targets
 
 [Watch the Petal Vase throw · 22 seconds](../evidence/throwing/speed.mp4)
 
@@ -65,4 +83,4 @@ At the end of the clip, Rowan stops and the guard walks toward her. Watch the pe
 ![The patrol returns and the live view contracts on the right](../evidence/throwing/watch.png)
 
 > [!info]- Recording details
-> These are 1440 × 900 in-game captures at 24 frames per second. The Petal Vase uses scripted Q, E and mouse input in a disposable Potter save. The earlier workshop clip uses scripted pointer input for the flask and gameplay commands for the next five throws and waits, with the intervening time condensed. The pointer and existing game sound effects were added for clarity. The silent night clip uses a staged village street with a scripted patrol.
+> These are 1440 × 900 in-game captures. The Spiral Chalice runs at 45 frames per second and the earlier clips at 24. The chalice and vase use scripted Q, E and mouse input in a disposable Potter save. The earlier workshop clip uses scripted pointer input for the flask and gameplay commands for the next five throws and waits, with the intervening time condensed. The pointer and existing game sound effects were added for clarity. The silent night clip uses a staged village street with a scripted patrol.

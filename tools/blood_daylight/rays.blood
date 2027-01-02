@@ -281,3 +281,49 @@ test "slow the rim and steady the rib" {
     assert out[0] == 53 && out[6] == 38 && out[9] == 13
     assert pull([48,35,10], mut out) == 0 && out[9] == 0
 }
+
+// Cubic smoothstep in thousandths. Each reversal has zero slope.
+fn ease(ms: i32, duration: i32) -> i32 {
+    if ms >= duration { return 1000 }
+    let u = ms*1000/duration
+    (u*u*(3000-2*u)+500000)/1000000
+}
+
+fn sweep(ms: i32, span: i32, reverse: i32) -> i32 {
+    let x = (ms + span/2) % (2*span)
+    let t = if x > span { 2*span-x } else { x }
+    let value = 2*ease(t,span)-1000
+    if reverse%2 == 1 { -value } else { value }
+}
+
+@export("ws_wheel_band_v1")
+pub fn wheel_band(v: [i32], mut out: [i32]) -> i32 {
+    if v.len() != 6 || out.len() != 2 { return 1 }
+    let ms = v[0]
+    let skill = v[1]
+    let key = v[2]
+    let start = v[3]
+    let end = v[4]
+    let age = v[5]
+    if ms < 0 || ms > 2000000000 || skill < 0 || skill > 12 || key < 0 || key > 32767 ||
+       start < 0 || start > 100000 || end < 0 || end > 100000 || age < 0 || age > ms { return 2 }
+    let distance = if end > start { end-start } else { start-end }
+    let w = ease(age, if distance < 4800 { 600 } else { distance/8 })
+    let base = (start*(1000-w) + end*w + 500)/1000
+    let a = sweep(ms, 1500 + (key/8%16)*20 + skill*40, key)
+    let b = sweep(ms, 2600 + (key/128%16)*52 + skill*60, key/2)
+    let c = sweep(ms, 740 + (key/2048%16)*18 + skill*20, key/4)
+    let center = (base*100 + (8*a + 4*b + 2*c)*(100-4*skill))/100
+    out[0] = base
+    out[1] = if center < 5000 { 5000 } else if center > 95000 { 95000 } else { center }
+    0
+}
+
+test "live wheel band eases between stages" {
+    let out: [i32; 2] = [0; 2]
+    assert wheel_band([0,0,0,53000,48000,0], mut out) == 0
+    assert out[0] == 53000 && out[1] == 53000
+    assert wheel_band([750,0,0,53000,48000,750], mut out) == 0
+    assert out[0] == 48000 && out[1] > 55000
+    assert wheel_band([0,0,0,53000,48000,1], mut out) == 2
+}

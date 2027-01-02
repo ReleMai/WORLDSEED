@@ -1,7 +1,7 @@
 """Throwing is a replayable sequence of tool contacts, independent of display rate."""
 from dataclasses import dataclass
 
-from worldseed.core.daylight import pull_settings
+from worldseed.core.daylight import pull_settings, wheel_band
 from worldseed.core.rng import hash_u64
 from worldseed.entities.components import Inventory
 from . import moodlets, skills
@@ -16,6 +16,7 @@ MANUAL = "Shape the pot at a pottery wheel, then fire it in a kiln."
 BANDS = 25
 MIN_RINGS = (BANDS+1)//2
 MAX_CONTACTS = 1500
+MAX_PULL_MS = 2_000_000_000
 TOLERANCE = 5
 PULLS = ("Set the foot", "Pull the wall", "Compress the rim")
 
@@ -95,6 +96,9 @@ class Throw:
         self.settings = settings[:9]
         self.ring_drag, self.pressure_drag = settings[9:]
         self.seed = hash_u64(sim.seed,"wheel.grip",sim.clock.minute,iid)
+        self.rhythm = hash_u64(sim.seed,"wheel.speed",sim.clock.minute,iid) & 32767
+        self.stage_from = self.stage_to = self.settings[0]*1000
+        self.stage_ms = 0
         self.contacts = []
         self.digs = self.strain = self.jitter = 0
         self.touched = set()
@@ -105,13 +109,25 @@ class Throw:
         i = 3*zone(band)
         return self.settings[i:i+3]
 
-    def touch(self, band, radius, speed, angle, wet):
+    def band_at(self, ms):
+        return wheel_band(ms,self.pottery,self.rhythm,self.stage_from,self.stage_to,ms-self.stage_ms)
+
+    def touch(self, band, radius, speed, angle, wet, ms=None):
         if len(self.contacts)>=MAX_CONTACTS or speed==0:
             return
         if not self.contacts or band != self.contacts[-1][0]:
             self.travel += 1
-        self.contacts.append((band,radius,speed,angle,wet))
         rpm,tilt,water = self.targets(band)
+        contact = (band,radius,speed,angle,wet)
+        if ms is not None:
+            # Only the input clock is recorded. Replay derives the green band from
+            # the same seed and eases from the current base on each change of zone.
+            base,center = self.band_at(ms)
+            if self.stage_to != rpm*1000:
+                self.stage_from,self.stage_to,self.stage_ms = base,rpm*1000,ms
+            rpm = (center+500)//1000
+            contact += (ms,)
+        self.contacts.append(contact)
         deviations = abs(speed-rpm),abs(angle-tilt),abs(wet-water)
         error = sum(deviations)//3
         if max(deviations) <= TOLERANCE:
@@ -240,10 +256,17 @@ def operate(sim, command):
                 or not isinstance(command.contacts,tuple) or not 1<=len(command.contacts)<=MAX_CONTACTS):
             return "Choose a wheel pattern.", 0
         work = Throw(sim,iid)
+        last_ms = 0
         for contact in command.contacts:
-            if (not isinstance(contact,tuple) or len(contact)!=5 or any(type(v) is not int or not 0<=v<=limit
-                    for v,limit in zip(contact,(BANDS-1,156,100,90,100)))):
+            if (not isinstance(contact,tuple) or len(contact) not in (5,6)
+                    or len(contact)!=len(command.contacts[0])
+                    or any(type(v) is not int or not 0<=v<=limit
+                           for v,limit in zip(contact,(BANDS-1,156,100,90,100,MAX_PULL_MS)))):
                 return "Invalid rib position.", 0
+            if len(contact)==6:
+                if contact[5]<last_ms:
+                    return "Invalid wheel timing.", 0
+                last_ms = contact[5]
             work.touch(*contact)
         if len(work.touched)<MIN_RINGS:
             return "Shape at least half the vessel before lifting it.", 0

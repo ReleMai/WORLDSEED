@@ -47,6 +47,8 @@ class Bench:
         self.top = BASE-self.pattern.height
         self.band = clay.BANDS-1
         self.speed_milli = START_RPM*1000
+        self.pull_ms = 0
+        self.goal_milli = self.work.band_at(0)[1]
         self.held = set()
         self.last_point = None
         self.grip = None
@@ -81,11 +83,16 @@ class Bench:
 
     @property
     def targets(self):
-        return self.work.targets(self.band)
+        _,angle,wet = self.work.targets(self.band)
+        return self.goal,angle,wet
 
     @property
     def rpm(self):
         return (self.speed_milli+500)//1000
+
+    @property
+    def goal(self):
+        return (self.goal_milli+500)//1000
 
     def change_speed(self, delta):
         self.speed_milli = max(0,min(100000,self.speed_milli+delta))
@@ -108,14 +115,18 @@ class Bench:
         rpm = START_RPM
         if not self.fire:
             direction = (self.pg.K_e in self.held) - (self.pg.K_q in self.held)
-            drag = self.work.pressure_drag if self.grip=="clay" and self.over_clay() else 0
+            drag = 0
+            if self.grip=="clay" and self.over_clay():
+                self.pull_ms = min(clay.MAX_PULL_MS,self.pull_ms+milliseconds)
+                self.goal_milli = self.work.band_at(self.pull_ms)[1]
+                drag = self.work.pressure_drag
             self.change_speed(milliseconds*(DRIVE_RPM_PER_SECOND*direction-drag))
             rpm = self.rpm
         self.phase = (self.phase + milliseconds*rpm*pi/30000)%(2*pi)
 
     @property
     def on_speed(self):
-        return abs(self.rpm-self.targets[0]) <= clay.TOLERANCE
+        return abs(self.rpm-self.goal) <= clay.TOLERANCE
 
     def vessel(self):
         draw_wheel(self)
@@ -153,14 +164,14 @@ class Bench:
                 cue = max(119,min(493,x+side*66)),y+17
                 pg.draw.circle(wall,INK,cue,14)
                 pg.draw.circle(wall,CORAL,cue,14,2)
-                self.text("E" if self.rpm<self.targets[0] else "Q",*cue,16,CREAM,"center",True)
+                self.text("E" if self.rpm<self.goal else "Q",*cue,16,CREAM,"center",True)
 
     def _pull(self,band,radius):
         work = self.work
         previous = work.travel
         # Assist the rib and slip for each ring, including interpolated rings.
         _,angle,wet = work.targets(band)
-        work.touch(band,radius,self.rpm,angle,wet)
+        work.touch(band,radius,self.rpm,angle,wet,self.pull_ms)
         if work.travel != previous:
             self.change_speed(-work.ring_drag)
 
@@ -195,7 +206,7 @@ class Bench:
 
     def speed_gauge(self):
         pg, text = self.pg, self.text
-        goal = self.targets[0]
+        goal = self.goal
         color = TEAL if self.on_speed else CORAL
         status = "Steady" if self.on_speed else "Too slow" if self.rpm < goal else "Too fast"
         text("Wheel speed",554,98,18,CREAM,bold=True)
@@ -206,16 +217,19 @@ class Bench:
         def at(speed):
             return 559+round(320*speed/100)
         self.rect((559,173,320,12),TIDE)
-        low, high = at(goal-clay.TOLERANCE), at(goal+clay.TOLERANCE)
-        self.rect((low,167,high-low,24),(36,117,93),TEAL,3)
-        pg.draw.line(self.canvas,TEAL,(at(goal),163),(at(goal),194),2)
         for n in range(0,101,5):
             major = n%25==0
             pg.draw.line(self.canvas,MUTED if major else RULE,(at(n),161 if major else 166),(at(n),169))
             if major:
                 text(str(n),at(n),204,13,MUTED,"center")
-        diamond(pg,self.canvas,at(self.rpm),179,13,INK)
-        diamond(pg,self.canvas,at(self.rpm),179,10,GOLD)
+        # Project fractional rpm to pixels, keeping integer labels for readability.
+        center = at(self.goal_milli/1000)
+        span = at(clay.TOLERANCE)-at(0)
+        self.rect((center-span,166,span*2+1,26),(33,141,98),TEAL,4)
+        pg.draw.line(self.canvas,TEAL,(center,162),(center,195),2)
+        marker = at(self.speed_milli/1000)
+        diamond(pg,self.canvas,marker,179,13,INK)
+        diamond(pg,self.canvas,marker,179,10,GOLD)
 
         for x,key,letter,label in ((555,pg.K_q,"Q","Slow down"),(743,pg.K_e,"E","Speed up")):
             held = key in self.held
@@ -223,10 +237,12 @@ class Bench:
             text(letter,*box.center,18,INK if held else GOLD,"center",True)
             text(label,x+46,244,16,GOLD if held else CREAM,bold=held)
         self.rect((550,278,338,1),RULE)
-        for i,(label,speed) in enumerate(zip(("Foot","Wall","Rim"),self.work.settings[::3])):
+        for i,label in enumerate(("Foot","Wall","Rim")):
             active = i==clay.zone(self.band)
-            text(f"{label}  {speed}",604+115*i,306,16,
-                 GOLD if active else MUTED,"center",active)
+            text(label,604+115*i,306,16,GOLD if active else MUTED,"center",active)
+            if i<2:
+                x = 659+115*i
+                pg.draw.lines(self.canvas,RULE,False,[(x,301),(x+5,306),(x,311)],2)
 
     def draw(self):
         self.buttons = {}
@@ -274,14 +290,14 @@ class Bench:
         elif len(work.steady)==clay.BANDS:
             tip = "All rings steady. Check the silhouette, smooth any bumps or lift the piece onto your bat."
         elif not work.contacts:
-            tip = "Tap or hold Q or E to stay in the green. Drag up either side of the clay from the foot."
+            tip = "Drag up from the foot. Use Q to slow down and E to speed up as the green band moves."
         elif not self.on_speed:
-            key = "E to speed up" if self.rpm < self.targets[0] else "Q to slow down"
+            key = "E to speed up" if self.rpm < self.goal else "Q to slow down"
             tip = f"Press {key}. Once in the green, retrace orange rings to steady them."
         elif len(work.touched)==clay.BANDS:
             tip = "All rings shaped. Retrace orange marks at the right speed to steady those rings, or lift now."
         else:
-            tip = "Keep the gold marker in the green as you pull. Release the mouse to pause. Slow down at the rim."
+            tip = "Watch for the green band to change direction. Release the mouse to pause the pull."
         text(tip,31,482,16)
         text(f"Shaped {len(work.touched)} / {clay.BANDS} rings",32,542,16,MUTED)
         self.button("reset",(324,516,145,50),"Start again")

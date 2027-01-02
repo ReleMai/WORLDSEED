@@ -2,7 +2,7 @@
 
 ## In development · The potter’s touch
 
-- [Watch the wheel, kiln and night patrol](docs/Gallery/throwing.md). Drag to shape the clay while using **Q** to slow the wheel and **E** to speed it up. The single gauge follows the foot, wall and rim. Practice reduces drag. The rib angle and moisture adjust automatically.
+- [Watch the wheel, kiln and night patrol](docs/Gallery/throwing.md). Drag to shape the clay while using **Q** to slow the wheel and **E** to speed it up. The green target sweeps back and forth as you pull, easing between the foot, wall and rim. Higher Pottery skill reduces drag and softens the swings. The rib angle and moisture adjust automatically.
 - Each kiln holds six independent pieces. Load one, leave and return to collect the fired pot or its shards. The two-hour game cycle includes 45 minutes of cooling. Unfinished work survives a save and reload.
 - The character sheet now calls temporary effects **Impressions**. Five new ones reflect throwing and firing outcomes.
 - Visible outdoor lamps, flames and watch torches extend sight over open ground in their lit area. A second lamp revealed this way cannot extend sight again.

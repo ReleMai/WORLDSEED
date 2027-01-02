@@ -28,7 +28,7 @@ class ThrowingTests(TestCase):
         bench.speed_milli = bench.targets[0]*1000
         for band in reversed(range(clay.BANDS)):
             if correct:
-                bench.speed_milli = bench.work.targets(band)[0]*1000
+                bench.speed_milli = bench.goal_milli
             y = round(bench.top+band*bench.pattern.height/(clay.BANDS-1))
             point = ui.AXIS+bench.work.target[band],y
             bench.contact(point)
@@ -43,7 +43,8 @@ class ThrowingTests(TestCase):
         self.assertEqual(fixed.work.contacts,self.pull(False).work.contacts)
         self.assertGreater(len({c[2] for c in fixed.work.contacts}),3)
         self.assertLess(len(fixed.work.steady),18)
-        for band,_,_,angle,wet in fixed.work.contacts:
+        for band,_,_,angle,wet,ms in fixed.work.contacts:
+            self.assertEqual(ms,0)
             self.assertEqual((angle,wet),fixed.work.targets(band)[1:])
         self.assertGreater(adjusted.work.quality,fixed.work.quality)
         self.assertEqual(len(adjusted.work.steady),clay.BANDS)
@@ -123,6 +124,7 @@ class ThrowingTests(TestCase):
             clock.return_value.tick.return_value = 200
             self.assertEqual(ui.play_nearby(self.ctx,self.term),"")
         self.assertEqual([c[2] for c in bench.work.contacts],[38,41,43,39,32])
+        self.assertEqual([c[5] for c in bench.work.contacts],[0,200,400,600,800])
         self.assertFalse(bench.held)
         self.assertIsNone(bench.grip)
         self.assertEqual(before,self.sim.state.to_dict())
@@ -136,6 +138,85 @@ class ThrowingTests(TestCase):
             return bench.work.contacts
         self.assertEqual(line((24,0)),line(reversed(range(25))))
 
+    def test_band_sweeps_both_ways_and_pauses_without_a_jump(self):
+        bench = ui.Bench(self.ctx,self.term)
+        bench.grip = "clay"
+        bench.speed_milli = 65000
+        bench.contact((ui.AXIS+77,ui.BASE))
+        samples = [bench.goal_milli]
+        for _ in range(500):
+            bench.advance(20)
+            samples.append(bench.goal_milli)
+        self.assertLess(min(samples),samples[0]-6000)
+        self.assertGreater(max(samples),samples[0]+6000)
+        self.assertLess(max(abs(a-b) for a,b in zip(samples,samples[1:])),650)
+        self.assertEqual(len(bench.work.contacts),1)
+        bench.grip = None
+        bench.advance(3000)
+        bench.contact((ui.AXIS+90,bench.top))
+        bench.draw()
+        self.assertEqual((bench.pull_ms,bench.goal_milli),(10000,samples[-1]))
+        bench.grip = "clay"
+        bench.last_point = None
+        bench.contact(bench.point)
+        self.assertEqual(bench.work.band_at(bench.pull_ms)[1],samples[-1])
+        bench.advance(20)
+        self.assertLess(abs(bench.goal_milli-samples[-1]),900)
+        bench.begin(clay.POT)
+        self.assertEqual((bench.pull_ms,bench.goal_milli),(0,samples[0]))
+
+    def test_live_target_scores_the_same_at_different_frame_rates_and_on_lift(self):
+        def pull(step,track):
+            bench = ui.Bench(self.ctx,self.term)
+            bench.grip = "clay"
+            for band in reversed(range(clay.BANDS)):
+                if band!=24:
+                    for _ in range(200//step):
+                        bench.advance(step)
+                bench.speed_milli = bench.goal_milli if track else bench.work.targets(band)[0]*1000
+                expected = bench.on_speed
+                bench.contact((ui.AXIS+bench.work.target[band],bench.top+9*band))
+                self.assertEqual(band in bench.work.steady,expected)
+                self.assertEqual(bench.goal_milli,bench.work.band_at(bench.pull_ms)[1])
+            return bench.work
+
+        before = self.sim.state.to_dict()
+        tracked = pull(20,True)
+        nominal = pull(20,False)
+        self.assertEqual(tracked.contacts,pull(50,True).contacts)
+        self.assertEqual(len(tracked.steady),25)
+        self.assertLess(len(nominal.steady),18)
+        self.assertLess(nominal.quality,tracked.quality)
+        self.assertEqual(before,self.sim.state.to_dict())
+        self.sim.execute(Use(1,"wheel","throw",clay.POT,tuple(tracked.contacts)))
+        self.assertEqual(self.sim.state.unfired_vessel["quality"],tracked.quality)
+        self.assertEqual(self.sim.state.unfired_vessel["profile"],tracked.widths)
+        self.assertIn("centred",self.sim.state.mood_until)
+
+    def test_bad_wheel_clocks_are_rejected_before_spending_clay(self):
+        contacts = self.pull(True).work.contacts
+        before = self.sim.state.to_dict()
+        for stamp in (-1,clay.MAX_PULL_MS+1,False,1.25):
+            invalid = contacts[:-1]+[contacts[-1][:5]+(stamp,)]
+            self.assertEqual(clay.operate(self.sim,Use(1,"wheel","throw",clay.POT,tuple(invalid)))[1],0)
+        for first in (contacts[0][:5],contacts[0][:5]+(100,)):
+            invalid = [first]+contacts[1:]
+            self.assertEqual(clay.operate(self.sim,Use(1,"wheel","throw",clay.POT,tuple(invalid)))[1],0)
+        self.assertEqual(self.sim.state.to_dict(),before)
+
+    def test_band_matches_reference_and_skill_softens_the_swing(self):
+        for skill in range(13):
+            for key in (0,1,127,9852,32767):
+                for ms in (0,1,17,311,625,750,1213,2001,3818,19001,clay.MAX_PULL_MS):
+                    args = ms,skill,key,53000,38000,ms
+                    base,goal = daylight.wheel_band(*args)
+                    self.assertEqual((base,goal),daylight.wheel_band_reference(*args))
+                    self.assertLessEqual(abs(goal-base),140*(100-4*skill)+1)
+        def excursion(skill):
+            speeds = [daylight.wheel_band(t,skill,0,53000,53000,t)[1] for t in range(0,10000,50)]
+            return max(speeds)-min(speeds)
+        self.assertGreater(excursion(0),excursion(10))
+
     def test_revisiting_a_ring_at_the_right_speed_repairs_it(self):
         pg = self.term.pg
         bench = ui.Bench(self.ctx,self.term)
@@ -146,7 +227,8 @@ class ThrowingTests(TestCase):
         self.assertFalse(bench.work.steady)
         bench.grip = None
         bench.contact((ui.AXIS+90,bench.top))
-        self.assertEqual(bench.targets[0],38)
+        self.assertEqual(bench.work.targets(bench.band)[0],38)
+        self.assertEqual(bench.targets[0],53)  # Hover previews the rim without moving the paused band.
         bench.contact(point)
         self.assertEqual(bench.targets[0],53)
         bench.drive_key(pg.K_e,True)

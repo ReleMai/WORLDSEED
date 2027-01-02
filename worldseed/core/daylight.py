@@ -19,7 +19,7 @@ def native():
         for fn, count in ((lib.ws_rays_v1, 3), (lib.ws_watch_v1, 2)):
             fn.argtypes = [ct.c_void_p, ct.c_size_t] * count
             fn.restype = ct.c_int32
-        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2),('ws_pull_v2',2)):
+        for symbol, count in (('ws_sight_v1',3),('ws_mood_v1',2),('ws_pull_v2',2),('ws_wheel_band_v1',2)):
             fn = getattr(lib,symbol,None)
             if fn:
                 fn.argtypes = [ct.c_void_p,ct.c_size_t]*count
@@ -130,6 +130,39 @@ def pull_settings(speed, angle, skill):
     if fn:
         return tuple(_batch(fn,11,array("i",(speed,angle,skill))))
     return pull_reference(speed,angle,skill)
+
+
+def _ease(ms, duration):
+    u = min(1000,ms*1000//duration)
+    return (u*u*(3000-2*u)+500000)//1000000
+
+
+def _sweep(ms, span, reverse):
+    x = (ms+span//2) % (2*span)
+    value = 2*_ease(min(x,2*span-x),span)-1000
+    return -value if reverse%2 else value
+
+
+def wheel_band_reference(ms, skill, key, start, end, age):
+    """Ease the stage speed separately so crossing a seam never resets the swing."""
+    w = _ease(age,max(600,abs(end-start)//8))
+    base = (start*(1000-w)+end*w+500)//1000
+    a = _sweep(ms,1500+(key//8%16)*20+skill*40,key)
+    b = _sweep(ms,2600+(key//128%16)*52+skill*60,key//2)
+    c = _sweep(ms,740+(key//2048%16)*18+skill*20,key//4)
+    center = base + (8*a+4*b+2*c)*(100-4*skill)//100
+    return base, max(5000,min(95000,center))
+
+
+def wheel_band(ms, skill, key, start, end, age):
+    """Return the underlying stage speed and the live target, both in milli-rpm."""
+    if not (0 <= age <= ms <= 2_000_000_000 and 0 <= skill <= 12 and 0 <= key <= 32767
+            and 0 <= start <= 100000 and 0 <= end <= 100000):
+        raise ValueError("Invalid wheel motion")
+    fn = getattr(native(), "ws_wheel_band_v1", None)
+    if fn:
+        return tuple(_batch(fn,2,array("i",(ms,skill,key,start,end,age))))
+    return wheel_band_reference(ms,skill,key,start,end,age)
 
 
 def mood_reference(rows):

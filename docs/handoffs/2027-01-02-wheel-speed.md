@@ -2,6 +2,8 @@
 
 2 January 2027 · [Play the update](../Updates/2027-01-02-Pottery.md) · [Watch the throw](../Gallery/throwing.md) · [Earlier workshop handoff](2027-01-02-throwing.md)
 
+The [moving band revision](2027-01-02-moving-band.md) replaces the fixed targets and updates the timing checks below.
+
 This revision follows `581f6f83` on main. It changes the pottery wheel and the potter’s advice. The kiln, Impressions, field of view and save format stay the same.
 
 ## Playing a piece

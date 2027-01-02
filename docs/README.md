@@ -4,7 +4,7 @@
 
 ## Playtests
 
-[The potter’s touch · 2027-01-02](Updates/2027-01-02-Pottery.md) · [Three clips and thirteen stills](Gallery/throwing.md) · [Studio and game references](research/THROWING_CLAY.md) · [Wheel controls](handoffs/2027-01-02-wheel-speed.md) · [Kiln and lighting](handoffs/2027-01-02-throwing.md)
+[The potter’s touch · 2027-01-02](Updates/2027-01-02-Pottery.md) · [Four clips and sixteen stills](Gallery/throwing.md) · [Studio and game references](research/THROWING_CLAY.md) · [Wheel controls](handoffs/2027-01-02-moving-band.md) · [Kiln and lighting](handoffs/2027-01-02-throwing.md)
 
 [First Light · 2027-01-01](Gallery/winter.md) · [Moodlet report](research/MOODLETS.md) · [540 moodlets](research/MOODLET_ATLAS.md) · [Art decisions](reference/ART_REVIEW.md) · [Build notes](handoffs/2027-01-01-Winter.md)
 

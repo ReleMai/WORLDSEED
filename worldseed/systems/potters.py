@@ -3,7 +3,7 @@ from worldseed.core.rng import hash_u64
 
 TIPS = (
     ("Where should I start?", "Try a salt dish with one lump. Pull up one side from the foot. Slow down and compress the rim at the top."),
-    ("How do I keep the wheel steady?", "The clay slows the wheel as you pull. Use E to speed up and Q to slow down. Stay in the green and ease off near the lip."),
+    ("How do I keep the wheel steady?", "Watch the green band turn back. Use E to speed up and Q to slow down. Lift your hand from the clay if you need a pause."),
     ("How do I save a thin spot?", "Bring the tool back out to the line and work gently over that ring. I check the lip and foot again before lifting."),
     ("How do I fire a pot?", "Load your bat into one of the six kiln slots. Go back to work. Collect the piece when it cools, and save any shards for grog."),
     ("How do I steady my hands?", "Practise the same shape. Expertise helps the finish. The more you throw, the less your grip slips."),
