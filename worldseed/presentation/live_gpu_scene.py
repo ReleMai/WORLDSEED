@@ -68,6 +68,7 @@ class LiveFire:
     fuel: int | None = None
     spill_only: bool = False
     embers: bool = False
+    vent: str = ""
 
 
 def resident_home(sim, uid, plan):
@@ -137,7 +138,7 @@ def facade_ports(sim,buildings,terrain,resources,current):
 def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=None):
     """Only live, exposed sources contribute. Keep the hot center separate."""
     from worldseed.systems.illumination import lamps_lit
-    from worldseed.systems import charcoal
+    from worldseed.systems import charcoal, workshop_fire
     from worldseed.systems.state import pos_key
     fires=list(fires)
     lit={f.cell for f in fires}
@@ -148,7 +149,13 @@ def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=Non
             uid=("stack:"+pos_key(*cell) if obj.content_id==charcoal.STACK else
                  charcoal.yard_uid(sim.settlement_physicalization.cell_at(WorldPos(*cell))))
             if charcoal.glowing(sim.state,uid,sim.clock.minute):
-                fires.append(LiveFire(cell,30,structure=True,embers=True))
+                fires.append(LiveFire(cell,30,structure=True,embers=True,vent=obj.uid))
+                lit.add(cell)
+            continue
+        if obj.kind=='settlement_piece' and obj.content_id in workshop_fire.HEATED:
+            cell=obj.foot.cell
+            if not obj.damped:
+                fires.append(LiveFire(cell,78,structure=True,vent=obj.uid))
                 lit.add(cell)
             continue
         if obj.kind=='settlement_piece' and obj.content_id=='core:street_lantern':
@@ -168,7 +175,8 @@ def exterior_lights(sim, fires, objects, terrain, resources, current, viewer=Non
             power = brightness(CAPACITY if left is None else left)
             if power:
                 peak = min(96,max(72,definition.warmth*6))
-                fires.append(LiveFire(obj.foot.cell,max(1,peak*power//1000),structure=True,fuel=left))
+                vent=obj.uid if obj.content_id=="core:forge" and (left is None or left>0) else ""
+                fires.append(LiveFire(obj.foot.cell,max(1,peak*power//1000),structure=True,fuel=left,vent=vent))
                 lit.add(obj.foot.cell)
     fringe = getattr(sim,"peripheral_lamps",())
     if fringe and current and lamps_lit(sim.clock.minute):

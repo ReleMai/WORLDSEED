@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from worldseed.core.coords import WorldPos
-from . import charcoal
+from . import charcoal, workshop_fire
 from .hearth import brightness, remaining
 from .illumination import lamps_lit
 from .state import pos_key
@@ -77,6 +77,9 @@ def _sources(sim, pos, radius, rim, embers):
                 and charcoal.glowing(state,charcoal.yard_uid(placement),minute)):
             embers.add(cell)
         if fixture == 'core:camp_bonfire' or (night and fixture == 'core:street_lantern'):
+            yield cell
+        elif placement and (workshop_fire.outdoor(sim,placement,fixture)
+                or workshop_fire.outdoor(sim,placement,getattr(placement,"structure_piece_id",""))):
             yield cell
 
 

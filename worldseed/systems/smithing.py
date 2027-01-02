@@ -26,8 +26,11 @@ def valid(raw):
     w = raw.get("smith_work",{})
     if not isinstance(w,dict) or not w:
         return w=={}
-    if set(w)-{"fittings","fire_minutes"} != {"item","material","purity","quality","count","stage","uid","last","heat","shape",
+    if set(w)-{"fittings","fire_minutes","hot_uid"} != {"item","material","purity","quality","count","stage","uid","last","heat","shape",
                   "rid","damage","dipped"}:
+        return False
+    if "hot_uid" in w and (w["stage"]!="crucible" or not isinstance(w["hot_uid"],str)
+                          or not 0<len(w["hot_uid"])<=256):
         return False
     if "fire_minutes" in w and (w["stage"]!="fire" or type(w["fire_minutes"]) is not int
                                or not 4<=w["fire_minutes"]<=8):
@@ -183,6 +186,7 @@ def operate(sim,cmd):
             return msg,0
         sim.combat.ready_weapon(TONGS,inv)
         s.smith_work=_blank(metal,"crucible","",minute+8)
+        s.smith_work["hot_uid"]=uid
         return msg,8
     if action=="pour" and stage=="crucible" and piece==MOLD:
         if len(args)!=1 or not 0<=args[0]<=5000:
@@ -191,6 +195,7 @@ def operate(sim,cmd):
             return "The crucible has set. Reheat it in the furnace.",0
         loss=min(18,max(0,abs(args[0]-950)-200)//50)
         sim.combat.clear_ready_weapon()
+        w.pop("hot_uid",None)
         w.update(stage="mold",uid=uid,last=minute,quality=max(1,w["quality"]-loss))
         return f"Cast {w['count']} ingot(s). Pour loss {loss} quality. Leave to set.",1
     if action=="wait" and stage in WAIT and piece=={"mold":MOLD,"fire":FURNACE}[stage]:
@@ -203,6 +208,7 @@ def operate(sim,cmd):
         s.smith_work={}
         return f"Collected {w['count']} ingot(s) · {w['purity']}% pure. Bring one to the furnace.",1
     if action=="rest" and piece==FURNACE and stage=="crucible":
+        w.pop("hot_uid",None)
         w.update(stage="rest",uid=uid,heat=heat.heat(w,minute),last=minute)
         sim.combat.clear_ready_weapon()
         return "Crucible set down. Fetch coal or charcoal for a fresh heat.",1
@@ -220,7 +226,7 @@ def operate(sim,cmd):
         meal_quality.move(s,{fuel:1},"player")
         if stage in ("crucible","rest"):
             sim.combat.ready_weapon(TONGS,inv)
-            w.update(stage="crucible",uid="",heat=[100]*heat.SECTIONS,last=minute+duration)
+            w.update(stage="crucible",uid="",hot_uid=uid,heat=[100]*heat.SECTIONS,last=minute+duration)
             return "Crucible molten again. Carry it to the mold.",duration
         if not w:
             inv.remove(cmd.item,1)

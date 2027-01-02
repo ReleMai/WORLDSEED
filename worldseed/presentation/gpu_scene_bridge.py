@@ -432,7 +432,12 @@ def prepare_gpu_frame(*,camera:WorldCamera, terrain_by:Mapping,
         if v.instance_id.startswith('fire:'):
             return materials.asset(ASSET_BASE/'structures'/'campfire.png')
         if v.instance_id in object_by:
-            return object_source(materials,object_by[v.instance_id])
+            row = object_by[v.instance_id]
+            source = object_source(materials,row)
+            if source and row.kind == "settlement_piece" and row.damped:
+                from .workshop_smoke import cold_source
+                return cold_source(source)
+            return source
         if v.content_id not in PREVIEW_CROWN_PROFILES:
             return resource_source(materials,v)
         stage=stage_by.get(v.resource_id)

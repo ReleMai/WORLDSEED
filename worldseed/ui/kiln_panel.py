@@ -62,6 +62,8 @@ def shelf(bench, index, piece):
         bench.rect((x+14,y+165,258,6),TIDE)
         return
     if stage == "Firing":
+        from worldseed.presentation.workshop_smoke import panel
+        panel(pg,canvas,x+64,y+102,60,bench.phase+index*.47)
         for n in range(9):
             cx = x+31+8*n
             h = round(13+9*sin(bench.phase*7+index+n*5))

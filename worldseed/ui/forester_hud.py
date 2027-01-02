@@ -168,14 +168,14 @@ def _conditions(owner, box, sim, place, weather, combat, vitals):
     date = sim.clock.label()
     trespass = False
     if player:
-        from worldseed.systems.illumination import indoor_light, light_description, interior_ambient
+        from worldseed.systems.illumination import indoor_light, indoor_sources, light_description, interior_ambient
         plan = sim.interiors.current_plan()
         floor = getattr(plan,'floor_index',0)+1
         room = next((r.name for r in plan.rooms if r.rect.x <= player.x < r.rect.x+r.rect.w
                      and r.rect.y <= player.y < r.rect.y+r.rect.h),'Passage')
         minute = getattr(sim.clock,'minute',720)
         ambient = interior_ambient(getattr(sim,'environment',None),minute,plan)
-        level = indoor_light(plan,player.x,player.y,minute,ambient_light=ambient)
+        level = indoor_light(plan,player.x,player.y,minute,ambient_light=ambient,sources=indoor_sources(plan,sim))
         place = room
         location = f'{plan.name} · Floor {floor} · {light_description(level)}'
         trespass = getattr(sim.state,'player_trespass_property_id','') == getattr(plan,'building_id',None)

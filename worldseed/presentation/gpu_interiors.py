@@ -207,7 +207,7 @@ def capture_interior(sim, camera, *, memory=True):
     right, bottom = min(plan.width, ceil(far.x*UNIT)), min(plan.height, ceil(far.y*UNIT))
     minute = sim.clock.minute
     ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
-    sources = indoor_sources(plan)
+    sources = indoor_sources(plan,sim)
     rooms=tuple((r.name,r.rect.x,r.rect.y,r.rect.x+r.rect.w,r.rect.y+r.rect.h) for r in plan.rooms)
     if modular:
         rooms=tuple(r for r in rooms if _overlap(r[1:],(left,top,right,bottom)))
@@ -351,7 +351,7 @@ def capture_interior(sim, camera, *, memory=True):
     for npc,grave in floor_bodies(sim,plan):
         x,y=grave.local_x,grave.local_y
         if (admitted((x,y,x+1,y+1)) and
-                indoor_actor_visible(plan, player.x, player.y, x,y, minute, ambient_light=ambient)):
+                indoor_actor_visible(plan, player.x, player.y, x,y, minute, ambient_light=ambient,sources=sources)):
             actors.append(InteriorActorView('body:'+npc.uid, 'core:npc',
                 WorldFoot(x/UNIT, y/UNIT, camera.center.z), npc_look(sim,npc,npc.uid)))
             if len(actors) >= MAX_INTERIOR_ACTORS:
@@ -367,7 +367,7 @@ def capture_interior(sim, camera, *, memory=True):
         # a projected head peeking past a partition cannot admit an actor.
         if (admitted((actor.x, actor.y, actor.x+1, actor.y+1)) and
                 indoor_actor_visible(plan, player.x, player.y, actor.x, actor.y,
-                                     minute, ambient_light=ambient)):
+                                     minute, ambient_light=ambient,sources=sources)):
             from dataclasses import replace as seated_copy
             from worldseed.systems.npc_visits import guest_feet, guest_seat
             from worldseed.systems.trade_interiors import orientation
@@ -632,6 +632,10 @@ def prepare_interior_frame(scene, camera, viewer, materials, *,
             source = _texture(materials, category, row.content_id)
         if source is None:
             continue
+        if row.kind == "furniture":
+            from .workshop_smoke import HEATED, cold_source
+            if row.content_id in HEATED and (remembered or all(s.uid != row.uid for s in scene.visible_lights)):
+                source = cold_source(source)
         x0, y0, x1, y1 = screen_rect(row.bounds)
         if (row.kind=='exit' and hasattr(camera,'space') and row.uid in camera.space.shell.door_uids
                 and hasattr(materials,'pg')):

@@ -33,7 +33,7 @@ def floor_bodies(sim, plan):
 
 
 def visible_floor(sim, location):
-    from .illumination import indoor_actor_visible, interior_ambient
+    from .illumination import indoor_actor_visible, indoor_sources, interior_ambient
     player = sim.interiors.player_presence()
     if not player or not location or player.space_id != location.space_id:
         return False
@@ -43,7 +43,7 @@ def visible_floor(sim, location):
     x, y = coordinates(location)
     minute = sim.clock.minute
     return indoor_actor_visible(plan, player.x, player.y, x, y, minute,
-                                ambient_light=interior_ambient(sim.environment, minute, plan))
+                                ambient_light=interior_ambient(sim.environment, minute, plan), sources=indoor_sources(plan,sim))
 
 
 def coordinates(location):

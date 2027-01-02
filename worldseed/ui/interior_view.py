@@ -307,7 +307,7 @@ def _draw_indoor_light(term, sim, plan, camera, used):
     from worldseed.systems.illumination import indoor_light, interior_ambient, indoor_sources
     minute = getattr(sim.clock, 'minute', 720)
     ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
-    sources = indoor_sources(plan)
+    sources = indoor_sources(plan,sim)
     floor = term.pg.Rect(*camera.to_screen(0, 0), round(plan.width * camera.scale), round(plan.height * camera.scale))
     visible = floor.clip(used)
     if not visible.width or not visible.height:
@@ -389,7 +389,8 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
     from worldseed.systems.workroom_doors import sight_plan
     view = sight_plan(sim,plan)
-    patches = visible_floor_rects(view,player.x,player.y,minute,ambient,indoor_sources(plan),
+    sources = indoor_sources(plan,sim)
+    patches = visible_floor_rects(view,player.x,player.y,minute,ambient,sources,
         viewport=(*camera.to_units(*used.topleft), *camera.to_units(*used.bottomright)))
     sight = InteriorClipIndex(union_rects(patches), 1500)
     def seen(rect):
@@ -401,7 +402,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
     actors = [(uid,actor) for uid,actor in deck_occupants(sim,plan)
               if uid == 'player' or (getattr(sim.state.npcs.get(uid), 'alive', True)
                   and sight.intersect((actor.x,actor.y,actor.x+1,actor.y+1))
-                  and indoor_actor_visible(plan,player.x,player.y,actor.x,actor.y,minute,ambient_light=ambient))]
+                  and indoor_actor_visible(plan,player.x,player.y,actor.x,actor.y,minute,ambient_light=ambient,sources=sources))]
     from .indoor_motion import software_actors
     actors = software_actors(term, sim, plan, player, actors, pg.time.get_ticks()/1000.)
     occupants = {uid for uid,_ in actors}
@@ -409,7 +410,7 @@ def draw_interior(term, registry, sim, entities, player_id, message='', *, timin
                   for npc,grave in floor_bodies(sim,plan)
                   if sight.intersect((grave.local_x,grave.local_y,grave.local_x+1,grave.local_y+1))
                   and indoor_actor_visible(plan,player.x,player.y,grave.local_x,grave.local_y,
-                                          minute,ambient_light=ambient))
+                                          minute,ambient_light=ambient,sources=sources))
     if plan.function == "inn":
         from dataclasses import replace
         from worldseed.systems.npc_visits import guest_feet

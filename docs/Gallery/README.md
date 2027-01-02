@@ -1,5 +1,9 @@
 # WORLDSEED gallery
 
+[![Smelting iron by firelight](../evidence/fire-clay/smelting.png)](fire-clay.md)
+
+**[1.2.0 · Fire & Clay](fire-clay.md)**   ·   Follow a charcoal burn, a crucible of iron and the last hot shelf in a kiln. Includes the Windows launcher.
+
 [![A hot sword on the anvil](../evidence/smithing/anvil.png)](smithing.md)
 
 **[From ore to edge](smithing.md)**   ·   Burn charcoal, recover a fractured bar and forge a sword in two heats. See the pottery wheel keep moving with the rib lifted.

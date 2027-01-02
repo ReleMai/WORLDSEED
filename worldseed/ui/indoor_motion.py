@@ -3,7 +3,7 @@ from dataclasses import dataclass, replace
 from math import hypot
 
 from worldseed.config import REALTIME_SECONDS_PER_GAME_MINUTE
-from worldseed.systems.illumination import indoor_actor_visible, interior_ambient
+from worldseed.systems.illumination import indoor_actor_visible, indoor_sources, interior_ambient
 from worldseed.systems.interiors import segment_clear, floor_voids, _expanded_obstacles, _visible
 from worldseed.systems.interior_state import ACTOR_RADIUS, UNIT
 
@@ -88,7 +88,8 @@ def sample(term, sim, plan, player, admitted, now, *, skip=()):
                 continue
             if ambient is None:
                 ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
-            if indoor_actor_visible(plan, player.x, player.y, *position, minute, ambient_light=ambient):
+                sources = indoor_sources(plan,sim)
+            if indoor_actor_visible(plan, player.x, player.y, *position, minute, ambient_light=ambient,sources=sources):
                 drawn[uid] = position
             else:
                 stride.path = ()

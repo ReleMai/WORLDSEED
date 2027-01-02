@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import SimpleNamespace
 
 from worldseed.core.coords import WorldPos
+from worldseed.systems.workshop_fire import HEATED, outdoor
 from worldseed.systems.state import pos_key
 from .crop_art import art_variant, crop_source, CROPS, FIRST_STAGE, TILE_SCALE as CROP_SCALE
 from .worldspace import VisualLayer, WorldFoot, WorldVisualInstance
@@ -241,9 +242,12 @@ def capture_objects(sim, current_cells, camera):
                         tags += ("bridge_deck",)
                     width, height, layer = object_geometry(
                         'settlement_piece', ground=ground, content_id=piece_id, tags=tags)
-                    add(_settlement_piece(slot, token, cell, piece_id, width, height, layer,
-                                          _civic_variant(physical, piece_id, cell),
-                                          piece.category, piece.material, tags))
+                    obj = _settlement_piece(slot, token, cell, piece_id, width, height, layer,
+                                            _civic_variant(physical, piece_id, cell),
+                                            piece.category, piece.material, tags)
+                    if piece_id in HEATED and not outdoor(sim, physical, piece_id):
+                        obj = replace(obj, damped=True)
+                    add(obj)
                 if closed:
                     public_cells.discard(cell)
                     continue

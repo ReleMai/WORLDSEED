@@ -93,6 +93,7 @@ class LightSightTests(TestCase):
                 self.assertEqual(before,self.fixture.authority_fingerprint())
                 ember,=[f for f in fires if f.cell==self.lamp]
                 self.assertTrue(ember.embers and ember.structure)
+                self.assertTrue(ember.vent)
                 self.assertTrue(0<ember.intensity<40)
                 self.assertTrue(ember.spill & (1<<13))
                 self.assertFalse(ember.spill & (1<<14))
@@ -102,6 +103,22 @@ class LightSightTests(TestCase):
                 sim.clock.minute=sim.state.clock_minute=1301
                 self.assertNotIn(near,self.observe())
                 self.assertNotIn(self.lamp,{f.cell for f in capture_live_scene(sim,camera).fires})
+
+    def test_yard_kiln_has_live_sight_and_smoke_only_while_firing(self):
+        from worldseed.systems import kilns, pottery
+        sim = self.sim
+        camera = WorldCamera(player_foot(sim),640,480,28)
+        sim.settlement_physicalization._cells[self.lamp[:2]] = PhysicalizedSettlementCell(
+            *self.lamp[:2], "town", fixture_piece_id=pottery.KILN, fixture_piece_uid="town:kiln")
+        self.assertNotIn(pos_key(*self.edge), self.observe())
+        sim.state.kiln_loads["town:kiln"] = [dict(start=1300,cracked=None)] + [None]*5
+        self.assertIn(pos_key(*self.edge), self.observe())
+        scene = capture_live_scene(sim,camera)
+        fire, = (f for f in scene.fires if f.cell == self.lamp)
+        self.assertIn(fire.vent, {o.uid for o in scene.objects if o.content_id==pottery.KILN})
+        sim.clock.minute = sim.state.clock_minute = 1300 + kilns.FIRING
+        self.assertNotIn(pos_key(*self.edge), self.observe())
+        self.assertNotIn(self.lamp, {f.cell for f in capture_live_scene(sim,camera).fires})
 
     def test_fire_extinction_retires_actor_but_keeps_static_memory(self):
         sim = self.sim

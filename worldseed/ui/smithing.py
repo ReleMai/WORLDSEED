@@ -235,7 +235,12 @@ class Forge(Bench):
         furnace=self.station==FURNACE
         trough=self.station==TROUGH
         kind="fire" if furnace else "trough" if trough else "pour" if stage=="crucible" else "mold"
-        art.station_scene(self,kind,max(row)//10)
+        level=max(row)//10
+        if furnace:
+            from worldseed.systems.workshop_fire import burning
+            lit=burning(self.sim.state,self.sim.clock.minute,self.uid,self.station)
+            level=max(3,level) if lit else 0
+        art.station_scene(self,kind,level)
         if w:
             self.summary(w,row)
             if stage not in ("crucible","rest"):

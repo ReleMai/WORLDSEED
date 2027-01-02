@@ -4,7 +4,9 @@ Start with an empty pack at the edge of the woods, take over a workshop in town,
 
 ## Play on Windows
 
-Run **WORLDSEED-Setup-1.0.0.exe**, choose a folder and start **WORLDSEED** from the Start menu. The first launch uses your monitor's resolution. Open **Options** to switch to a window, change the interface size or reduce motion. The launcher checks for signed updates. You can play offline.
+Run [**WORLDSEED-Setup-1.2.0.exe**](https://github.com/ReleMai/WORLDSEED/releases/download/v1.2.0/WORLDSEED-Setup-1.2.0.exe), choose a folder and start **WORLDSEED** from the Start menu. The first launch uses your monitor's resolution. Open **Options** to switch to a window, change the interface size or reduce motion. The launcher checks for signed updates. You can play offline.
+
+**[1.2.0 · Fire & Clay](docs/Updates/1.2.0.md)** · [Watch the workshops](docs/Gallery/fire-clay.md) · [Full changelog](CHANGELOG.md)
 
 Select **New World** and choose one of six scenarios. Workshop includes a profession picker. Use **Roll** beside a name to try another. Click or press Space to skip the opening shot.
 

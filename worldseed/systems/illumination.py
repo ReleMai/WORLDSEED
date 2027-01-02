@@ -116,12 +116,24 @@ def lamp_mount(plan,fixture):
     return min(choices)[1:] if choices else None
 
 
-def indoor_sources(plan) -> tuple[LightSource, ...]:
+def indoor_sources(plan, sim=None) -> tuple[LightSource, ...]:
     from worldseed.systems.interior_furnishing import furniture_base_piece
+    from .workshop_fire import HEATED, burning
     definitions = lighting_catalog()["sources"]
     rows = []
+    working = None
     for fixture in sorted(plan.furniture, key=lambda row: row.uid):
-        source = definitions.get(furniture_base_piece(fixture.piece_id))
+        piece = furniture_base_piece(fixture.piece_id)
+        if piece in HEATED:
+            if sim is None:
+                continue
+            if not burning(sim.state,sim.clock.minute,fixture.uid,piece):
+                if working is None:
+                    lookup = getattr(sim.interiors,"_reserved_furniture_uids",None)
+                    working = lookup(plan, working=True) if lookup else ()
+                if fixture.uid not in working:
+                    continue
+        source = definitions.get(piece)
         if source is not None:
             radius = source["radius"]
             if fixture.piece_id=="core:lamp_stand_piece" and ":furnishing:" in fixture.uid:
@@ -242,11 +254,11 @@ def light_description(light: int) -> str:
 
 
 def indoor_actor_visible(plan, px: int, py: int, nx: int, ny: int, minute: int, *,
-                         ambient_light: int | None = None, max_range: int = 22000) -> bool:
+                         ambient_light: int | None = None, max_range: int = 22000, sources=None) -> bool:
     """Player sight uses the same target light and wall occlusion as NPC sight."""
     if not segment_clear(plan,px,py,nx,ny):
         return False
-    light = indoor_light(plan,nx,ny,minute,ambient_light=ambient_light)
+    light = indoor_light(plan,nx,ny,minute,ambient_light=ambient_light,sources=sources)
     # Retain the close recognition limit in darkness. Lit halls get the full reach.
     reach = min(max_range, 16500 + max(0, light - 9000) * 5500 // 15000)
     radius = max(1000, int(reach) * detection_scale(light) // Q)

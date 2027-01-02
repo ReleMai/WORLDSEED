@@ -94,13 +94,14 @@ def hearth(bench, charge, phase):
     level = min(11,round(10*charge.heat/max(1,charge.target))) if bench.samples else 0
     s = masonry(pg).copy()
     d = pg.draw
-    s.blit(glow(pg,level),(0,0),special_flags=pg.BLEND_RGB_ADD)
-    for i in range(68):
+    if bench.firing:
+        s.blit(glow(pg,level),(0,0),special_flags=pg.BLEND_RGB_ADD)
+    for i in range(68 if bench.firing else 0):
         x,y = (i*67)%168+36,(i*5)%11+94
         ember = .52+.28*sin(i+phase*5)+level*.04
         d.ellipse(s,tint((248,83,21),ember),(x,y-3,10,6))
         d.ellipse(s,(56,30,25),(x+1,y-4,7,5))
-    for i in range(21):
+    for i in range(21 if bench.firing else 0):
         x = 48+i*7
         z = sin(i*8+phase*8)
         length = round((6+level*4)*(.7+.3*z))
@@ -135,4 +136,8 @@ def hearth(bench, charge, phase):
                 for j in range(min(5,n)):
                     x = 42+j*6 if i==0 else 182-j*6
                     s.blit(fuel,(x,89-2*(j%2)))
+    if bench.firing:
+        from worldseed.presentation.workshop_smoke import panel
+        panel(pg,s,65,74,72,phase)
+        panel(pg,s,168,72,72,phase+1.35)
     return pg.transform.scale(s,(480,228))

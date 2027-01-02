@@ -136,14 +136,20 @@ def station_scene(b,kind,level):
     phase=b.phase/1000
     surf=masonry(pg).copy()
     if kind=="fire":
-        surf.blit(glow(pg,level),(0,0),special_flags=pg.BLEND_RGB_ADD)
+        if level:
+            surf.blit(glow(pg,level),(0,0),special_flags=pg.BLEND_RGB_ADD)
         for i in range(60):
             x,y=42+i*17%155,85+i*13%17
-            d.ellipse(surf,tint((225,71,11),.42+level*.06+.2*sin(phase*4+i)),(x,y,9,6))
+            color=tint((225,71,11),.42+level*.06+.2*sin(phase*4+i)) if level else (40,36,34)
+            d.ellipse(surf,color,(x,y,9,6))
             tip=x+round(5*sin(phase*4+i)),y-6-round(level*(1.7+1.4*sin(i+phase*7)))
             if level:
                 d.polygon(surf,(227,81,17),[(x-4,y),(x+5,y),tip])
                 d.line(surf,(255,169,31),(x,y),((x+tip[0])//2,(y+tip[1])//2))
+        if level:
+            from worldseed.presentation.workshop_smoke import panel
+            for x in (61,120,176):
+                panel(pg,surf,x,78,72,phase+x*.024)
     else:
         trough=kind=="trough"
         for i in range(13):

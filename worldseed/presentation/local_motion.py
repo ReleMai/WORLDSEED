@@ -36,6 +36,7 @@ class LocalMotion:
         self.last_combat = None
         self.indices = ()
         self.stations = {}
+        self.vents = ()
         self.dummies = {}
         self._animated = {}
         self._seen = None
@@ -144,6 +145,9 @@ class LocalMotion:
                         self.dummies.setdefault('object:'+prop.uid, []).append((uid, x-a, y-b))
         from .station_motion import capture_stations
         self.stations = capture_stations(snapshot,current,self.viewer_id,state,commands)
+        from .workshop_smoke import vents
+        self.vents = vents(snapshot,commands)
+        self.settle |= bool(self.vents)
         # Only fade in currently admitted sprites. The instant a sight gate closes,
         # discard the visual ID. Never retain an actor texture beyond visibility.
         admitted = {c.visual_id for c in commands if not c.remembered and
@@ -190,7 +194,7 @@ class LocalMotion:
 
     def animate(self, commands, now, timed_pose: Pose | None = None, *, reduced=False,
                 instant=None, wall=None, station=''):
-        if not self.indices:
+        if not self.indices and not self.vents:
             return commands
         rows = list(commands)
         self.settle = False
@@ -286,4 +290,8 @@ class LocalMotion:
                     t = elapsed/.18
                     rows[i] = replace(rows[i],opacity=rows[i].opacity*(.28+.72*t*t*(3-2*t)))
                     self.settle = True
+        if self.vents and not reduced:
+            from .workshop_smoke import append_smoke
+            append_smoke(rows,self.vents,now)
+            self.settle = True
         return tuple(rows)

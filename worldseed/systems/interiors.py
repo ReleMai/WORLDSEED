@@ -404,7 +404,7 @@ class InteriorSystem:
             return
         ambient = interior_ambient(getattr(self.sim, 'environment', None), minute, plan)
         from .workroom_doors import sight_plan
-        found = visible_floor_rects(sight_plan(self.sim,plan), actor.x, actor.y, minute, ambient, indoor_sources(plan))
+        found = visible_floor_rects(sight_plan(self.sim,plan), actor.x, actor.y, minute, ambient, indoor_sources(plan,self.sim))
         remember_floor_rects(plan,found)
         from worldseed.systems.interior_state import InteriorObservation
         from worldseed.systems.interior_furnishing import furniture_visual
@@ -534,7 +534,7 @@ class InteriorSystem:
                 and furnishing.uid not in reserved
                 and self._furniture_reachable(plan, actor, furnishing, 1800)}
 
-    def _reserved_furniture_uids(self, plan: InteriorPlan) -> set[str]:
+    def _reserved_furniture_uids(self, plan: InteriorPlan, *, working=False) -> set[str]:
         """Read reservations through physically present workers' task links.
 
         This deliberately avoids scanning the world's NPC or reservation
@@ -555,6 +555,8 @@ class InteriorSystem:
                 row = reservations.get(str(task.get("reservation_uid", "")))
                 if (row is not None and row.actor_uid == uid
                         and row.status in {"reserved", "active"}
+                        and (not working or (row.status == "active" and npc.alive
+                             and row.started_minute <= now < row.started_minute+row.duration_minutes))
                         and row.metadata.get("space_id") == plan.uid
                         and (row.expires_minute < 0 or now <= row.expires_minute)):
                     busy.add(row.target_uid)

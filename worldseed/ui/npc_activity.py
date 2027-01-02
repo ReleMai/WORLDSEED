@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from worldseed.core.coords import WorldPos
-from worldseed.systems.illumination import indoor_actor_visible, interior_ambient
+from worldseed.systems.illumination import indoor_actor_visible, indoor_sources, interior_ambient
 from worldseed.systems.npc_schedule import schedule_at, schedule_rows
 
 
@@ -97,7 +97,7 @@ def in_sight(sim, npc) -> bool:
         ambient = interior_ambient(getattr(sim, 'environment', None), minute, plan)
         from worldseed.systems.workroom_doors import sight_plan
         return indoor_actor_visible(sight_plan(sim,plan), viewer.x, viewer.y, actor.x, actor.y, minute,
-                                    ambient_light=ambient)
+                                    ambient_light=ambient,sources=indoor_sources(plan,sim))
     if f'{npc.x},{npc.y},{npc.z}' not in getattr(sim, 'visible_tiles_set', ()):
         return False
     physical = sim.settlement_physicalization

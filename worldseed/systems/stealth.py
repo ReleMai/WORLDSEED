@@ -75,7 +75,7 @@ class StealthSystem:
         if player is None or plan is None:
             return None
         ambient = interior_ambient(self.environment,minute,plan)
-        sources = indoor_sources(plan)
+        sources = indoor_sources(plan,getattr(self.interiors,"sim",None))
         light = indoor_light(plan,player.x,player.y,minute,ambient_light=ambient,sources=sources)
         gear = gear_bonus(self.state,self.registry)
         observers = []
@@ -114,7 +114,7 @@ class StealthSystem:
         The renderer admits only currently visible floor and observer IDs.
         """
         from .illumination import indoor_actor_visible
-        if not indoor_actor_visible(plan,*target,actor.x,actor.y,minute,ambient_light=ambient):
+        if not indoor_actor_visible(plan,*target,actor.x,actor.y,minute,ambient_light=ambient,sources=sources):
             return
         ox,oy = actor.x//UNIT,actor.y//UNIT
         occupied = target[0]//UNIT,target[1]//UNIT
