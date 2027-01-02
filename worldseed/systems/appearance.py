@@ -16,7 +16,7 @@ APPEARANCE_CHOICES = {
 STARTING_CLOTHES = {
     "wilderness": ("trail_mantle", "pine"),
     "village": ("field_smock", "teal"),
-    "potter": ("field_smock", "teal"),
+    "potter": ("potter_apron", "teal"),
     "workshop": ("work_apron", "teal"),
     "bandit": ("runner_wrap", "wine"),
     "capital": ("city_doublet", "indigo"),

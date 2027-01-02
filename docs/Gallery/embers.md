@@ -24,7 +24,7 @@ Both goods came from one visit. The player chose when to close the chest. The re
 
 ![The Potter start with a bed, chest, kiln and wheel](../evidence/embers/home.png)
 
-Choose **Potter** when creating a character. The cottage is yours, you speak the local language and you have six lumps of clay. Right-click the wheel and choose **Clay Pot**.
+Choose **Potter** when creating a character. You'll recognize the potter by the clay-stained apron. The cottage is yours, you speak the local language and you have six lumps of clay. Right-click the wheel and choose **Clay Pot**.
 
 ![Shaping the wall against the guide on the pottery wheel](../evidence/embers/wheel.png)
 

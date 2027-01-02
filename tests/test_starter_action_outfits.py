@@ -25,6 +25,18 @@ def pixels(look):
 
 
 class StarterActionOutfits(TestCase):
+    def test_potter_keeps_a_distinct_apron_over_village_gear_in_motion(self):
+        for sex in ("male", "female"):
+            gear = starting_gear("potter")
+            self.assertEqual(gear, starting_gear("village"))
+            potter = custom_look(sex, starting_appearance("potter"), gear)
+            village = custom_look(sex, starting_appearance("village"), gear)
+            for phase, direction in enumerate(DIRECTIONS):
+                for action in ("walk", "sprint", "mine"):
+                    pose = Pose(*direction, action, phase)
+                    with self.subTest(sex=sex, pose=pose):
+                        self.assertTrue(pixels(replace(potter, pose=pose)) != pixels(replace(village, pose=pose)))
+
     def test_tailoring_follows_movement_combat_and_work_in_all_directions(self):
         gpu = GpuMaterialSource(pg)
         for origin, style in STYLES:

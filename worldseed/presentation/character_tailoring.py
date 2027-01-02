@@ -65,6 +65,21 @@ def starting_clothes(f, at, w, waist, hem, front):
         if f.binding:
             for x in range(-waist,waist,4):
                 stitch(binding, (x-1,26+hem), (x+1,28+hem), (x+3,26+hem))
+    elif cut == "potter_apron":
+        # A clay-stained linen half-apron ties at the back of the village smock.
+        q = ramp((192,142,96))
+        stitch(q[1], (-waist,20), (waist,20), width=3)
+        stitch(q[5], (-waist,19), (waist,19))
+        if f.y >= 0:
+            panel(q[3], (-waist,21), (waist,21), (waist+1,35), (0,37), (-waist-1,35))
+            stitch(q[2], (-waist+2,22), (-waist+1,33))
+            stitch(q[4], (waist-2,22), (waist-1,32))
+            stitch(LINEN, (-waist,33), (0,35), (waist,33))
+            for x, y in ((-3,26), (-4,28), (2,31), (3,31)):
+                f.dot(q[1], at(x,y))
+        else:
+            stitch(q[4], (-4,28), (0,20), (4,26), width=2)
+            f.dot(q[2], at(0,21), 2)
     elif cut == "work_apron":
         q = ramp((146,89,52))
         for side in (-1,1):

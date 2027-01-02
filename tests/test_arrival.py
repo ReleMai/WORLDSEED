@@ -157,4 +157,9 @@ class ArrivalTests(unittest.TestCase):
         sim.interiors.current_plan.return_value = SimpleNamespace(building_id='shop')
         self.assertIn('blacksmith', arrival.story(sim)[0])
         self.assertEqual(info.household_notes, {'occupation':'Blacksmith'})
-        self.assertEqual(len(set(arrival.STORIES.values())), 5)
+        self.assertEqual(len(set(arrival.STORIES.values())), 6)
+        state.player_origin = 'potter'
+        title, introduction, controls = arrival.story(sim)
+        self.assertIn('cottage', title)
+        self.assertIn('village tongue', introduction)
+        self.assertIn('kiln', controls)

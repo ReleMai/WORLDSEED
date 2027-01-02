@@ -41,7 +41,7 @@ def _layers(art):
             or look.watch_torch or look.dune_mail or look.hair != 'swept'
             or look.skin != COLORS['sand'] or look.hair_color != COLORS['chestnut']
             or look.eyes != COLORS['hazel'] or look.facial_hair != 'none' or look.scar != 'none'
-            or look.clothes in ('work_apron', 'runner_wrap')):
+            or look.clothes in ('work_apron', 'potter_apron', 'runner_wrap')):
         return None
     if pose.implement != TOOLS.get(pose.action, ''):
         return None

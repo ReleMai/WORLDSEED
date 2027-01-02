@@ -103,8 +103,12 @@ class HumanoidEquipment(unittest.TestCase):
                        equipment={"left_foot":"core:walking_boot","right_foot":"core:walking_boot"})
         lot,=aftermath.belongings(sim,actor)
         self.assertEqual(lot.count,2)
-        self.assertTrue(aftermath._take_lots(sim,actor,lot.token))
-        self.assertIsNone(aftermath._take_lots(sim,actor,lot.token))
+        receipts = []
+        def received(item, count, pieces):
+            receipts.append((item, count))
+        self.assertTrue(aftermath._take_lots(sim,actor,lot.token,received))
+        self.assertIsNone(aftermath._take_lots(sim,actor,lot.token,received))
+        self.assertEqual(receipts, [("core:walking_boot", 2)])
         self.assertEqual(actor.inventory,{"core:walking_boot":4})
         self.assertFalse(actor.equipment)
         self.assertEqual(self.inv.count("core:walking_boot"),2)
